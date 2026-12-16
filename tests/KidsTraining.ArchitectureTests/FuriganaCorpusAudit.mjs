@@ -13,7 +13,7 @@ export function createFuriganaCorpusAudit(app, units) {
     else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) capture(item, { ...origin, field: `${origin.field}.${key}` });
   };
   const record = (q, origin = {}) => {
-    for (const key of ['prompt', 'answer', 'choices', 'distractors', 'explanation', 'activityPrompt', 'pre', 'post', 'mean', 'display'])
+    for (const key of ['prompt', 'answer', 'choices', 'distractors', 'explanation', 'activityPrompt', 'pre', 'post', 'mean', 'display', 'retryHints', 'figure'])
       capture(q[key], { ...origin, field: key, assessmentTarget: key === 'prompt' ? q.readingTarget : undefined });
   };
   for (const unit of units) {

@@ -21,7 +21,7 @@ internal static partial class LearningMarkupPatcher
  .kt-data-legend i{display:inline-block;width:16px;height:16px;border:1px solid #3a3326;}
  @media(max-width:480px){
   div:has(> .kt-question-metadata):has(.kt-data-figure){padding:16px!important;}
-  .kt-data-figure{padding:8px;} .kt-data-figure svg{min-height:190px;}
+  .kt-data-figure{padding:8px;} .kt-data-figure svg{min-height:0;}
   .kt-data-figure svg text{font-size:22px;}
   .kt-data-figure th,.kt-data-figure td{padding:4px;font-size:14px;}
   div:has(> .kt-question-metadata):has(.kt-data-figure) .kt-question-prompt{font-size:24px!important;line-height:1.6!important;}
@@ -39,10 +39,11 @@ internal static partial class LearningMarkupPatcher
     const colors=['#167d8d','#e5a23b','#ba5473','#7764a6'],title=String(f.title||''),xLabel=String(f.xLabel||''),yLabel=String(f.yLabel||''),shapes=[];
     const text=(x,y,value,extra={})=>h('text',{x:x,y:y,fontSize:16,fill:'#3a3326',textAnchor:'middle',...extra},String(value));
     const line=(x1,y1,x2,y2,extra={})=>h('line',{x1,y1,x2,y2,stroke:'#75684f',strokeWidth:1,...extra});
-    const body=f.kind==='table'?(f.table||[]).slice(0,32).map((row,index)=>h('tr',{key:index},h('th',{scope:'row'},f.rowLabels?.[index]||''),...row.slice(0,32).map((value,col)=>h('td',{key:col},String(value))))):labels.map((label,index)=>h('tr',{key:index},h('th',{scope:'row'},label),h('td',{},String(values[index]))));
+    const rich=value=>this.withFurigana(String(value));
+    const body=f.kind==='table'?(f.table||[]).slice(0,32).map((row,index)=>h('tr',{key:index},h('th',{scope:'row'},rich(f.rowLabels?.[index]||'')),...row.slice(0,32).map((value,col)=>h('td',{key:col},String(value))))):labels.map((label,index)=>h('tr',{key:index},h('th',{scope:'row'},rich(label)),h('td',{},String(values[index]))));
     const headers=f.kind==='table'?[(f.rowHeading||'項目')+'／'+xLabel,...labels]:f.kind==='box'?['項目',xLabel]:[xLabel||'項目',yLabel];
-    const table=h('table',{},h('caption',{},title+'・データ表'+(f.kind==='table'?'（'+yLabel+'）':'')),h('thead',{},h('tr',{},...headers.map((label,index)=>h('th',{key:index,scope:'col'},label)))),h('tbody',{},...body));
-    if(f.kind==='table')return h('figure',{className:'kt-data-figure'},h('figcaption',{},title),table);
+    const table=h('table',{},h('caption',{},rich(title+'・データ表'+(f.kind==='table'?'（'+yLabel+'）':''))),h('thead',{},h('tr',{},...headers.map((label,index)=>h('th',{key:index,scope:'col'},rich(label))))),h('tbody',{},...body));
+    if(f.kind==='table')return h('figure',{className:'kt-data-figure'},h('figcaption',{},rich(title)),table);
     let legend=null;
     if(f.kind==='pie'||f.kind==='band'){
       const total=values.reduce((a,b)=>a+b,0);let sum=0;
@@ -58,8 +59,8 @@ internal static partial class LearningMarkupPatcher
         }
       });
       if(f.kind==='band')for(let tick=0;tick<=100;tick+=10){const x=50+tick*4;shapes.push(line(x,165,x,173),text(x,195,tick));}
-      shapes.push(text(250,270,'割合（%）'));
-      legend=h('div',{className:'kt-data-legend'},...labels.map((label,index)=>h('span',{key:index},h('i',{'aria-hidden':true,style:{backgroundColor:colors[index%colors.length]}}),`${index+1} ${label} ${values[index]}%`)));
+      shapes.push(text(250,f.kind==='band'?230:270,'割合（%）'));
+      legend=h('div',{className:'kt-data-legend'},...labels.map((label,index)=>h('span',{key:index},h('i',{'aria-hidden':true,style:{backgroundColor:colors[index%colors.length]}}),`${index+1} `,rich(label),` ${values[index]}%`)));
     }else if(f.kind==='box'){
       const max=Math.ceil(Math.max(...values)/2)*2,x=v=>50+400*v/max;
       for(let tick=0;tick<=max;tick+=2){shapes.push(line(x(tick),180,x(tick),188),text(x(tick),211,tick));}
@@ -84,7 +85,7 @@ internal static partial class LearningMarkupPatcher
       if(coordinate)shapes.push(text(axisX-15,y(0)+23,'O'),text(475,y(0)+6,'x'),text(axisX,28,'y'));
       else shapes.push(text(255,288,xLabel),text(60,24,yLabel,{textAnchor:'start'}));
     }
-    return h('figure',{className:'kt-data-figure'},h('figcaption',{},title),h('svg',{viewBox:'0 0 500 300',role:'img','aria-label':title+'。'+[xLabel,yLabel].filter(Boolean).join('、')+'。同じ値を下のデータ表で確認できます。'},...shapes),legend,h('details',{},h('summary',{},'図と同じデータを表で読む'),table));
+    return h('figure',{className:'kt-data-figure'},h('figcaption',{},rich(title)),h('svg',{viewBox:f.kind==='band'?'0 70 500 175':'0 0 500 300',role:'img','aria-label':title+'。'+[xLabel,yLabel].filter(Boolean).join('、')+'。同じ値を下のデータ表で確認できます。'},...shapes),legend,h('details',{},h('summary',{},rich('図と同じデータを表で読む')),table));
   }
 """;
 }

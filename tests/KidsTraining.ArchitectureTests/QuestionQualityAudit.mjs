@@ -9,9 +9,11 @@ export function auditQuestionQuality(app, units, profileFor, observe, violated) 
   };
   const nodes = (value) => Array.isArray(value) ? value.flatMap(nodes)
     : value && typeof value === 'object' ? [value, ...(value.children || []).flatMap(nodes)] : [];
-  const visible = (value) => Array.isArray(value) ? value.map(visible).join('')
+  // The renderer writes a Unicode exponent as a real <sup> with a baseline digit.
+  const exponent = value => ({2:'²', 3:'³'})[value.children.join('')] ?? value.children.join('');
+  const visible = (value) => value?.type === 'sup' ? exponent(value) : Array.isArray(value) ? value.map(visible).join('')
     : value && typeof value === 'object' ? value.type === 'rt' ? '' : visible(value.children || []) : String(value ?? '');
-  const spoken = (value) => Array.isArray(value) ? value.map(spoken).join('')
+  const spoken = (value) => value?.type === 'sup' ? exponent(value) : Array.isArray(value) ? value.map(spoken).join('')
     : value && typeof value === 'object' ? value.type === 'ruby'
       ? spoken(value.children.find(child => child?.type === 'rt')) : spoken(value.children || []) : String(value ?? '');
   const readings = (value) => nodes(value).filter(node => node.type === 'ruby');
@@ -112,13 +114,15 @@ export function auditQuestionQuality(app, units, profileFor, observe, violated) 
     const unit = units.find(unit => unit.grade === grade && unit.questions.some(q => q.readingTarget));
     check('each middle grade protects its reading assessment', !!unit, String(grade));
     if (!unit) continue;
-    const item = unit.questions.find(q => q.readingTarget), q = app.pickCurriculumBank(unit, item.stage, item);
-    for (const rich of [false, true]) {
-      const question = rich ? { ...q, display: { prompt: `**${q.prompt}**` } } : q;
-      const prompt = app.questionRich(question, 'prompt', question.prompt);
-      check('reading targets stay bare in plain and rich prompts', !readings(prompt).some(ruby => visible(ruby).includes(item.readingTarget)), `${grade}: ${visible(prompt)}`);
-      check('reading-target suppression keeps the full prompt', visible(prompt) === q.prompt, q.prompt);
-      check('reading feedback still teaches the correct pronunciation', readings(app.questionRich(q, 'explanation', q.explanation)).some(ruby => visible(ruby) === item.readingTarget && spoken(ruby) === item.answer), item.readingTarget);
+    for (const item of unit.questions.filter(q => q.readingTarget)) {
+      const q = app.pickCurriculumBank(unit, item.stage, item);
+      for (const rich of [false, true]) {
+        const question = rich ? { ...q, display: { prompt: `**${q.prompt}**` } } : q;
+        const prompt = app.questionRich(question, 'prompt', question.prompt);
+        check('reading targets stay bare in plain and rich prompts', !readings(prompt).some(ruby => visible(ruby).includes(item.readingTarget)), `${grade}: ${visible(prompt)}`);
+        check('reading-target suppression keeps the full prompt', visible(prompt) === q.prompt, q.prompt);
+        check('reading feedback still teaches the correct pronunciation', readings(app.questionRich(q, 'explanation', q.explanation)).some(ruby => visible(ruby) === item.readingTarget && spoken(ruby) === item.answer), item.readingTarget);
+      }
     }
   }
   for (const subtype of ['kanji-choice', 'kanji-picture']) {
@@ -246,9 +250,14 @@ export function auditQuestionQuality(app, units, profileFor, observe, violated) 
   for (const [surface, reading] of [['茨', 'いばら'], ['潟', 'かた'], ['梨', 'なし']])
     check('grade-4 regional readings match reviewed curriculum', kanjiEntries.some(entry => entry.g === 4 && entry.k === surface && entry.r === reading), `${surface}: ${reading}`);
   const handCrankQuestions = fixedByGrade(6, item => /手回し発電機/.test(item.prompt));
-  check('grade-6 hand-crank science question remains in the reviewed bank', handCrankQuestions.length > 0, String(handCrankQuestions.length));
+  const generatorAnswers = new Map([
+    ['手回し発電機でつくった電気は、何に変えられる？','光・音・運動・熱'],
+    ['手回し発電機で電気をつくるとき、電気に変わるもとのはたらきは？','手で回す運動']
+  ]);
+  for (const prompt of generatorAnswers.keys()) check('grade-6 hand-crank questions stay in the reviewed bank',
+    handCrankQuestions.some(({item})=>item.prompt===prompt),prompt);
   for (const { unit, item } of handCrankQuestions) {
     const q = app.pickCurriculumBank(unit, item.stage, item);
-    check('grade-6 hand-crank question asks what generated electricity becomes', q.prompt === '手回し発電機でつくった電気は、何に変えられる？' && q.answer === '光・音・運動・熱', JSON.stringify(q));
+    check('grade-6 hand-crank questions distinguish input and output', generatorAnswers.get(q.prompt) === q.answer, JSON.stringify(q));
   }
 }

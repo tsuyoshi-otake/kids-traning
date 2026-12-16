@@ -68,7 +68,7 @@ internal static partial class LearningMarkupPatcher
 
         markup = ReplaceRequired(markup,
             "buildCalib(){const order=['add','sub','hissan','mul','kokugo'];return order.map(t=>{const q=this.genFor(t);return{q:q,choices:this.calibChoicesFor(q)};});}",
-            "buildCalib(){const core=this.state.setupGrade>=2?['add','sub','hissan','mul','kokugo','moji']:['add','sub','clock','kokugo','moji','kazu'],order=[];for(let round=0;round<3;round++)for(const topic of core)order.push(topic);const p={grade:this.state.setupGrade," + BeginnerMasteryMarkup + "};const seen=new Set();return order.map(t=>{let q=this.genFor(t,p),key=t+'|'+this.questionIdentity(q);for(let attempt=0;seen.has(key)&&attempt<24;attempt++){q=this.genFor(t,p);key=t+'|'+this.questionIdentity(q);}seen.add(key);return{q:q,choices:this.calibChoicesFor(q)};});}",
+            BuildPlacementQuestionsScript(),
             StringComparison.Ordinal);
 
         markup = ReplaceBlock(
@@ -125,7 +125,7 @@ internal static partial class LearningMarkupPatcher
 
         markup = ReplaceRequired(markup,
             "genFor(k){return k==='add'?this.genAdd():k==='sub'?this.genSub():k==='hissan'?this.genHissan():k==='mul'?this.pickMul():k==='clock'?this.pickClock():this.pickKokugo();}",
-            "curriculumBankPool(unit,stage){const actual=this.canonicalUnitStage(unit,stage),pool=[];for(const item of unit.questions||[])if((Number(item.stage)||1)===actual)pool.push(item);return pool;}\n  pickCurriculumBank(unit,stage,itemOverride){const pool=this.curriculumBankPool(unit,stage);if(!pool.length)throw new Error('No curriculum questions for '+unit.id);const item=itemOverride||pool[this.rand(0,pool.length-1)],q=this.activityChoice(unit.topicId,item.prompt,item.answer,item.distractors,item.explanation,item.activityPrompt);q.writtenArithmetic=!!item.writtenArithmetic;q.readingTarget=item.readingTarget||null;q.figure=item.figure||null;if(item.display){const authored=[item.answer].concat(item.distractors||[]),presented=[item.display.answer].concat(item.display.choices||[]),displayChoices=q.choices.map(choice=>{const index=authored.findIndex(value=>String(value)===String(choice));return index>=0?presented[index]:null;});q.display={...item.display,choices:displayChoices};}return q;}\n  genFor(k,p,stageOverride,bankItem){const id=this.resolveUnitId(p,k),unit=this.curriculumUnit(id);if(!unit)throw new Error('Unknown curriculum unit '+k);const requested=Number(stageOverride),stage=this.canonicalUnitStage(unit,Number.isFinite(requested)?requested:this.reviewStage(p,id)),sp=this.profileAtStage(p,id,stage),g=unit.generatorKey;const q=g==='curriculum-bank'?this.pickCurriculumBank(unit,stage,bankItem):g==='add'?this.genAdd(sp):g==='sub'?this.genSub(sp):g==='hissan'?this.genHissan(sp):g==='mul'?this.pickMul(sp):g==='clock'?this.pickClock(sp):g==='measure'?this.pickMeasure(sp):g==='kazu'?this.pickKazu(sp):g==='shape'?this.pickShape(sp):g==='div'?this.pickDiv(sp):g==='frac'?this.pickFrac(sp):g==='chart'?this.pickChart(sp):g==='story'?this.pickStory(sp):g==='money'?this.pickMoney(sp):g==='groups'?this.pickGroups(sp):g==='order'?this.pickOrder(sp):g==='soroban'?this.pickSoroban(sp):g==='shakai'?this.pickShakai(sp):g==='rika'?this.pickRika(sp):g==='sougou'?this.pickSougou(sp):g==='kokugo'?this.pickKokugo(sp):g==='bun'?this.pickBun(sp):g==='goi'?this.pickGoi(sp):g==='dokkai'?this.pickDokkai(sp):g==='eigo'?this.pickEigo(sp):g==='keyboard'?this.pickKeyboard(sp):this.pickMoji(sp);q.difficulty=stage;q.grade=unit.grade;q.unitGrade=unit.grade;q.unitId=unit.id;q.topic=unit.topicId;q.unitLabel=unit.label;q.assessmentMode=unit.assessmentMode;return q;}",
+            "curriculumBankPool(unit,stage){const actual=this.canonicalUnitStage(unit,stage),pool=[];for(const item of unit.questions||[])if((Number(item.stage)||1)===actual)pool.push(item);return pool;}\n  pickCurriculumBank(unit,stage,itemOverride){const pool=this.curriculumBankPool(unit,stage);if(!pool.length)throw new Error('No curriculum questions for '+unit.id);const item=itemOverride||pool[this.rand(0,pool.length-1)],q=this.activityChoice(unit.topicId,item.prompt,item.answer,item.distractors,item.explanation,item.activityPrompt);if(item.skill)q.skill=item.skill;q.writtenArithmetic=!!item.writtenArithmetic;q.readingTarget=item.readingTarget||null;q.figure=item.figure||null;if(item.diagram)q.diagram=item.diagram;if(unit.topicId==='eigo'&&unit.grade<=6)q.speakChoices=q.choices.every(c=>/[a-z]/i.test(c)&&!/[^ -~]/.test(c));if(item.display){const authored=[item.answer].concat(item.distractors||[]),presented=[item.display.answer].concat(item.display.choices||[]),displayChoices=q.choices.map(choice=>{const index=authored.findIndex(value=>String(value)===String(choice));return index>=0?presented[index]:null;});q.display={...item.display,choices:displayChoices};}return q;}\n  genFor(k,p,stageOverride,bankItem,focus){const id=this.resolveUnitId(p,k),unit=this.curriculumUnit(id);if(!unit)throw new Error('Unknown curriculum unit '+k);const requested=Number(stageOverride),stage=this.canonicalUnitStage(unit,Number.isFinite(requested)?requested:this.reviewStage(p,id)),sp=this.profileAtStage(p,id,stage),g=unit.generatorKey;if(focus)sp._practiceFocus=focus;const q=g==='curriculum-bank'?this.pickCurriculumBank(unit,stage,bankItem):g==='add'?this.genAdd(sp):g==='sub'?this.genSub(sp):g==='hissan'?this.genHissan(sp):g==='mul'?this.pickMul(sp):g==='clock'?this.pickClock(sp):g==='measure'?this.pickMeasure(sp):g==='kazu'?this.pickKazu(sp):g==='shape'?this.pickShape(sp):g==='div'?this.pickDiv(sp):g==='frac'?this.pickFrac(sp):g==='chart'?this.pickChart(sp):g==='story'?this.pickStory(sp):g==='money'?this.pickMoney(sp):g==='groups'?this.pickGroups(sp):g==='order'?this.pickOrder(sp):g==='soroban'?this.pickSoroban(sp):g==='shakai'?this.pickShakai(sp):g==='rika'?this.pickRika(sp):g==='sougou'?this.pickSougou(sp):g==='kokugo'?this.pickKokugo(sp):g==='bun'?this.pickBun(sp):g==='goi'?this.pickGoi(sp):g==='dokkai'?this.pickDokkai(sp):g==='eigo'?this.pickEigo(sp):g==='keyboard'?this.pickKeyboard(sp):this.pickMoji(sp);q.difficulty=stage;q.grade=unit.grade;q.unitGrade=unit.grade;q.unitId=unit.id;q.topic=unit.topicId;q.unitLabel=unit.label;q.assessmentMode=unit.assessmentMode;return q;}",
             StringComparison.Ordinal);
         markup = ReplaceBlock(
             markup,
@@ -135,7 +135,7 @@ internal static partial class LearningMarkupPatcher
 
         markup = ReplaceRequired(markup,
             "buildSession(p,attempt){const n=this.total(),qs=[];for(let i=0;i<n;i++)qs.push(this.genFor(this.weightedPick(p)));return{questions:qs,idx:0,correct:0,attempt:attempt,startStars:p.stars};}",
-            BuildSessionScript(),
+            BuildSessionScript() + "\n" + PracticeReviewScript,
             StringComparison.Ordinal);
 
         markup = ReplaceBlock(
@@ -233,36 +233,137 @@ internal static partial class LearningMarkupPatcher
         markup = PatchAnswerCopyGate(markup);
         markup = PatchSoroban(markup);
         markup = PatchKanjiPictureQuestions(markup);
+        markup = PatchPlacementFigures(markup);
         markup = PatchDrillMode(markup);
         markup = PatchDrillRecord(markup);
         markup = PatchParentPinGate(markup);
         markup = PatchCelebrationEffects(markup);
         markup = PatchLearningLabelWording(markup);
         markup = PatchSoundTogglePlacement(markup);
+        markup = PatchLearningActivities(markup);
 
         return markup;
     }
 
+    private static string BuildPlacementQuestionsScript() => """
+buildCalib(){
+    const grade=this.state.setupGrade,p={grade:grade,mastery:{}};
+    const upper=grade>=4&&grade<=6;
+    const core=upper?[grade===6?'frac':'kazu','shape','chart','kokugo','bun','rika']:
+      grade>=2?['add','sub','hissan','mul','kokugo','moji']:['add','sub','clock','kokugo','moji','kazu'];
+    // Placement tests the selected grade independently of the ordinary progression gate.
+    // Upper elementary banks combine the early arithmetic topics into one unit.
+    const units=core.map(t=>this.curriculumUnitsForTopic(t).find(u=>u.grade===grade)?.id||t);
+    const banks=new Map();
+    if(upper)for(const id of units){
+      const unit=this.curriculumUnit(id);
+      if(unit.generatorKey==='curriculum-bank')banks.set(id,this.shuffle(this.curriculumBankPool(unit,1)));
+    }
+    const items=[],seen=new Set();
+    for(let round=0;round<3;round++)for(const id of units){
+      let q=this.genFor(id,p,undefined,banks.get(id)?.[round]),key=this.questionIdentity(q);
+      for(let attempt=0;seen.has(key)&&attempt<24;attempt++){
+        q=this.genFor(id,p);key=this.questionIdentity(q);
+      }
+      seen.add(key);
+      items.push({q:q,choices:this.calibChoicesFor(q)});
+    }
+    return items;
+  }
+""";
+
     private static string BuildCalibrationAnswerScript()
     {
         return """
-calibAnswer(c){const cb=this.state.calib,it=cb.items[cb.idx],ok=String(c)===String(it.q.answer);this.sfx(ok?'correct':'wrong');const results={...cb.results},prior=results[it.q.topic]||{attempts:0,correct:0};results[it.q.topic]={attempts:prior.attempts+1,correct:prior.correct+(ok?1:0)};const ni=cb.idx+1;if(ni>=cb.items.length){const mastery={},skillStats={},topics=Object.keys(this.topics),now=Date.now();for(const t of topics){const r=results[t],score=(!r||!r.attempts)?0.05:(r.correct===3?0.55:r.correct===2?0.35:0.12);mastery[t]=score;skillStats[t]={attempts:r?r.attempts:0,independent:r?r.correct:0,assisted:0,revealed:0,errors:r?r.attempts-r.correct:0,confidence:score,reviewStep:0,lastAttemptAt:r?now:null,nextReviewAt:null,masteredAt:null};}const ps=this.state.profiles.slice(),colors=['#4ad991','#f0883e','#6aa0ff','#d96ad9','#23b5a8'];ps.push({name:this.state.setupName.trim(),grade:this.state.setupGrade,color:colors[ps.length%colors.length],streak:0,stars:0,xp:0,mastery:mastery,skillStats:skillStats,cleared:{}});this.setState({profiles:ps,profileIdx:ps.length-1,screen:'start',calib:null});}else{this.setState({calib:{...cb,idx:ni,results:results}});}}
+calibAnswer(c){
+    const cb=this.state.calib;
+    if(!cb||!cb.items[cb.idx])return;
+    const q=cb.items[cb.idx].q,ok=String(c)===String(q.answer);
+    this.sfx(ok?'correct':'wrong');
+    const results={...cb.results},prior=results[q.topic]||{attempts:0,correct:0};
+    results[q.topic]={unitId:q.unitId,attempts:prior.attempts+1,correct:prior.correct+(ok?1:0)};
+    const idx=cb.idx+1;
+    if(idx<cb.items.length){this.setState({calib:{...cb,idx:idx,results:results}});return;}
+
+    // Initialize a new learner before adding observations. Legacy migration treats
+    // topic-only attempts as evidence that earlier units have already been passed.
+    const ps=this.state.profiles.slice(),colors=['#4ad991','#f0883e','#6aa0ff','#d96ad9','#23b5a8'],now=Date.now();
+    const profile=this.ensureLearningProfile({name:this.state.setupName.trim(),grade:this.state.setupGrade,
+      color:colors[ps.length%colors.length],streak:0,stars:0,xp:0,mastery:{},skillStats:{},cleared:{}});
+    for(const t of Object.keys(this.topics)){
+      const r=results[t],score=(!r||!r.attempts)?0.05:(r.correct===3?0.55:r.correct===2?0.35:0.12);
+      const stat=r?this.normalizeUnitStat({attempts:r.attempts,independent:r.correct,errors:r.attempts-r.correct,lastAttemptAt:now},score):this.blankUnitStat();
+      profile.mastery[t]=score;
+      profile.skillStats[t]=stat;
+      if(r){profile.unitStats[r.unitId]=stat;profile.mastery[r.unitId]=score;}
+    }
+    ps.push(profile);
+    this.setState({profiles:ps,profileIdx:ps.length-1,screen:'start',calib:null});
+  }
 """;
     }
 
     private static string BuildSessionScript()
     {
         return """
-questionIdentity(q){const omit=new Set(['choices','explanation','display','sessionRole','difficulty']),normalize=v=>{if(Array.isArray(v))return v.map(normalize);if(v&&typeof v==='object'){const out={};for(const k of Object.keys(v).sort())if(!omit.has(k))out[k]=normalize(v[k]);return out;}return v;};return JSON.stringify(normalize(q));}
+questionIdentity(q){const omit=new Set(['choices','explanation','display','sessionRole','difficulty','practiceStep','skill']),normalize=v=>{if(Array.isArray(v))return v.map(normalize);if(v&&typeof v==='object'){const out={};for(const k of Object.keys(v).sort())if(!omit.has(k))out[k]=normalize(v[k]);return out;}return v;};return JSON.stringify(normalize(q));}
   questionFingerprint(key){let a=2166136261,b=2246822507;for(let i=0;i<key.length;i++){const c=key.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,3266489917);}return(a>>>0).toString(36)+(b>>>0).toString(36);}
   questionCandidateScore(s,recent,key){const count=Number(s.questionCounts[key])||0,index=recent.indexOf(this.questionFingerprint(key));return count*100+(key===s.lastQuestionKey?50:0)+(index<0?0:index+1);}
   rememberQuestion(p,q,key){const id=q.unitId||this.resolveUnitId(p,q.topic),stat=this.topicStat(p,id),fingerprint=this.questionFingerprint(key),recent=(Array.isArray(stat.recentQuestionFingerprints)?stat.recentQuestionFingerprints:[]).filter(item=>item!==fingerprint);recent.push(fingerprint);stat.recentQuestionFingerprints=recent.slice(-24);}
   refreshSessionTarget(p,s){const current=s.activeTargetTopic;if(current&&!this.topicComplete(p,current))return current;const next=this.nextCurriculumTopic(p);if(next&&next!==current)s.targetTopics.push(next);s.activeTargetTopic=next||current;return s.activeTargetTopic;}
-  sessionTopic(p,s,role){const target=this.refreshSessionTarget(p,s);if(role==='review'){const due=s.reviewTopics.filter(k=>this.topicDue(p,k));if(due.length){const topic=this.weightedPickExact(p,due),index=s.reviewTopics.indexOf(topic);if(index>=0)s.reviewTopics.splice(index,1);return topic;}}if(role==='target'||role==='exit'||role==='review')return target;const allowed=this.allowedTopics(p),practice=allowed.filter(k=>!this.topicComplete(p,k)||this.topicDue(p,k)),mixed=practice.filter(k=>k!==target),pool=mixed.length?mixed:(practice.length?practice:allowed),remaining=s.rolePlan.slice(s.questions.length).filter(r=>r==='mixed').length,current=s.mixedClusterTopic,canContinue=!!current&&(Number(s.mixedClusterLeft)||0)>0;if(canContinue){s.mixedClusterLeft=(Number(s.mixedClusterLeft)||0)-1;return this.weightedPick(p,[current]);}const used=Array.isArray(s.mixedClusterUsed)?s.mixedClusterUsed:[],fresh=pool.filter(k=>used.indexOf(k)<0),pickPool=fresh.length?fresh:(current?pool.filter(k=>k!==current):pool),topic=this.weightedPick(p,pickPool.length?pickPool:pool);let size=Math.min(5,Math.max(1,remaining));if(remaining-size===1&&size>3)size--;s.mixedClusterTopic=topic;s.mixedClusterLeft=size-1;s.mixedClusterUsed=fresh.length?used.concat([topic]):used;return topic;}
-  sessionStage(p,s,topic,role){const base=role==='review'?this.reviewStage(p,topic):this.topicStage(p,topic),id=this.resolveUnitId(p,topic),support=Math.max(0,Math.min(2,Number(s.supportTopics[id])||Number(this.topicStat(p,id).supportDepth)||0));return this.canonicalUnitStage(id,this.clamp(base-support,1,5));}
+  sessionTopic(p,s,role){const target=this.refreshSessionTarget(p,s);if(role==='review'){const due=s.reviewTopics.filter(k=>this.topicDue(p,k));if(due.length){const topic=this.pickDuePractice(p,due),index=s.reviewTopics.indexOf(topic);if(index>=0)s.reviewTopics.splice(index,1);return topic;}}if(role==='target'||role==='exit'||role==='review')return target;const allowed=this.allowedTopics(p),practice=allowed.filter(k=>!this.topicComplete(p,k)),mixed=practice.filter(k=>k!==target),pool=mixed.length?mixed:(practice.length?practice:allowed),remaining=s.rolePlan.slice(s.questions.length).filter(r=>r==='mixed').length,current=s.mixedClusterTopic,canContinue=pool.includes(current)&&(Number(s.mixedClusterLeft)||0)>0;if(canContinue){s.mixedClusterLeft=(Number(s.mixedClusterLeft)||0)-1;return this.weightedPick(p,[current]);}const used=Array.isArray(s.mixedClusterUsed)?s.mixedClusterUsed:[],fresh=pool.filter(k=>used.indexOf(k)<0),pickPool=fresh.length?fresh:(current?pool.filter(k=>k!==current):pool),topic=this.weightedPick(p,pickPool.length?pickPool:pool);let size=Math.min(5,Math.max(1,remaining));if(remaining-size===1&&size>3)size--;s.mixedClusterTopic=topic;s.mixedClusterLeft=size-1;s.mixedClusterUsed=fresh.length?used.concat([topic]):used;return topic;}
+  sessionStage(p,s,topic,role){
+    const id=this.resolveUnitId(p,topic),level=this.topicStage(p,id);
+    const support=Math.trunc(Math.max(0,Math.min(2,Number(s.supportTopics[id])||Number(this.topicStat(p,id).supportDepth)||0)));
+    // Both adjustments start at the earned level. A recent miss also makes review due.
+    const steps=this.unitStages(id),supported=steps[Math.max(0,steps.indexOf(level)-support)];
+    if(role==='review'&&!support&&!this.topicStat(p,id).retentionStartedAt){
+      const focus=this.practicePlan(this.topicStat(p,id))[0];
+      if(focus&&focus.stage<=level)return this.canonicalUnitStage(id,focus.stage);
+    }
+    return role==='review'?Math.min(this.reviewStage(p,id),supported):supported;
+  }
   registerSessionQuestion(p,s,q,key,role){q.sessionRole=role;s.questionCounts[key]=(s.questionCounts[key]||0)+1;s.lastQuestionKey=key;this.rememberQuestion(p,q,key);return q;}
-  generateSessionQuestion(p,s,role){const previous=this._progressionScope,scope={profile:p,values:new Map()};this._progressionScope=scope;try{const topic=this.sessionTopic(p,s,role),stage=this.sessionStage(p,s,topic,role),unit=this.curriculumUnit(this.resolveUnitId(p,topic)),unitStat=this.topicStat(p,unit.id),recent=Array.isArray(unitStat.recentQuestionFingerprints)?unitStat.recentQuestionFingerprints:[],bankItems=unit.generatorKey==='curriculum-bank'?this.curriculumBankPool(unit,stage):null;let best=null,bestKey='',bestScore=Infinity;const consider=candidate=>{const key=this.questionIdentity(candidate),score=this.questionCandidateScore(s,recent,key);if(score<bestScore){best=candidate;bestKey=key;bestScore=score;}return score;};if(bankItems){for(const item of bankItems)if(consider(this.genFor(topic,p,stage,item))===0)break;}else for(let attempt=0;attempt<24;attempt++)if(consider(this.genFor(topic,p,stage))===0)break;if(!best)throw new Error('Unable to generate a learning question');return this.registerSessionQuestion(p,s,best,bestKey,role);}finally{this._progressionScope=previous;}}
-  buildSession(p,attempt){this.ensureLearningProfile(p);const n=this.total(),due=this.dueTopics(p),target=this.nextCurriculumTopic(p),reviewCount=due.length?Math.min(due.length,Math.max(1,Math.floor(n*.2))):0,targetTotal=Math.max(4,Math.floor(n*.25)),targetCount=targetTotal-1,mixedCount=n-reviewCount-targetCount-1,rolePlan=[];for(let i=0;i<reviewCount;i++)rolePlan.push('review');for(let i=0;i<mixedCount;i++)rolePlan.push('mixed');for(let i=0;i<targetCount;i++)rolePlan.push('target');rolePlan.push('exit');const session={questions:[],rolePlan:rolePlan,idx:0,correct:0,activeTargetTopic:target,targetTopics:[target],targetAsked:0,targetIndependent:0,reviewTopics:due.slice(),supportTopics:{},questionCounts:{},lastQuestionKey:'',mixedClusterTopic:'',mixedClusterLeft:0,mixedClusterUsed:[],attempt:attempt,startStars:p.stars,startXp:Number(p.xp)||0};session.questions.push(this.generateSessionQuestion(p,session,rolePlan[0]));return session;}
+  generateSessionQuestion(p,s,role){
+    const previous=this._progressionScope;
+    this._progressionScope={profile:p,values:new Map()};
+    try{
+      const topic=this.sessionTopic(p,s,role),unit=this.curriculumUnit(this.resolveUnitId(p,topic));
+      const stat=this.topicStat(p,unit.id),stage=this.sessionStage(p,s,topic,role);
+      const recent=Array.isArray(stat.recentQuestionFingerprints)?stat.recentQuestionFingerprints:[];
+      const plan=this.practicePlan(stat),bankItems=unit.generatorKey==='curriculum-bank'?this.curriculumBankPool(unit,stage):null;
+      let best=null,bestKey='',bestScore=Infinity,step='';
+      const consider=(candidate,key,skill)=>{
+        const match=this.practiceMatch(plan,s,recent,key,skill,stage);
+        if(match.score<bestScore){best=candidate;bestKey=key;bestScore=match.score;step=match.step;}
+        return match.score===0;
+      };
+      if(bankItems){
+        // Authored prompts have stable identities. Cache only their metadata,
+        // never a rendered choice order, profile, attempt or recommendation.
+        const cache=this._practiceBankKeys||(this._practiceBankKeys=new WeakMap());
+        for(const item of bankItems){
+          let entry=cache.get(item);
+          if(!entry){
+            const q=this.genFor(topic,p,stage,item);
+            entry={key:this.questionIdentity(q),skill:this.practiceCode(q)};
+            cache.set(item,entry);
+          }
+          if(consider(item,entry.key,entry.skill))break;
+        }
+        if(best)best=this.genFor(topic,p,stage,best);
+      }else{
+        for(let attempt=0;attempt<24;attempt++){
+          const q=this.genFor(topic,p,stage,null,attempt<8?plan[0]?.skill:null);
+          if(consider(q,this.questionIdentity(q),plan.length?this.practiceCode(q):''))break;
+        }
+      }
+      if(!best)throw new Error('Unable to generate a learning question');
+      if(step)best.practiceStep=step;
+      return this.registerSessionQuestion(p,s,best,bestKey,role);
+    }finally{this._progressionScope=previous;}
+  }
+  buildSession(p,attempt){this.ensureLearningProfile(p);const n=this.total(),due=this.dueTopics(p),target=this.nextCurriculumTopic(p),reviewCount=due.length?Math.min(due.length,Math.max(1,Math.floor(n*.2))):0,targetTotal=this.plannedTargetQuota(),targetCount=targetTotal-1,mixedCount=n-reviewCount-targetCount-1,rolePlan=[];for(let i=0;i<reviewCount;i++)rolePlan.push('review');for(let i=0;i<mixedCount;i++)rolePlan.push('mixed');for(let i=0;i<targetCount;i++)rolePlan.push('target');rolePlan.push('exit');const session={questions:[],rolePlan:rolePlan,idx:0,correct:0,activeTargetTopic:target,targetTopics:[target],targetAsked:0,targetIndependent:0,reviewTopics:due.slice(),supportTopics:{},questionCounts:{},lastQuestionKey:'',mixedClusterTopic:'',mixedClusterLeft:0,mixedClusterUsed:[],attempt:attempt,startStars:p.stars,startXp:Number(p.xp)||0};session.questions.push(this.generateSessionQuestion(p,session,rolePlan[0]));return session;}
 """;
     }
 

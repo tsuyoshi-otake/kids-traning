@@ -72,15 +72,16 @@ app.state = {
 };
 app.ensureLearningProfile(profile);
 
-const unit = app.curriculumCatalog().find((candidate) => {
-  if (candidate.generatorKey !== 'curriculum-bank') return false;
-  const stageOne = (candidate.questions || []).filter((question) => Number(question.stage) <= 1);
-  return stageOne.length === 1;
-});
+const unit = app.curriculumCatalog().find(candidate => candidate.generatorKey === 'curriculum-bank');
 if (!unit) {
-  console.error('the curriculum contains no deterministic stage-one bank for the audit');
+  console.error('the curriculum contains no authored unit for the audit');
   process.exit(2);
 }
+// Exercise exhaustion deterministically even when every production pool has
+// multiple items. The real-pool cost is checked separately below.
+const realPool = app.curriculumBankPool.bind(app);
+const onlyItem = realPool(unit,1)[0];
+app.curriculumBankPool = (u,stage) => u===unit && stage===1 ? [onlyItem] : realPool(u,stage);
 
 const stageViewStarted = performance.now();
 let stageView;
@@ -133,6 +134,10 @@ for (let index = 0; index < questionCount; index += 1) {
 }
 const generationElapsedMs = performance.now() - generationStarted;
 const sessionGeneratedCandidates = generatedCandidates;
+app.curriculumBankPool = realPool;
+const poolSize = realPool(unit,1).length;
+for(let i=0;i<questionCount;i++)app.generateSessionQuestion(profile,session,'target');
+const fullPoolCandidates = generatedCandidates-sessionGeneratedCandidates;
 
 // Persistence work must leave the synchronous button-update stack, but pause still owns a
 // durable terminal. Replace timers/storage with deterministic fakes so this is an operation
@@ -226,6 +231,7 @@ console.log(JSON.stringify(metrics));
 if (verify) {
   const failures = [];
   const maximumCandidates = 1 + (questionCount - 1) * 2;
+  if(fullPoolCandidates > poolSize+questionCount) failures.push('authored items were rebuilt during ranking: '+fullPoolCandidates);
   if (sessionGeneratedCandidates > maximumCandidates) {
     failures.push(`duplicate generation used ${sessionGeneratedCandidates} candidates; expected at most ${maximumCandidates}`);
   }

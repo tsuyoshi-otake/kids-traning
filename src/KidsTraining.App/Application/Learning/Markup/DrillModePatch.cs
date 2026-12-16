@@ -8,10 +8,10 @@ namespace KidsTraining.App.Application.Learning.Markup;
 /// its own fixed course, its own storage key, and no connection to curriculum evidence: drilling can
 /// never inflate mastery, stars, or XP.
 ///
-/// A course is asked in stages of 25 questions (issue #117): course card → stage → answer mode →
+/// A course is asked in stages (issue #117): course card → stage → answer mode →
 /// drill. A stage opens once the stage before it has finished a run.
 ///
-/// This patch runs last, so every anchor below is matched against markup that earlier patches have
+/// Each anchor below is matched against markup that earlier patches have
 /// already rewritten. In particular the accessibility patch has already expanded every `onclick=`
 /// into a focusable button, so the markup added here spells out `role="button" tabindex="0"` itself.
 /// </summary>
@@ -36,7 +36,15 @@ internal static partial class LearningMarkupPatcher
             "if(this._mathKeyHandler)document.removeEventListener('keydown',this._mathKeyHandler);",
             "if(this._mathKeyHandler)document.removeEventListener('keydown',this._mathKeyHandler);" +
             "if(this._drillKeyHandler)document.removeEventListener('keydown',this._drillKeyHandler);" +
-            "this.saveDrillOnLeave();",
+            "this.clearDrillEcho();",
+            StringComparison.Ordinal);
+
+        // The confirmation belongs to this visit to the start screen, including when the
+        // destination is outside the drill (records, settings or a learning session).
+        markup = ReplaceRequired(
+            markup,
+            "componentDidUpdate(prevProps,prevState){",
+            "componentDidUpdate(prevProps,prevState){if(this.state.drillAsk&&this.state.screen!=='start')this.setState({drillAsk:''});",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -171,9 +179,13 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
         const kept={idx:this.clamp(whole(st.idx),0,len),perfect:this.clamp(whole(st.perfect),0,len),mistakes:whole(st.mistakes),runs:whole(st.runs),best:this.clamp(whole(st.best),0,len)};
         // A run left midway also keeps the misses on the question it stopped at and the revealed
         // questions still to be asked again, as offsets into the stage (issue #130).
-        const miss=this.clamp(whole(st.miss),0,2),again=Array.isArray(st.again)?st.again.map(Number).filter((n,i,list)=>Number.isInteger(n)&&n>=0&&n<kept.idx&&list.indexOf(n)===i):[];
+        const miss=this.clamp(whole(st.miss),0,2),queue=Array.isArray(st.again)?st.again:[];
+        const again=[...new Set(queue.filter(n=>Number.isInteger(n)&&n>=0&&n<kept.idx))];
         if(miss&&kept.mistakes>0)kept.miss=miss;
         if(again.length)kept.again=again;
+        // An explicit cursor distinguishes pending corrections from an old end-of-stage
+        // position. A malformed queue cannot be compacted without moving that cursor.
+        if(st.idx===len&&kept.runs>0&&again.length===queue.length&&Number.isInteger(st.againAt)&&st.againAt>=0&&st.againAt<again.length)kept.againAt=st.againAt;
         stages.push(kept);
       }
       return moved?this.drillReorder(c,savedEnds,stages,opts):savedEnds===ends?stages:this.drillRestage(c,savedEnds,stages,opts);
@@ -270,12 +282,13 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
   writeDrillProgress(map){try{localStorage.setItem(this.drillStorageKey(),JSON.stringify(map));}catch(e){}}
   saveDrillProgress(d,countRun){
     if(!d)return;const course=this.drillCourse(d.id);if(!course)return;
-    const progress=this.readDrillProgress(),record=progress[d.id],stage=this.clamp(Math.floor(Number(d.stage))||0,0,record.stages.length-1),range=this.drillStageRange(course,stage),prev=record.stages[stage],finished=d.idx>=range.to;
+    const progress=this.readDrillProgress(),record=progress[d.id],stage=this.clamp(Math.floor(Number(d.stage))||0,0,record.stages.length-1),range=this.drillStageRange(course,stage),prev=record.stages[stage],finished=d.done;
     const row={idx:finished?0:this.clamp(d.idx-range.from,0,range.to-range.from),perfect:finished?0:d.perfect,mistakes:finished?0:d.mistakes,runs:prev.runs+(countRun?1:0),best:countRun?Math.max(prev.best,d.perfect):prev.best};
     if(!finished){
       const miss=this.clamp(Math.floor(Number(d.miss))||0,0,2),again=(Array.isArray(d.again)?d.again:[]).filter(n=>n>=range.from&&n<d.idx).map(n=>n-range.from);
       if(miss)row.miss=miss;
       if(again.length)row.again=again;
+      if(d.counted)row.againAt=d.idx-range.to;
     }
     record.stages[stage]=row;
     record.opts=d.opts&&typeof d.opts==='object'?d.opts:{};
@@ -528,71 +541,72 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     const progress=this.readDrillProgress(),record=progress[id],s=this.clamp(Math.floor(Number(stage))||0,0,record.stages.length-1);
     // A stage that is not open yet never starts; its button on the stage screen is locked.
     if(!this.drillStageOpen(record,s))return;
-    const range=this.drillStageRange(course,s),from=range.from,to=range.to,saved=record.stages[s],bank=this.drillBank(id),skip=this.drillRetiredIndexes(record.opts,saved.runs,from,to);
+    const range=this.drillStageRange(course,s),from=range.from,to=range.to,saved=record.stages[s];
+    // The main pass has already earned its run and log entry when corrections start.
+    // Keep its original retirement cutoff so the score still has the same denominator.
+    const counted=!restart&&Number.isInteger(saved.againAt),run=counted?saved.runs-1:saved.runs;
+    const skip=this.drillRetiredIndexes(record.opts,run,from,to);
     // A stage with a saved position or a saved miss resumes; a miss on its first question counts.
-    let idx=restart?from:from+this.clamp(saved.idx,0,to-from),resume=!restart&&(idx>from||saved.mistakes>0);
-    if(this.drillActiveFrom(skip,idx,to)>=to){idx=from;resume=false;}
+    let idx=restart?from:counted?to+saved.againAt:from+saved.idx,resume=!restart&&(idx>from||saved.mistakes>0);
+    if(!counted&&this.drillActiveFrom(skip,idx,to)>=to){idx=from;resume=false;}
     const fresh=!resume,at=idx;
     idx=this.drillActiveFrom(skip,idx,to);
     // The resumed question keeps its misses, so it no longer counts as a first try, and revealed
     // questions from before the break are still asked again after the main pass (issue #130).
     const miss=resume&&idx===at?this.clamp(Math.floor(Number(saved.miss))||0,0,2):0,again=resume&&Array.isArray(saved.again)?saved.again.map(n=>from+n).filter(n=>n<idx):[];
     // Every question of the stage retired: nothing is left to ask, so the run ends before it starts.
-    const allRetired=idx>=to;
+    const allRetired=!counted&&idx>=to;
     const mode=id==='k1'||id==='k2'?(answerMode==='writing'?'writing':'reading'):(answerMode==='choice'?'choice':'input'),choiceSeed=this.rand(1,2147483646),choiceOrder=this.drillChoiceOrder(to-from,choiceSeed);
     if(fresh){record.stages[s]={idx:0,perfect:0,mistakes:0,runs:saved.runs,best:saved.best};this.writeDrillProgress(progress);this.clearDrillRunMisses(id,from,to);}
-    this.clearDrillEcho();this.stopDrillSpeech();
+    this.clearDrillEcho();
     this.sfx('select');
-    const opts=Object.assign({},record.opts);
-    this.setState({screen:'drill',drillAsk:'',drillCourseChoice:'',input:'',drill:{id:id,stage:s,from:from,to:to,answerMode:mode,choiceSeed:choiceSeed,choiceOrder:choiceOrder,idx:idx,miss:miss,copyMiss:0,mark:miss>=2?'answer':'',hint:'',revealed:miss>=2,streak:0,perfect:fresh?0:saved.perfect,mistakes:fresh?0:saved.mistakes,again:again,counted:false,done:allRetired,allRetired:allRetired,echo:null,opts:opts,run:saved.runs,skip:skip,count:allRetired?2:this.drillOptionCount({opts:opts},bank[idx])}});
+    const drill={
+      id:id,stage:s,from:from,to:to,answerMode:mode,choiceSeed:choiceSeed,choiceOrder:choiceOrder,
+      idx:idx,miss:miss,copyMiss:0,mark:miss>=2?'answer':miss?'wrong':'',hint:'',revealed:miss>=2,streak:0,
+      perfect:fresh?0:saved.perfect,mistakes:fresh?0:saved.mistakes,again:again,counted:counted,
+      done:allRetired,allRetired:allRetired,echo:null,opts:Object.assign({},record.opts),run:run,skip:skip
+    };
+    const question=this.drillQuestionAt(drill,idx);
+    drill.count=this.drillOptionCount(drill,question);
+    if(miss===1&&question)drill.hint=this.drillPresentedQuestion(drill,question).hint;
+    this.setState({screen:'drill',drillAsk:'',drillCourseChoice:'',input:'',drill:drill});
   }
-  drillAdvanced(d,patch){
+  commitDrillAnswer(d,patch){
     const end=this.drillEnd(d),next=Object.assign({},d,{miss:0,copyMiss:0,mark:'',hint:'',revealed:false,echo:null},patch||{});
     next.idx=this.drillActiveFrom(d.skip,d.idx+1,end);
     const again=Array.isArray(next.again)?next.again:[],countRun=!d.counted&&next.idx>=end;
     if(countRun)next.counted=true;
     next.done=next.idx>=end+again.length;
     next.count=this.drillOptionCount(next,this.drillQuestionAt(next,next.idx));
-    return {next:next,countRun:countRun};
-  }
-  drillAdvance(patch){
-    const d=this.state.drill;if(!d)return;
-    const step=this.drillAdvanced(d,patch),next=step.next,countRun=step.countRun;
     this.saveDrillProgress(next,countRun);
     if(countRun)this.recordDrillRun(next);
-    if(next.done)this.sfx('clear');
-    this.setState({drill:next,input:''});
-  }
-  // Leaving a run while a correct answer's pair is still up (issue #130): the answer has already
-  // moved its dial, so the advance it was waiting for is applied before the run is saved.
-  saveDrillOnLeave(){
-    const d=this.state.drill,patch=this._drillEchoPatch;
-    this.clearDrillEcho();this.stopDrillSpeech();
-    if(!d)return null;
-    if(!d.echo||!patch){this.saveDrillProgress(d,false);return d;}
-    const step=this.drillAdvanced(d,patch);
-    this.saveDrillProgress(step.next,step.countRun);
-    if(step.countRun)this.recordDrillRun(step.next);
-    return step.next;
+    return next;
   }
   drillEchoMs(){return 700;}
   drillSpeechMaxMs(){return 4000;}
-  clearDrillEcho(){if(this._drillEchoTimer){clearTimeout(this._drillEchoTimer);this._drillEchoTimer=null;}this._drillEchoPatch=null;this._drillEchoToken=(this._drillEchoToken||0)+1;}
+  clearDrillEcho(){
+    if(this._drillEchoTimer){clearTimeout(this._drillEchoTimer);this._drillEchoTimer=null;}
+    this._drillEchoNext=null;this._drillEchoToken=(this._drillEchoToken||0)+1;
+    this.stopDrillSpeech();
+  }
   scheduleDrillAdvance(patch,speech){
     // The echo stays up for drillEchoMs and, while the answer is read aloud (issue #105), until
     // the reading ends; drillSpeechMaxMs caps the wait so a stuck engine never holds the drill.
     this.clearDrillEcho();
-    this._drillEchoPatch=patch;
+    // A WebView can disappear without an exit callback. Save the answer exactly once
+    // now and let speech, skipping and navigation control only what is displayed.
+    this._drillEchoNext=this.commitDrillAnswer(this.state.drill,patch);
     const token=this._drillEchoToken,started=Date.now(),flushIn=ms=>{if(this._drillEchoToken!==token)return;if(this._drillEchoTimer)clearTimeout(this._drillEchoTimer);this._drillEchoTimer=setTimeout(()=>this.drillFlushEcho(),Math.max(0,ms));};
     let ended=false;
     const speaking=this.drillSpeak(speech,()=>{ended=true;flushIn(this.drillEchoMs()-(Date.now()-started));});
     if(!ended)flushIn(speaking?this.drillSpeechMaxMs():this.drillEchoMs());
   }
   drillFlushEcho(){
-    const patch=this._drillEchoPatch,cur=this.state.drill;
-    this.clearDrillEcho();this.stopDrillSpeech();
-    if(!patch||this.state.screen!=='drill'||!cur||!cur.echo)return;
-    this.drillAdvance(patch);
+    const next=this._drillEchoNext,cur=this.state.drill;
+    this.clearDrillEcho();
+    if(!next||this.state.screen!=='drill'||!cur||!cur.echo)return;
+    if(next.done)this.sfx('clear');
+    this.setState({drill:next,input:''});
   }
   drillSpeechText(d,q){
     // What is read aloud on a correct answer: a kanji question's reading, or a calculation and
@@ -692,11 +706,11 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     this.setState({input:'',drill:nextDrill});
     // The record screen (DrillRecordPatch) lists every question missed on the first pass.
     if(miss===1&&d.idx<this.drillEnd(d))this.noteDrillRunMiss(d);
-    if(firstMiss)this.saveDrillProgress(nextDrill,false);
+    this.saveDrillProgress(nextDrill,false);
   }
-  exitDrill(){this.saveDrillOnLeave();this.sfx('tap');this.setState({screen:'start',drill:null,drillAsk:'',drillCourseChoice:'',input:''});}
+  exitDrill(){this.clearDrillEcho();this.sfx('tap');this.setState({screen:'start',drill:null,drillAsk:'',drillCourseChoice:'',input:''});}
   // From the finish screen: back to the course's stages, or on to the answer mode of the next stage.
-  leaveDrillTo(screen,stage){const d=this.saveDrillOnLeave();if(!d)return;this.sfx('tap');this.setState({screen:screen,drill:null,drillAsk:'',drillCourseChoice:d.id,drillStageChoice:stage,input:''});}
+  leaveDrillTo(screen,stage){const d=this.state.drill;if(!d)return;this.clearDrillEcho();this.sfx('tap');this.setState({screen:screen,drill:null,drillAsk:'',drillCourseChoice:d.id,drillStageChoice:stage,input:''});}
   drillToStages(){const d=this.state.drill;if(d)this.leaveDrillTo('drill-stage',d.stage||0);}
   drillGoNextStage(){const d=this.state.drill;if(d)this.leaveDrillTo('drill-mode',(d.stage||0)+1);}
   askDrillReset(id){this.sfx('tap');this.setState({drillAsk:this.state.drillAsk===id?'':id});}
@@ -724,7 +738,7 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     const drillStageState=(c,record,s)=>{
       const st=record.stages[s],range=this.drillStageRange(c,s),skip=this.drillRetiredIndexes(record.opts,st.runs,range.from,range.to);
       const active=Math.max(0,range.to-range.from-skip.length),done=st.idx-skip.filter(i=>i<range.from+st.idx).length;
-      return {range:range,active:active,done:done,retired:skip.length,open:this.drillStageOpen(record,s),blocker:record.stages.findIndex(row=>!(row.runs>0)),cleared:st.runs>0,started:st.idx>0};
+      return {range:range,active:active,done:done,retired:skip.length,open:this.drillStageOpen(record,s),blocker:record.stages.findIndex(row=>!(row.runs>0)),cleared:st.runs>0,started:st.idx>0||st.mistakes>0};
     };
     if(sc==='start'){
       const drillProgress=this.readDrillProgress(),drillAsk=String(S.drillAsk||'');
@@ -755,7 +769,9 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
         badge:stageCourse.badge, title:stageCourse.title, headStyle:'background:'+stageCourse.color+';',
         stages:record.stages.map((st,s)=>{
           const x=drillStageState(stageCourse,record,s),name='ステージ '+(s+1);
-          const status=!x.open?'🔒 ステージ '+(x.blocker+1)+'を クリアしてね':!x.active?'ぜんぶ おぼえた':x.started?('つづき '+x.done+' / '+x.active):x.cleared?'クリア ✓':(x.active+'もん');
+          const status=!x.open?'🔒 ステージ '+(x.blocker+1)+'を クリアしてね':
+            Number.isInteger(st.againAt)?'なおし '+(st.againAt+1)+' / '+st.again.length:
+            !x.active?'ぜんぶ おぼえた':x.started?('つづき '+x.done+' / '+x.active):x.cleared?'クリア ✓':(x.active+'もん');
           const pct=Math.round((x.started&&x.active?this.clamp(x.done/x.active,0,1):x.cleared||!x.active?1:0)*100);
           return {
             no:String(s+1), name:name, range:this.drillStageName(stageCourse,s), status:status,

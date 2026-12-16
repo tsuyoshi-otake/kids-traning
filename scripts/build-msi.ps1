@@ -167,7 +167,7 @@ $wxsLines = New-Object System.Collections.Generic.List[string]
 $wxsLines.Add("<?xml version=`"1.0`" encoding=`"utf-8`"?>")
 $wxsLines.Add("<Wix xmlns=`"http://wixtoolset.org/schemas/v4/wxs`">")
 $wxsLines.Add("  <Package Name=`"Kids Training`" Manufacturer=`"tsuyoshi-otake`" Version=`"$Version`" UpgradeCode=`"{B5747390-13DA-4A84-B2E0-D92E2BB0E102}`" Scope=`"perUser`">")
-$wxsLines.Add("    <MajorUpgrade DowngradeErrorMessage=`"A newer version of Kids Training is already installed.`" />")
+$wxsLines.Add("    <MajorUpgrade Schedule=`"afterInstallInitialize`" DowngradeErrorMessage=`"A newer version of Kids Training is already installed.`" />")
 $wxsLines.Add("    <MediaTemplate EmbedCab=`"yes`" />")
 $wxsLines.Add("    <Icon Id=`"AppIcon.ico`" SourceFile=`"$(ConvertTo-WixText $iconPath)`" />")
 $wxsLines.Add("    <Property Id=`"ARPPRODUCTICON`" Value=`"AppIcon.ico`" />")

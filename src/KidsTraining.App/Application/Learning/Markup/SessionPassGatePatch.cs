@@ -25,7 +25,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "<div style=\"font-size:16px; color:#9a8662; margin-top:2px;\">{{ passLine }}もん せいかいで ごうかく</div>",
-            "<div style=\"font-size:16px; color:#9a8662; margin-top:2px;\">{{ passLine }}てん いじょうで ごうかく</div>\n              <div style=\"font-size:16px; color:#9a8662; margin-top:2px;\">そして {{ missionTargetText }}</div>",
+            "<div style=\"font-size:17px; font-weight:700; line-height:1.5; color:#6b5e45; margin-top:2px;\">{{ passLine }}てん いじょうで ごうかく</div>\n              <div style=\"font-size:17px; font-weight:700; line-height:1.5; color:#6b5e45; margin-top:2px;\">{{ missionTargetText }}</div>",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -59,14 +59,28 @@ internal static partial class LearningMarkupPatcher
   targetNeeded(s){const quota=this.targetQuota(s);return quota?Math.ceil(quota*this.targetGoalRatio()):0;}
   targetGoalMet(s){if(!s)return false;return (Number(s.targetAsked)||0)>=this.targetGoalMinimum()&&(Number(s.targetIndependent)||0)>=this.targetNeeded(s);}
   targetShortfall(s){if(this.targetGoalMet(s))return 0;return Math.max(1,this.targetNeeded(s)-(Number(s&&s.targetIndependent)||0));}
-  topicLabelOf(key){const t=key&&this.topics?this.topics[key]:null;return t&&t.label?t.label:'きょうの めあて';}
+  topicLabelOf(key){
+    const unit=this.curriculumUnit(key),topic=this.topics[unit?unit.topicId:key];
+    return topic&&topic.label?topic.label:'きょうの めあて';
+  }
+  questionRoleLabel(q,s){
+    if(!q||!s)return '';
+    const step=this.practiceStepLabel(q),suffix=step?'・'+step:'';
+    if(q.sessionRole==='review')return 'ふくしゅう'+suffix;
+    if(q.sessionRole!=='target'&&q.sessionRole!=='exit')return step||'れんしゅう';
+    const goal=this.targetNeeded(s),earned=Math.min(goal,Number(s.targetIndependent)||0);
+    return (earned>=goal?'めあて たっせい！':'めあて '+earned+' / '+goal+'もん')+suffix;
+  }
   sessionTargetLabel(s){return this.topicLabelOf(s&&s.activeTargetTopic);}
   plannedTargetQuota(){return Math.max(this.targetGoalMinimum(),Math.floor(this.total()*.25));}
-  missionTargetText(p){try{return '「'+this.topicLabelOf(this.nextCurriculumTopic(p))+'」を ヒントなしで '+Math.ceil(this.plannedTargetQuota()*this.targetGoalRatio())+'もん';}catch(e){return '';}}
+  missionTargetText(p){
+    const first=this.nextCurriculumTopic(p),needed=Math.ceil(this.plannedTargetQuota()*this.targetGoalRatio());
+    return '「'+this.topicLabelOf(first)+'」が めあて。'+needed+'もん、1かいめで せいかいしよう';
+  }
   scoreShortfall(s){return Math.max(0,this.passLine()-(Number(s&&s.correct)||0));}
   sessionPassOutcome(p,s){const globalPass=this.scoreShortfall(s)===0,targetPass=this.targetGoalMet(s),blocked=Number(p&&p.passBlockedStreak)||0,grace=globalPass&&!targetPass&&blocked+1>=this.passGraceLimit(),pass=globalPass&&(targetPass||grace);if(p)p.passBlockedStreak=(globalPass&&!targetPass&&!grace)?blocked+1:0;return{pass:pass,globalPass:globalPass,targetPass:targetPass,grace:grace};}
   retryGoalText(s){if(!s||!s.rolePlan)return '';if(this.scoreShortfall(s)>0)return 'ごうかくまで あと '+this.formatScore(this.scoreShortfall(s))+'てん';return 'てんすうは ごうかく！ 「'+this.sessionTargetLabel(s)+'」が あと '+this.targetShortfall(s)+'もん';}
-  retryAdviceText(s){if(!s||!s.rolePlan||this.scoreShortfall(s)>0)return 'まちがえた もんだいを ふくしゅうして もういちど！';return '「'+this.sessionTargetLabel(s)+'」の もんだいを ヒントなしで とけたら ごうかく！';}
+  retryAdviceText(s){if(!s||!s.rolePlan||this.scoreShortfall(s)>0)return 'まちがえた もんだいを ふくしゅうして もういちど！';return '「'+this.sessionTargetLabel(s)+'」を れんしゅうしよう。めあては 1かいめの せいかいだよ';}
 
 """;
 }

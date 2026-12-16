@@ -59,6 +59,9 @@ internal static class Program
         Run("Learning history preserves committed data after write failures", LearningHistoryStoreTests.WriteFailurePreservesSnapshot);
         Run("Learning history supports concurrent store instances", LearningHistoryStoreTests.ConcurrentStores);
         Run("Single-instance requests reach the primary instance", TestSingleInstanceCoordinator);
+        Run("Windows login command and sign-out preserve the training lock", WindowsSessionTests.LoginCommandAndSignOut);
+        Run("Windows unlock and session reconnect coalesce into one launch", WindowsSessionTests.ReconnectAndUnlock);
+        Run("Automatic training retries are bounded and cancellable", WindowsSessionTests.RetryAndCancellation);
 
         if (Failures.Count == 0)
         {
@@ -130,14 +133,27 @@ internal static class Program
             html.Contains("overflow-x:auto;", StringComparison.Ordinal),
             "wide visual learning aids can escape the question area instead of using a bounded local scroller");
         Assert(
-            html.Contains("width:min(240px,72vw)", StringComparison.Ordinal) &&
+            html.Contains("width: min(240px,72vw)", StringComparison.Ordinal) &&
             html.Contains("Number(q.h)", StringComparison.Ordinal) &&
             html.Contains("Number(q.m)", StringComparison.Ordinal) &&
-            html.Contains("+'時'+", StringComparison.Ordinal) &&
-            html.Contains("+'分を示す時計。'", StringComparison.Ordinal),
-            "clock accessibility does not describe the shown hour, minute, and question context");
+            html.Contains("aria-label=\"時計。{{ clockAria }}\"", StringComparison.Ordinal) &&
+            html.Contains("{{ clockAskLabel }}</div>", StringComparison.Ordinal) &&
+            !html.Contains("分を示す時計。", StringComparison.Ordinal),
+            "the clock should describe hand positions separately from its visible guidance");
+        var figureStart = html.IndexOf("class=\"kt-placement-figure\"", StringComparison.Ordinal);
+        var figureEnd = html.IndexOf("{{ calibIsWritten }}", StringComparison.Ordinal);
+        Assert(figureStart > 0 && figureEnd > figureStart &&
+            html[figureStart..figureEnd].Contains("{{ clockDiagram }}", StringComparison.Ordinal) &&
+            html[figureStart..figureEnd].Contains("{{ measureRows }}", StringComparison.Ordinal),
+            "placement omitted a clock or counting diagram needed to answer the question");
         Assert(
-            html.Contains("if(q.isOrder)row.ariaLabel=", StringComparison.Ordinal) &&
+            html.Contains("{{ shapeDiagram }}", StringComparison.Ordinal) &&
+            html.Contains("{{ showExplanation }}", StringComparison.Ordinal) &&
+            html.Contains("{{ fbDiagram }}", StringComparison.Ordinal),
+            "questions and explanations must both bind their learning diagrams");
+        Assert(
+            html.Contains("measureRows.push(this.numberFigureRow(figure))", StringComparison.Ordinal) &&
+            html.Contains("ariaLabel:(order?'左から、':'')+description", StringComparison.Ordinal) &&
             html.Contains("if(q.isFracViz)row.ariaLabel=", StringComparison.Ordinal) &&
             html.Contains("if(q.isTape)row.ariaLabel=", StringComparison.Ordinal),
             "order, fraction, or tape-diagram visuals are missing answer-relevant accessible descriptions");
@@ -218,7 +234,7 @@ internal static class Program
             html.Contains("displayChoices=q.choices.map", StringComparison.Ordinal) &&
             html.Contains("onClick:()=>this.submit(c)", StringComparison.Ordinal) &&
             html.Contains("onSpeak:()=>this.speakEnglish(c)", StringComparison.Ordinal) &&
-            html.Contains("['choices','explanation','display','sessionRole','difficulty']", StringComparison.Ordinal),
+            html.Contains("['choices','explanation','display','sessionRole','difficulty','practiceStep','skill']", StringComparison.Ordinal),
             "rich choice labels can drift from canonical grading, speech, or question identity data");
     }
 
@@ -514,7 +530,7 @@ internal static class Program
         // the question from later runs; the run itself skips retired positions (issue #104).
         Assert(
             html.Contains("drillRetiredIndexes(opts,runs,from,to)", StringComparison.Ordinal) &&
-            html.Contains("skip=this.drillRetiredIndexes(record.opts,saved.runs,from,to)", StringComparison.Ordinal) &&
+            html.Contains("skip=this.drillRetiredIndexes(record.opts,run,from,to)", StringComparison.Ordinal) &&
             html.Contains("next.idx=this.drillActiveFrom(d.skip,d.idx+1,end)", StringComparison.Ordinal),
             "the arithmetic drill does not retire questions answered three times in a row at six options");
         Assert(
@@ -733,7 +749,7 @@ internal static class Program
         Assert(
             html.Contains("data-question-grade=\"{{ questionGradeLabel }}\"", StringComparison.Ordinal) &&
             html.Contains("単元：{{ questionGradeLabel }}", StringComparison.Ordinal) &&
-            html.Contains("this.schoolGradeName(Number(q.grade)||this.effectiveGrade(p))+'相当'", StringComparison.Ordinal) &&
+            html.Contains("this.questionGradeName(Number(q.grade)||this.effectiveGrade(p))", StringComparison.Ordinal) &&
             html.Contains("カテゴリ：{{ questionCategoryLabel }}", StringComparison.Ordinal) &&
             html.Contains("難易度：{{ questionDifficultyLabel }}", StringComparison.Ordinal),
             "quiz questions do not display grade, category, and difficulty metadata");
@@ -781,17 +797,19 @@ internal static class Program
         Assert(
             html.Contains("reviewCount=due.length?Math.min(due.length", StringComparison.Ordinal) &&
             html.Contains("const due=s.reviewTopics.filter(k=>this.topicDue(p,k))", StringComparison.Ordinal) &&
-            html.Contains("const topic=this.weightedPickExact(p,due)", StringComparison.Ordinal) &&
+            html.Contains("const topic=this.pickDuePractice(p,due)", StringComparison.Ordinal) &&
+            html.Contains("return this.weightedPickExact(p,pool)", StringComparison.Ordinal) &&
             html.Contains("s.reviewTopics.splice(index,1)", StringComparison.Ordinal),
             "review slots can select an unscheduled or substituted curriculum unit");
         Assert(
             !html.Contains("else if(difficulty===terminalStage&&outcome!=='independent')", StringComparison.Ordinal),
             "an ordinary or substituted question can still reset retention outside its scheduled review");
         Assert(
-            html.Contains("practice=allowed.filter(k=>!this.topicComplete(p,k)||this.topicDue(p,k))", StringComparison.Ordinal),
-            "retention topics can reappear as ordinary mixed practice before review is due");
+            html.Contains("practice=allowed.filter(k=>!this.topicComplete(p,k))", StringComparison.Ordinal) &&
+            html.Contains("canContinue=pool.includes(current)", StringComparison.Ordinal),
+            "a completed topic can crowd out new practice during a mixed block");
         Assert(
-            html.Contains("targetTotal=Math.max(4,Math.floor(n*.25))", StringComparison.Ordinal) &&
+            html.Contains("targetTotal=this.plannedTargetQuota()", StringComparison.Ordinal) &&
             html.Contains("mixedCount=n-reviewCount-targetCount-1", StringComparison.Ordinal),
             "adaptive sessions do not reserve diverse mixed work while keeping target evidence");
         Assert(!html.Contains("for(let i=0;i<n;i++)qs.push", StringComparison.Ordinal), "all session questions are still generated before the first answer");
@@ -839,7 +857,8 @@ internal static class Program
             html.Contains("readingType:target.type", StringComparison.Ordinal),
             "kanji on-yomi and kun-yomi data is not connected to the fixed drill");
         Assert(html.Contains("const L=this.kanjiCurriculumEntries().concat([", StringComparison.Ordinal), "canonical kanji are not included in the Japanese question pool");
-        Assert(html.Split("{g:1,t:'", StringSplitOptions.None).Length - 1 + html.Split("{g:2,t:'", StringSplitOptions.None).Length - 1 + html.Split("{g:3,t:'", StringSplitOptions.None).Length - 1 >= 32, "reading passages were not doubled");
+        Assert(System.Text.RegularExpressions.Regex.Count(html, @"\{g:[123],s:[1-5],t:'") >= 77,
+            "the graded reading corpus is missing passages or stage assignments");
         Assert(html.Contains("pickOrder(p)", StringComparison.Ordinal) && html.Contains("（ ）の なかを さきに", StringComparison.Ordinal), "parentheses or inequalities are missing");
         Assert(
             html.Contains("pickKeyboard(p)", StringComparison.Ordinal) &&
