@@ -13,6 +13,10 @@
 // combinations, and a different seed to confirm a clean sweep was not luck.
 
 import { readFileSync } from 'node:fs';
+import { auditDrillInterruptions } from './DrillInterruptionAudit.mjs';
+import { auditElementaryLearning } from './ElementaryLearningAudit.mjs';
+import { auditLearningActivities } from './LearningActivityAudit.mjs';
+import { auditPracticeReview } from './PracticeReviewAudit.mjs';
 import { auditQuestionQuality } from './QuestionQualityAudit.mjs';
 import { createFuriganaCorpusAudit } from './FuriganaCorpusAudit.mjs';
 
@@ -116,6 +120,16 @@ const assertFurigana = (surface, reading) => {
 assertFurigana('外国', 'がいこく');
 assertFurigana('外国語', 'がいこくご');
 assertFurigana('学級', 'がっきゅう');
+assertFurigana('一階', 'いっかい');
+assertFurigana('二階', 'にかい');
+assertFurigana('氷', 'こおり');
+assertFurigana('東口', 'ひがしぐち');
+assertFurigana('西口', 'にしぐち');
+assertFurigana('本番', 'ほんばん');
+assertFurigana('畑', 'はたけ');
+assertFurigana('真上', 'まうえ');
+assertFurigana('夕方', 'ゆうがた');
+assertFurigana('何回', 'なんかい');
 assertFurigana('課題', 'かだい');
 assertFurigana('必要', 'ひつよう');
 assertFurigana('共通', 'きょうつう');
@@ -206,6 +220,8 @@ assertNotation('spaced subtraction', '16 - 6', { className: 'kt-math-operator', 
 assertNotation('algebraic fraction equation', 'x/3+2=6', { fractions: 1, className: 'kt-math-operator', labels: ['たす', 'イコール'] });
 assertNotation('radical', '√48', { className: 'kt-radical' });
 assertNotation('superscript', 'x²', { className: 'kt-power' });
+assertNotation('square centimetres', '30cm²', { className: 'kt-power', labels: ['平方センチメートル'] });
+assertNotation('cubic metres', '2m³', { className: 'kt-power', labels: ['立方メートル'] });
 assertNotation('signed algebraic solution', 'x=±3', { className: 'kt-math-operator', labels: ['イコール', 'プラスマイナス'], text: '±' });
 assertNotation('unary negative literal', '-11', { className: 'kt-math-operator', labels: ['マイナス'], text: '−' });
 assertNotation('negative solution list', 'x=-2, -3', { className: 'kt-math-operator', labels: ['イコール', 'マイナス'], text: '−' });
@@ -260,7 +276,9 @@ if (
 }
 
 const fractionUnit = app.curriculumCatalog().find((unit) => unit.grade === 6 && unit.topicId === 'frac');
-const fractionQuestion = fractionUnit && app.pickCurriculumBank(fractionUnit, 1);
+// Stage 1 also has plain-text questions. Pin the authored rich prompt, keeping the choice shuffle.
+const fractionItem = fractionUnit && app.curriculumBankPool(fractionUnit, 1).find(item => item.prompt === '2/3×3/5は？');
+const fractionQuestion = fractionItem && app.pickCurriculumBank(fractionUnit, 1, fractionItem);
 const fractionDisplayByCanonical = new Map([
   ['2/5', '\\(\\frac{2}{5}\\)'],
   ['5/8', '\\(\\frac{5}{8}\\)'],
@@ -319,7 +337,7 @@ for (const [id, stages] of [['math.g4.number-calculation', [2, 3]], ['math.g5.nu
   for (const grade of [7, 8, 9]) for (const slug of ['language-classics', 'communication-reading-writing']) {
     const unit = app.curriculumUnit(`japanese.g${grade}.${slug}`);
     observe('middle Japanese assesses distinct contextual skills at every stage');
-    if (JSON.stringify(unit.questions.map(item => item.stage)) !== '[1,2,3,4,5]') violated('middle Japanese assesses distinct contextual skills at every stage', 'missing stage coverage', unit.id);
+    if (JSON.stringify([...new Set(unit.questions.map(item => item.stage))].sort()) !== '[1,2,3,4,5]') violated('middle Japanese assesses distinct contextual skills at every stage', 'missing stage coverage', unit.id);
     for (const item of unit.questions) {
       if (prompts.has(item.prompt) || !/[「『【]/.test(item.prompt)) violated('middle Japanese assesses distinct contextual skills at every stage', 'duplicated or context-free question', item.prompt);
       prompts.add(item.prompt);
@@ -329,9 +347,9 @@ for (const [id, stages] of [['math.g4.number-calculation', [2, 3]], ['math.g5.nu
 {
   const flatten = value => Array.isArray(value) ? value.flatMap(flatten) : value && typeof value === 'object' ? [value, ...flatten(value.children || [])] : [];
   const calculations = {
-    'math.g4.relations-data': [f=>f.values[2]-f.values[0],f=>f.table[0][1]+f.table[1][1]],
-    'math.g5.rate-statistics': [f=>40*f.values[0]/100,f=>f.values[1]+f.values[2]],
-    'math.g6.ratio-data': [f=>f.values[2]+f.values[3],f=>100*f.values[1]/f.values.reduce((a,b)=>a+b,0)],
+    'math.g4.relations-data': [f=>f.values[2]-f.values[0],f=>f.table[0][1]+f.table[1][1],f=>f.table[0][0]+f.table[1][0],f=>f.values[2]-f.values[4]],
+    'math.g5.rate-statistics': [f=>40*f.values[0]/100,f=>f.values[1]+f.values[2],f=>40*f.values[1]/100,f=>f.values[0]+f.values[2]],
+    'math.g6.ratio-data': [f=>f.values[2]+f.values[3],f=>100*f.values[1]/f.values.reduce((a,b)=>a+b,0),f=>f.values[0]+f.values[1],f=>100*f.values[2]/f.values.reduce((a,b)=>a+b,0)],
     'math.g7.proportion-functions': [f=>f.values[4],f=>f.values[4]/Number(f.labels[4])],
     'math.g8.linear-functions': [f=>f.values[0],f=>f.values[3]-f.values[1]],
     'math.g8.probability-distribution': [f=>f.values[3]-f.values[1],f=>f.values[4]-f.values[0]],
@@ -342,10 +360,13 @@ for (const [id, stages] of [['math.g4.number-calculation', [2, 3]], ['math.g5.nu
     for(const [index,item] of items.entries()){
       observe('data figure answers agree with independent readings and accessible tables');
       const q=app.pickCurriculumBank(unit,item.stage,item),f=q.figure,nodes=flatten(app.dataFigureView(f));
-      const expected=calculate[index](f),numbers=nodes.filter(node=>node.type==='td').flatMap(node=>node.children).map(Number);
+      if(!nodes.some(node=>node.type==='figcaption'&&flatten(node).some(child=>child.type==='ruby'))||
+          !nodes.some(node=>node.type==='caption'&&flatten(node).some(child=>child.type==='ruby')))
+        violated('data figure readings','missing title or table caption furigana',f.title);
+      const expected=calculate[index % calculate.length](f),numbers=nodes.filter(node=>node.type==='td').flatMap(node=>node.children).map(Number);
       if(parseFloat(item.answer)!==expected || JSON.stringify(numbers)!==JSON.stringify(f.kind==='table'?f.table.flat():f.values) || !nodes.some(node=>node.type==='table') || (f.kind!=='table'&&!nodes.some(node=>node.type==='svg'))) violated('data figure answers agree with independent readings and accessible tables','answer or accessible values differ',JSON.stringify(item));
     }
-    if(items.length!==calculate.length) violated('data figure answers agree with independent readings and accessible tables','missing authored diagram',id);
+    if(items.length!==4) violated('data figure answers agree with independent readings and accessible tables','missing authored diagram',id);
   }
 }
 const writtenCases = [
@@ -421,7 +442,7 @@ for (const grade of [2, 3, 4, 5, 6]) {
   const canned = { ...realAdd, prompt: '監査用の おきかえ もんだい1' };
   const cannedNext = { ...realAdd, prompt: '監査用の おきかえ もんだい2' };
   let addCalls = 0;
-  dedupeApp.genFor = (kind, profile) => (kind === 'add' ? { ...(addCalls++ < 2 ? canned : cannedNext) } : original(kind, profile));
+  dedupeApp.genFor = (kind, profile) => (kind === realAdd.unitId ? { ...(addCalls++ < 2 ? canned : cannedNext) } : original(kind, profile));
   observe('first-run calibration retries a repeated question', 1);
   const adds = dedupeApp.buildCalib().filter((item) => item.q.topic === 'add');
   const distinct = new Set(adds.map((item) => app.questionIdentity(item.q))).size;
@@ -679,9 +700,13 @@ for(const [expected,answer,accepted] of [['27','27.0',true],['14.4','14.40',true
   }
   values.set(app.learningCheckpointKey(), JSON.stringify(checkpoint));
   app.validLearningCheckpoint = () => true;
-  app.state = {};
+  app.state = {learningTool:{step:1},retryHint:'previous question'};
   if (!app.restoreLearningCheckpoint() || app.state.waStep !== 3 || app.state.waMistakes !== 2 || app.state.input !== '1' || app.state.waHint !== '途中のヒント') {
     violated('written arithmetic checkpoint restores the exact active step', 'checkpoint restore changed the active written-work state', JSON.stringify(app.state));
+  }
+  observe('checkpoint restore dismisses temporary activity and stale retry advice');
+  if (app.state.learningTool !== null || app.state.retryHint !== '') {
+    violated('checkpoint restore dismisses temporary activity and stale retry advice','stale state after restore',JSON.stringify(app.state));
   }
   app.curP = originals.curP;
   app.validLearningCheckpoint = originals.valid;
@@ -1126,7 +1151,10 @@ const CHECK_G2_TOPICS = 'grade 2 generators cover the 小学2年算数 topic lis
     '直角三角形には 直角の かどが いくつ ある？': '1つ',
     '正方形の 4つの へんの 長さは どう なって いる？': '4つとも 同じ',
     '長方形の むかいあう へんの 長さは どう なって いる？': '同じ',
-    'はこの形で、同じ 形の 面は いくつずつ ある？': '2つずつ',
+    '三角形の ちょう点の 数は？': '3つ',
+    '四角形の へんの 数は？': '4本',
+    '正方形には 直角の かどが いくつ ある？': '4つ',
+    'たて 3cm、よこ 5cm、高さ 4cmの はこ。同じ 形で 同じ 大きさの 面は いくつずつ ある？': '2つずつ',
     'さいころの形の 面は、どんな 形？': '正方形',
     'ひごと ねんどだまで はこの形を つくる。ねんどだまは 何こ いる？': '8こ',
     'ひごと ねんどだまで はこの形を つくる。ひごは 何本 いる？': '12本',
@@ -1987,6 +2015,16 @@ for (const unit of UNITS) {
         }
         generated += 1;
         furiganaCorpus.record(question, { grade: unit.grade, unit: unit.id, stage, kind: 'generated' });
+        if(grade<=3&&question.mode==='choices'&&i<30){
+          const wrong=question.choices.find(c=>String(c)!==String(question.answer));
+          const cues=[1,2].map(miss=>app.choiceRetryHint(question,wrong,miss)||app.upperRetryHint(question,miss));
+          if(!app.writtenArithmeticPlan(question)){
+            observe('grade '+grade+' generated two-step cues');
+            if(!cues.every(Boolean)||cues[0]===cues[1])violated('early two-step retry guidance',question.prompt,where);
+          }
+          furiganaCorpus.record({retryHints:cues},{grade,unit:unit.id,stage,kind:'retry'});
+          if(cues.some(h=>/undefined|NaN|\[object/.test(h)))violated('early retry guidance',cues.join(' '),where);
+        }
         const prompt = String(question.prompt);
         const answer = String(question.answer);
         const explanation = String(question.explanation || '');
@@ -2077,7 +2115,9 @@ for (const unit of UNITS) {
             if (operator === '÷') {
               const quotient = Math.floor(left / right);
               const remainder = Math.round((left - quotient * right) * 1e9) / 1e9;
-              const canonical = remainder === 0 ? String(quotient) : `${quotient} あまり ${remainder}`;
+              const decimal = arithmetic[1].includes('.') || arithmetic[3].includes('.');
+              const canonical = decimal ? String(Number((left / right).toFixed(9)))
+                : remainder === 0 ? String(quotient) : `${quotient} あまり ${remainder}`;
               if (String(question.answer) !== canonical) {
                 violated('generated written arithmetic has a complete finite step plan', `division answer ${question.answer} disagrees with ${canonical}`, context);
               }
@@ -2207,9 +2247,9 @@ for (const unit of UNITS) {
           }
         }
         if (question.isShape) {
-          observe('shape visuals include a drawable style');
-          if (!question.shapeStyle) {
-            violated('shape visuals include a drawable style', 'isShape missing shapeStyle', context);
+          observe('shape visuals include a named figure');
+          if (!question.figureKind) {
+            violated('shape visuals include a named figure', 'isShape missing figureKind', context);
           }
         }
         if (question.isGroups) {
@@ -2227,7 +2267,7 @@ for (const unit of UNITS) {
 
         const figurePrompt = String(prompt || '');
         if (
-          /^(この かたちの|とけいを よもう|まるは いくつ|オレンジの ます|いろの ついた|おかねは ぜんぶ|テープ図の|グラフを みて)/.test(figurePrompt) ||
+          /^(この かたちの|とけいを よもう|なんじ(?: なんぷん)?？|なんぷん？|まるは いくつ|オレンジの ます|いろの ついた|おかねは ぜんぶ|テープ図の|グラフを みて)/.test(figurePrompt) ||
           /表の □/.test(figurePrompt)
         ) {
           observe('figure-required prompts ship a matching visual flag');
@@ -3616,6 +3656,8 @@ observe(DRILL_REORDER_CHECK, 5);
     drillStorage.clear();
   }
 }
+auditDrillInterruptions(app.constructor, drillStorage, observe, violated);
+
 // Issue #130: leaving a run midway keeps exactly what was answered. A correct answer whose pair is
 // still up advances before the run is saved, a miss on the question left stays a miss, revealed
 // questions are still asked again, and an armed さいしょから is disarmed by opening the course.
@@ -4238,6 +4280,9 @@ for (const [kana, standard] of Object.entries(STANDARD_ROMAJI)) {
   }
 }
 
+auditElementaryLearning(app.constructor, observe, violated);
+auditLearningActivities(app.constructor, observe, violated);
+auditPracticeReview(app.constructor, observe, violated, furiganaCorpus);
 const furiganaCorpusSummary = furiganaCorpus.finish(observe, violated);
 for (const [check, count] of observed) {
   if (count === 0) violated(check, 'the check never saw a matching question, so it protects nothing', '');

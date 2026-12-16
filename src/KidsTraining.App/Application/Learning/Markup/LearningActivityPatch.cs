@@ -1,0 +1,168 @@
+namespace KidsTraining.App.Application.Learning.Markup;
+
+internal static partial class LearningMarkupPatcher
+{
+    private static string PatchLearningActivities(string markup)
+    {
+        var scripts = string.Join("\n", LearningActivityScript, NumberActivityScript, ShapeActivityScript,
+            SolidActivityScript, FractionActivityScript, AreaActivityScript, DataActivityScript, ScienceActivityScript,
+            ReadingActivityScript, PunctuationScript, RetryGuidanceScript,
+            MathCoachScript, ElementaryMathCoachScript, LanguageCoachScript, InquiryCoachScript,
+            EarlyMathCoachScript, EarlyEnglishCoachScript, ScienceCoachScript, ActivityCoachScript, SocialCoachScript);
+        markup = ReplaceRequired(markup, "\n  renderVals(){", "\n" + scripts + "\n  renderVals(){", StringComparison.Ordinal);
+        return ReplaceRequired(markup, "<style id=\"kt-data-figures\">", LearningActivityStyles + "\n<style id=\"kt-data-figures\">", StringComparison.Ordinal);
+    }
+
+    // Every model is a pure function of the question and a bounded step number.
+    // Only this view changes the step. Neither the dialog nor its cursor is learner evidence.
+    private const string LearningActivityScript = """
+  learningActivity(q,step){
+    if(!q||q.grade<1||q.grade>6||!Number.isInteger(step)||step<0)return null;
+    if(q.topic==='shape')return this.shapeActivity(q,step)||this.solidActivity(q,step)||this.areaActivity(q,step);
+    if(q.topic==='bun'&&(q.punctuation||q.subtype==='particle-blank'))return this.punctuationActivity(q,step);
+    if(q.topic==='rika')return this.scienceActivity(q,step);
+    if(['dokkai','bun','goi'].includes(q.topic))return this.readingActivity(q,step);
+    if(q.topic==='chart')return this.dataActivity(q,step);
+    if(q.topic==='frac'||q.topic==='kazu')return this.fractionActivity(q,step);
+    if(['add','sub','mul','div'].includes(q.topic))return this.numberActivity(q,step);
+    return null;
+  }
+  learningActivityView(q){
+    const e=React.createElement,active=this.state.learningTool;
+    const opened=active?.question===q,step=opened?active.step:0;
+    // Typing an answer re-renders the quiz. Reuse the preview until the question changes.
+    if(this._learningIntro?.question!==q)this._learningIntro={question:q,model:this.learningActivity(q,0)};
+    const model=step?this.learningActivity(q,step):this._learningIntro.model;
+    if(!model)return null;
+    const current=()=>this.state.screen==='quiz'&&this.state.session&&this.cur()===q&&this.state.learningTool===active;
+    const go=next=>{
+      if(!current()||!Number.isSafeInteger(next)||next<0||model.slider&&next>model.slider.max||next===step&&opened)return;
+      this.setState({learningTool:{question:q,step:next}});
+    };
+    const reading=['dokkai','bun','goi'].includes(q.topic),label=reading?'よんでみる':'うごかしてみる';
+    const icon=e('svg',{viewBox:'0 0 24 24',width:22,height:22,'aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
+      e('path',{d:reading?'M12 6Q7 2 2 5V19Q7 16 12 20Q17 16 22 19V5Q17 2 12 6V20':'M4 3H20Q22 3 22 5V19Q22 21 20 21H4Q2 21 2 19V5Q2 3 4 3M8 3V21M8 12H22'}),
+      reading?null:e('circle',{cx:15,cy:8,r:2,fill:'currentColor'}));
+    const launcher=e('button',{type:'button',className:'kt-tool-launch','aria-haspopup':'dialog',
+      onClick:()=>{if(current()&&!opened){this.stopEnglishSpeech();go(0);}}},icon,label);
+    if(!opened)return e(React.Fragment,null,launcher);
+    const close=event=>{
+      if(!current())return;
+      const dialog=event.currentTarget.closest('dialog');
+      if(dialog?.open)dialog.close();
+      this.setState({learningTool:null});
+    };
+    const caption=text=>q.grade<=3&&/[一-龯]/.test(text)?e('span',null,this.withFurigana(text)):text;
+    const button=(name,props)=>e('button',{type:'button',...props},caption(name));
+    const choices=model.actions.map((action,index)=>button(action.label,{key:index,
+      disabled:!!action.disabled,'aria-pressed':action.selected,onClick:()=>{if(!action.disabled)go(action.step);}}));
+    const slider=model.slider?e('input',{type:'range',min:0,max:model.slider.max,step:1,value:step,
+      'aria-label':model.slider.label,onChange:event=>go(Number(event.currentTarget.value))}):null;
+    const prompt=reading?null:e('div',{className:'kt-tool-prompt'},this.questionRich(q,'prompt',q.prompt));
+    const dialog=e('dialog',{className:'kt-tool','aria-labelledby':'kt-tool-title',
+      ref:node=>{if(node&&!node.open)node.showModal();},
+      onCancel:close,onKeyDown:event=>event.stopPropagation()},
+      e('div',{className:'kt-tool-heading'},e('h2',{id:'kt-tool-title'},caption(model.title)),
+        button('×',{'aria-label':'とじる',onClick:close})),
+      prompt,
+      e('div',{className:'kt-tool-board'},model.visual),
+      e('div',{className:'kt-tool-guide',role:'status','aria-atomic':true},this.withFurigana(model.guide)),
+      slider,e('div',{className:'kt-tool-actions'},...choices),
+      e('div',{className:'kt-tool-footer'},
+        button('はじめから',{disabled:step===0,onClick:()=>go(0)}),
+        button('もんだいに もどる',{className:'kt-tool-back',onClick:close})));
+    return e(React.Fragment,null,launcher,dialog);
+  }
+""";
+
+    private const string LearningActivityStyles = """
+<style id="kt-learning-activities">
+  .kt-tool-launch, .kt-tool button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 7px;
+    min-height: 46px;
+    padding: 7px 14px;
+    border: 2px solid #458586;
+    border-radius: 16px;
+    color: #105554;
+    background: #f3fffc;
+    font: inherit;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.4;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .kt-tool-launch, .kt-tool button.kt-tool-back {
+    margin-left: auto;
+    background: #08736c;
+    border-color: #095f5b;
+    box-shadow: 0 3px #075754;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .kt-tool-launch:active, .kt-tool button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+  .kt-tool-launch:focus-visible, .kt-tool :focus-visible { outline: 4px solid #d67011 !important; outline-offset: 3px; }
+  .kt-tool {
+    box-sizing: border-box;
+    width: min(690px, 96vw);
+    max-width: 96vw;
+    max-height: 96dvh;
+    padding: 12px clamp(12px, 2.6vw, 28px) 20px;
+    border: 3px solid #f2d5a8;
+    border-radius: 24px;
+    color: #283e51;
+    background: #fffdf7;
+    box-shadow: 0 12px 46px #172f4938;
+    margin: auto;
+    overscroll-behavior: contain;
+    text-align: center;
+    font-size: 20px;
+    font-weight: 800;
+    line-break: strict;
+    overflow-wrap: anywhere;
+  }
+  .kt-language-example { display: grid; gap: .35em; text-wrap: balance; line-height: 1.65; }
+  .kt-language-task { color: #1d536a; font-size: .85em; }
+  .kt-language-task > span { display: inline-block; }
+  .kt-language-board .kt-speech-target { font-size: .9em; color: #1d536a; }
+  .kt-choice-button .kt-sign-text .kt-sign { font-size: 1.15em; }
+  .kt-tool:has([data-language-mode="insert"]) .kt-tool-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 160px)); }
+  .kt-tool:has([data-language-mode="insert"]) .kt-tool-actions button { font-size: 20px; }
+  .kt-sign { color: #803b00; font-weight: 900; background: #ffdf9e; border-radius: .22em; padding-inline: .08em; white-space: nowrap; }
+  .kt-sign.kt-gap { background: #d5f3f5; color: #164a61; outline: 2px dashed #287582; }
+  .kt-language-board { display: grid; gap: .75em; padding: .65em; line-height: 1.85; font-size: clamp(21px, 3.2vw, 28px); text-wrap: balance; }
+  .kt-language-board mark { background: #c2f3dc; color: #104b40; border-bottom: 3px solid #15815c; }
+  .kt-tool::backdrop { background: rgb(23 42 61 / 55%); }
+  .kt-tool-heading, .kt-tool-actions, .kt-tool-footer { display: flex; gap: 10px; align-items: center; justify-content: center; }
+  .kt-tool-heading { justify-content: space-between; text-align: left; }
+  .kt-tool-heading button { flex: 0 0 46px; width: 46px; padding: 0; background: #fff; font-size: 26px; }
+  .kt-tool h2 { margin: 0; color: #085b58; font-size: clamp(20px, 3.4vw, 27px); line-height: 1.35; }
+  .kt-tool-prompt { line-height: 1.7; text-wrap: balance; margin-top: 6px; }
+  .kt-tool-board { margin: 10px 0; background: #edf7f8; border-radius: 18px; padding: 5px; }
+  .kt-tool-board > svg { display: block; width: 100%; height: auto; max-height: min(38dvh, 300px); margin: auto; }
+  .kt-tool-guide { min-height: 3.3em; align-content: center; line-height: 1.65; font-size: clamp(17px, 2.6vw, 21px); color: #214666; text-wrap: balance; }
+  .kt-tool-actions button span { line-height: 1.65; }
+  .kt-tool-actions { flex-wrap: wrap; margin: 12px 0 16px; }
+  .kt-tool-actions button { background: #ffefc5; border-color: #d49434; color: #663d09; box-shadow: 0 3px #c68e2f; }
+  .kt-tool-actions [aria-pressed=true] { color: #fff; background: #235c87; border-color: #164877; box-shadow: 0 3px #143e62; }
+  .kt-tool button:disabled { cursor: default; color: #637681; background: #f0f3f4; border-color: #ced7da; box-shadow: none; }
+  .kt-tool input[type=range] { display: block; margin: 4px auto 0; width: min(95%, 440px); min-height: 42px; accent-color: #067870; }
+  .kt-tool-footer { padding-top: 12px; border-top: 2px solid #efe0c6; }
+  @media (max-width: 640px) {
+    .kt-tool { padding: 10px 10px 16px; font-size: 17px; }
+    .kt-tool-launch, .kt-tool button:not([aria-label]) { font-size: 16px; padding: 7px 10px; min-height: 44px; }
+    .kt-tool-actions, .kt-tool-footer { gap: 8px; }
+    .kt-tool-launch { margin-left: 0; }
+  }
+  @media (max-height: 530px) and (min-width: 640px) {
+    .kt-tool { width: 96vw; }
+    .kt-tool-board { width: 48%; float: left; margin-right: 14px; }
+    .kt-tool-board > svg { max-height: 58dvh; }
+    .kt-tool-footer { clear: both; }
+  }
+</style>
+""";
+}

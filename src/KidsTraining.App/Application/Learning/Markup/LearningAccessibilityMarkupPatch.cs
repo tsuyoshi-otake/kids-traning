@@ -7,7 +7,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "      </sc-if>\n    </div>\n  </sc-if>\n\n  <!-- ============ FEEDBACK ============ -->",
-            "      </sc-if>\n      <div onclick=\"{{ reveal }}\" aria-label=\"答えと説明を見る\" style=\"align-self:center; margin-top:12px; color:#765f3d; background:#fff; border:3px solid #d8c4a0; border-radius:18px; padding:10px 24px; font-size:17px; font-weight:700; cursor:pointer;\">わからない・答えと説明を見る</div>\n    </div>\n  </sc-if>\n\n  <!-- ============ FEEDBACK ============ -->",
+            "      </sc-if>\n      <div onclick=\"{{ reveal }}\" aria-label=\"答えと説明を見る\" style=\"align-self:center; margin-top:12px; color:#765f3d; background:#fff; border:3px solid #d8c4a0; border-radius:18px; padding:10px 24px; font-size:17px; font-weight:700; cursor:pointer;\">わからない・こたえを みる</div>\n    </div>\n  </sc-if>\n\n  <!-- ============ FEEDBACK ============ -->",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -24,7 +24,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "q=this.cur();const t=T[q.topic];topicLabel=t.label;",
-            "q=this.cur();const t=T[q.topic];practicePrompt=q.activityPrompt?('活動カード＋振り返り：'+q.activityPrompt):(q.topic==='eigo'?'補助活動：音声を聞き、声に出してまねしてから答えよう。':(q.topic==='kokugo'&&q.subtype==='kanji-choice'?'ノートに漢字を書いてから答えよう。':''));topicLabel=t.label;",
+            "q=this.cur();const t=T[q.topic];practicePrompt=q.activityPrompt?((q.grade<=3?'やってみよう　':'活動カード＋振り返り：')+q.activityPrompt.replace(/^活動[：:] */,'')):(q.topic==='eigo'?'補助活動：音声を聞き、声に出してまねしてから答えよう。':(q.topic==='kokugo'&&q.subtype==='kanji-choice'?'ノートに漢字を書いてから答えよう。':''));topicLabel=t.label;",
             StringComparison.Ordinal);
         markup = ReplaceRequired(
             markup,

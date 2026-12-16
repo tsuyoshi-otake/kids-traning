@@ -1,5 +1,19 @@
 ﻿$ErrorActionPreference = "Stop"
 
+function Assert-LoginStartup([xml]$Document) {
+    $component = $Document.SelectSingleNode("//*[local-name()='Component' and @Id='StartupComponent']")
+    $reference = $Document.SelectSingleNode("//*[local-name()='Feature' and @Id='MainFeature']/*[local-name()='ComponentRef' and @Id='StartupComponent']")
+    if ($null -eq $component -or $null -eq $reference) {
+        throw "The main MSI feature must install the startup component"
+    }
+    $registration = $component.SelectSingleNode("*[local-name()='RegistryValue' and @Root='HKCU' and @Name='KidsTraining' and @Type='string' and @KeyPath='yes']")
+    if ($null -eq $registration -or
+        $registration.GetAttribute('Key') -ne 'Software\Microsoft\Windows\CurrentVersion\Run' -or
+        $registration.GetAttribute('Value') -ne '"[INSTALLFOLDER]KidsTraining.App.exe" --auto-training') {
+        throw "The current user must get the quoted fullscreen command on every login"
+    }
+}
+
 function Get-FileSha256([string]$Path) {
     $sha256 = [System.Security.Cryptography.SHA256]::Create()
     $stream = [System.IO.File]::OpenRead($Path)
@@ -262,16 +276,14 @@ if ($generatedText -match "ProgramFilesFolder") {
 if ($generatedText -notmatch "LocalAppDataFolder") {
     throw "Generated MSI source must reference LocalAppDataFolder"
 }
-if ($generatedText -notmatch [regex]::Escape("Software\Microsoft\Windows\CurrentVersion\Run")) {
-    throw "Generated MSI source must register HKCU Run startup"
-}
-if ($generatedText -notmatch "--auto-training") {
-    throw "Generated MSI source must start fullscreen learning after login"
-}
 if ($generatedText -notmatch "--training") {
     throw "Generated MSI source must include a learning-mode shortcut"
 }
 [xml]$generatedDocument = $generatedText
+Assert-LoginStartup $generatedDocument
+if (!$generatedDocument.SelectSingleNode("//*[local-name()='MajorUpgrade' and @Schedule='afterInstallInitialize']")) {
+    throw "The previous installation and its login registration must be recoverable on upgrade failure"
+}
 $wixNamespace = New-Object System.Xml.XmlNamespaceManager($generatedDocument.NameTable)
 $wixNamespace.AddNamespace("wix", "http://wixtoolset.org/schemas/v4/wxs")
 $generatedIcon = $generatedDocument.SelectSingleNode("/wix:Wix/wix:Package/wix:Icon[@Id='AppIcon.ico']", $wixNamespace)
@@ -300,6 +312,7 @@ if (!(Test-Path $decompiledWxs)) {
     throw "Decompiled WXS was not created"
 }
 [xml]$decompiledDocument = Get-Content -Raw -Encoding UTF8 $decompiledWxs
+Assert-LoginStartup $decompiledDocument
 $decompiledPackage = $decompiledDocument.SelectSingleNode("/*[local-name()='Wix']/*[local-name()='Package']")
 if ($null -eq $decompiledPackage -or $decompiledPackage.Version -ne $version -or $decompiledPackage.Scope -ne "perUser") {
     throw "Packaged MSI must match version $version and use per-user installation"

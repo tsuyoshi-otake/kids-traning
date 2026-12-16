@@ -11,8 +11,8 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, "press(d){if(this.state.input.length>=4)return;", "press(d){const q=this.state.screen==='quiz'&&this.state.session?this.cur():null,plan=q?this.writtenArithmeticPlan(q):null,decimal=plan?.steps[Number(this.state.waStep)||0]?.phase==='decimal-result';if(this.state.input.length>=(decimal?8:4))return;", StringComparison.Ordinal);
 
         markup = ReplaceRequired(markup,
-            "let isAddViz=false,addFrames=[],isMulViz=false,mulGroups=[],isMeasureViz=false,measureRows=[],isShapeViz=false,shapeStyle='',promptStyle='',isKokugo=false,isNotKokugo=false,kokuPre='',kokuWord='',kokuPost='',kokuMean='',kokuInstruction='',kokuShowMean=false,clockMarks=[],clockAskLabel='',showNumChoices=false,numChoiceTiles=[],showHsChoices=false,hsChoiceTiles=[],typeSlots=[],typeKana='',typeHint='',typeShowHint=false,typeShowBoard=false,typeKeyRows=[];",
-            "let isAddViz=false,addFrames=[],isMulViz=false,mulGroups=[],isMeasureViz=false,measureRows=[],isShapeViz=false,shapeStyle='',promptStyle='',isKokugo=false,isNotKokugo=false,kokuPre='',kokuWord='',kokuPost='',kokuMean='',kokuInstruction='',kokuShowMean=false,clockMarks=[],clockAskLabel='',showNumChoices=false,numChoiceTiles=[],showHsChoices=false,hsChoiceTiles=[],typeSlots=[],typeKana='',typeHint='',typeShowHint=false,typeShowBoard=false,typeKeyRows=[],modeWrittenSteps=false,writtenStepLabel='',writtenStepPrompt='',writtenAria='',writtenNote='',writtenHasNote=false,writtenBoardLines=[],writtenDensity='normal',writtenPrevious='',writtenHasPrevious=false,writtenChoiceTiles=[],showWrittenChoices=false,writtenHasError=false,writtenError='';",
+            "let isAddViz=false,addFrames=[],isMulViz=false,mulGroups=[],isMeasureViz=false,measureRows=[],isShapeViz=false,shapeStyle='',promptStyle='',isKokugo=false,isNotKokugo=false,kokuPre='',kokuWord='',kokuPost='',kokuMean='',kokuInstruction='',kokuShowMean=false,clockAskLabel='',showNumChoices=false,numChoiceTiles=[],showHsChoices=false,hsChoiceTiles=[],typeSlots=[],typeKana='',typeHint='',typeShowHint=false,typeShowBoard=false,typeKeyRows=[];",
+            "let isAddViz=false,addFrames=[],isMulViz=false,mulGroups=[],isMeasureViz=false,measureRows=[],isShapeViz=false,shapeStyle='',promptStyle='',isKokugo=false,isNotKokugo=false,kokuPre='',kokuWord='',kokuPost='',kokuMean='',kokuInstruction='',kokuShowMean=false,clockAskLabel='',showNumChoices=false,numChoiceTiles=[],showHsChoices=false,hsChoiceTiles=[],typeSlots=[],typeKana='',typeHint='',typeShowHint=false,typeShowBoard=false,typeKeyRows=[],modeWrittenSteps=false,writtenStepLabel='',writtenStepPrompt='',writtenAria='',writtenNote='',writtenHasNote=false,writtenBoardLines=[],writtenDensity='normal',writtenPrevious='',writtenHasPrevious=false,writtenChoiceTiles=[],showWrittenChoices=false,writtenHasError=false,writtenError='';",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(markup,
@@ -83,19 +83,20 @@ internal static partial class LearningMarkupPatcher
     if(expression.op==='+'||expression.op==='-')return this.writtenAddSubPlan(expression);
     return null;
   }
-  writtenPlaceName(column){const names=['一','十','百','千','万'];return(names[column]||String(Math.pow(10,column)))+'の位';}
+  writtenPlaceName(column,scale=0){const place=column-scale;if(place<0)return '0.'+'0'.repeat(-place-1)+'1の位';const names=['一','十','百','千','万'];return(names[place]||String(Math.pow(10,place)))+'の位';}
   writtenStepAnswerMatches(step,value){const text=String(value);return step.phase==='decimal-result'?/^\d+(?:\.\d+)?$/.test(text)&&Number(text)===Number(step.expect):text===String(step.expect);}
   writtenDecimalPlaces(value){const point=String(value).indexOf('.');return point<0?0:String(value).length-point-1;}
   writtenIntegerDigits(value){const digits=String(value).replace('.','').replace(/^0+(?=\d)/,'');return digits||'0';}
   writtenAddSubPlan(expression){
-    if(expression.left.includes('.')||expression.right.includes('.'))return null;
-    const left=expression.left,right=expression.right,third=expression.third||'',op=expression.op,a=[...left].reverse().map(Number),b=[...right].reverse().map(Number),c=[...third].reverse().map(Number),width=Math.max(a.length,b.length,c.length),steps=[];
+    const scale=Math.max(this.writtenDecimalPlaces(expression.left),this.writtenDecimalPlaces(expression.right));
+    const align=value=>value.replace('.','')+'0'.repeat(scale-this.writtenDecimalPlaces(value));
+    const left=align(expression.left),right=align(expression.right),third=expression.third||'',op=expression.op,a=[...left].reverse().map(Number),b=[...right].reverse().map(Number),c=[...third].reverse().map(Number),width=Math.max(a.length,b.length,c.length),steps=[];
     if(op==='+'){
       let carry=0;
       for(let column=0;column<width;column++){
         const av=a[column]||0,bv=b[column]||0,cv=c[column]||0,incoming=carry,total=av+bv+cv+incoming,digit=total%10;carry=Math.floor(total/10);
         const terms=(incoming?[String(incoming)]:[]).concat([String(av),String(bv)],third?[String(cv)]:[]).join(' ＋ ');
-        steps.push({phase:'column',column:column,expect:String(total),writeDigit:String(digit),carry:carry,prompt:this.writtenPlaceName(column)+'：'+terms+' は？',explain:'この位をたして、答えを入力しよう。',completeText:terms+'＝'+total+(carry?'。'+digit+'を書いて、'+carry+'をくり上げる。':'。'+digit+'を書く。')});
+        steps.push({phase:'column',column:column,expect:String(total),writeDigit:String(digit),carry:carry,prompt:this.writtenPlaceName(column,scale)+'：'+terms+' は？',explain:'この位をたして、答えを入力しよう。',completeText:terms+'＝'+total+(carry?'。'+digit+'を書いて、'+carry+'をくり上げる。':'。'+digit+'を書く。')});
       }
     }else{
       const remaining=Array.from({length:width},(_,column)=>a[column]||0);
@@ -110,11 +111,11 @@ internal static partial class LearningMarkupPatcher
           }
         }
         const top=remaining[column],digit=top-bv;
-        const regroup=moves.map(move=>this.writtenPlaceName(move.from)+'の1を'+this.writtenPlaceName(move.to)+'の10に分ける').join('。');
-        steps.push({phase:'column',column:column,expect:String(digit),writeDigit:String(digit),regroupMoves:moves,regrouped:remaining.slice(),prompt:(regroup?regroup+'。':'')+this.writtenPlaceName(column)+'：'+top+' − '+bv+' は？',explain:moves.length?'左の0でない位から順に分け直すよ。全体の数は変わらない。':'分け直した数から、この位の数を引こう。',completeText:top+' − '+bv+'＝'+digit+'。'});
+        const regroup=moves.map(move=>this.writtenPlaceName(move.from,scale)+'の1を'+this.writtenPlaceName(move.to,scale)+'の10に分ける').join('。');
+        steps.push({phase:'column',column:column,expect:String(digit),writeDigit:String(digit),regroupMoves:moves,regrouped:remaining.slice(),prompt:(regroup?regroup+'。':'')+this.writtenPlaceName(column,scale)+'：'+top+' − '+bv+' は？',explain:moves.length?'左の0でない位から順に分け直すよ。全体の数は変わらない。':'分け直した数から、この位の数を引こう。',completeText:top+' − '+bv+'＝'+digit+'。'});
       }
     }
-    return{kind:op==='+'?'addition':'subtraction',op:op,left:left,right:right,third:third,width:width,steps:steps,note:'右の位から、一つずつ計算します。',aria:left+(op==='+'?' たす ':' ひく ')+right+(third?' たす '+third:'')+'の筆算。まだ答えていない位は空欄です。'};
+    return{kind:op==='+'?'addition':'subtraction',op:op,left:left,right:right,third:third,width:width,scale,steps:steps,note:scale?'小数点をたてにそろえて、空いた位には0を書こう。':'右の位から、一つずつ計算します。',aria:expression.left+(op==='+'?' たす ':' ひく ')+expression.right+(third?' たす '+third:'')+'の筆算。まだ答えていない位は空欄です。'};
   }
   writtenMultiplicationPlan(expression){
     const left=expression.left,right=expression.right,leftDigits=this.writtenIntegerDigits(left),rightDigits=this.writtenIntegerDigits(right),decimalPlaces=this.writtenDecimalPlaces(left)+this.writtenDecimalPlaces(right),steps=[],prepare=[];
@@ -149,6 +150,18 @@ internal static partial class LearningMarkupPatcher
     return{kind:'multiplication',op:'×',left:left,right:right,leftDigits:leftDigits,rightDigits:rightDigits,decimalPlaces:decimalPlaces,prepareCount:prepare.length,partials:partials,width:width,steps:steps,note:decimalPlaces?'小数点をいったん外して整数の筆算をし、最後に小数点を戻します。':'右の位から部分積を作り、位をそろえて足します。',aria:left+' かける '+right+'の筆算。正解した途中の数字だけを表示します。'};
   }
   writtenDivisionPlan(expression){
+    // A decimal divided by an integer can be counted in tenths or hundredths.
+    // Only use that unit if the resulting whole-number division is exact.
+    const places=this.writtenDecimalPlaces(expression.left);
+    if(places&&!this.writtenDecimalPlaces(expression.right)){
+      const units=this.writtenIntegerDigits(expression.left),divisor=Number(expression.right);
+      if(!divisor||Number(units)%divisor)return null;
+      const plan=this.writtenDivisionPlan({...expression,left:units});
+      const unit='0.'+'0'.repeat(places-1)+'1',count=Number(units)/divisor;
+      plan.steps.unshift({phase:'prepare',target:'dividend',expect:units,prompt:expression.left+' は '+unit+' が何こ？',explain:'小数点を右へ'+places+'けた動かそう。',completeText:unit+'が'+units+'こ。'});
+      plan.steps.push({phase:'decimal-result',expect:(count/10**places).toFixed(places),prompt:unit+' が '+count+'こ。小数で書くと？',explain:'整数の商に小数点をつけよう。',completeText:unit+'が'+count+'こ。'});
+      return {...plan,left:expression.left,scale:places,prepareCount:1,unit,aria:expression.left+' わる '+expression.right+'の筆算。',note:unit+'の何こ分かで考え、最後に小数にもどそう。'};
+    }
     const left=expression.left,right=expression.right,scale=Math.max(this.writtenDecimalPlaces(left),this.writtenDecimalPlaces(right)),factor=Math.pow(10,scale),dividend=String(Math.round(Number(left)*factor)),divisor=String(Math.round(Number(right)*factor)),steps=[],prepare=[];
     if(scale>0){
       prepare.push({phase:'prepare',target:'dividend',expect:dividend,prompt:left+' を '+factor+'倍すると？',explain:'割られる数の小数点を右へ'+scale+'けた動かそう。',completeText:left+'を'+factor+'倍して'+dividend+'。'});
@@ -174,20 +187,22 @@ internal static partial class LearningMarkupPatcher
     const completed=Math.max(0,Math.min(plan.steps.length,Number(completedValue)||0)),active=plan.steps[completed]||null,done=plan.steps.slice(0,completed),lines=[];
     const blank=' ',pad=(value,width)=>String(value).padStart(width,' '),doneHas=(phase,target)=>done.some(step=>step.phase===phase&&(!target||step.target===target));
     if(plan.kind==='addition'||plan.kind==='subtraction'){
-      const width=plan.width+1,result=Array(plan.width+1).fill(blank),marks=Array(plan.width+1).fill(' ');
+      const scale=plan.scale||0,width=plan.width+1+(scale?1:0);
+      const aligned=(digits,point='.')=>pad(scale?digits.slice(0,-scale)+point+digits.slice(-scale):digits,width);
+      const result=Array(plan.width+1).fill(blank),marks=Array(plan.width+1).fill(' ');
       const superscript=['⁰','¹','²','³','⁴','⁵','⁶','⁷','⁸','⁹'];
       for(const step of done){result[step.column]=step.writeDigit;if(step.carry)marks[step.column+1]=superscript[step.carry]||String(step.carry);if(step.borrow)marks[step.column+1]='↘';}
       while(result.length>1&&result[result.length-1]===blank&&result.length>plan.width)result.pop();
-      lines.push({text:'  '+marks.reverse().join(''),tone:'marks'});
-      lines.push({text:'  '+pad(plan.left,width),tone:'number'});
-      if(plan.third)lines.push({text:'  '+pad(plan.right,width),tone:'number'});
-      lines.push({text:(plan.op==='+'?'＋':'−')+' '+pad(plan.third||plan.right,width),tone:'number'});
+      lines.push({text:'  '+aligned(marks.reverse().join(''),' '),tone:'marks'});
+      lines.push({text:'  '+aligned(plan.left),tone:'number'});
+      if(plan.third)lines.push({text:'  '+aligned(plan.right),tone:'number'});
+      lines.push({text:(plan.op==='+'?'＋':'−')+' '+aligned(plan.third||plan.right),tone:'number'});
       lines.push({text:'─'.repeat(width+2),tone:'rule'});
-      lines.push({text:'  '+result.reverse().join(''),tone:'result'});
+      lines.push({text:'  '+aligned(result.reverse().join('')),tone:'result'});
       if(plan.kind==='subtraction'){
         const visible=active||done.at(-1),moves=visible?.regroupMoves||[];
-        for(const move of moves)lines.push({text:this.writtenPlaceName(move.from)+' '+move.before+'̶→'+move.after+'　'+this.writtenPlaceName(move.to)+' '+move.nextBefore+'̶→'+move.nextAfter,tone:'caption'});
-        if(visible&&plan.steps.slice(0,Math.min(completed+1,plan.steps.length)).some(step=>step.regroupMoves?.length))lines.push({text:'分け直した数：'+visible.regrouped.map((value,column)=>this.writtenPlaceName(column)+' '+value).reverse().join('・'),tone:'caption'});
+        for(const move of moves)lines.push({text:this.writtenPlaceName(move.from,scale)+' '+move.before+'̶→'+move.after+'　'+this.writtenPlaceName(move.to,scale)+' '+move.nextBefore+'̶→'+move.nextAfter,tone:'caption'});
+        if(visible&&plan.steps.slice(0,Math.min(completed+1,plan.steps.length)).some(step=>step.regroupMoves?.length))lines.push({text:'分け直した数：'+visible.regrouped.map((value,column)=>this.writtenPlaceName(column,scale)+' '+value).reverse().join('・'),tone:'caption'});
       }
     }else if(plan.kind==='multiplication'){
       const readyLeft=!plan.left.includes('.')||doneHas('prepare','left'),readyRight=!plan.right.includes('.')||doneHas('prepare','right'),width=plan.width;
@@ -201,9 +216,10 @@ internal static partial class LearningMarkupPatcher
       if(plan.decimalPlaces)lines.push({text:doneHas('decimal')?'小数点を右から'+plan.decimalPlaces+'けた戻す':'小数点の位置　'+blank,tone:'caption'});
       if(doneHas('decimal-result'))lines.push({text:'答え　'+plan.steps.at(-1).expect,tone:'caption'});
     }else if(plan.kind==='division'){
-      const readyDividend=!plan.scale||doneHas('prepare','dividend'),readyDivisor=!plan.scale||doneHas('prepare','divisor'),digits=plan.dividend.length,divisorWidth=plan.divisor.length,dividendStart=divisorWidth+3,quotient=Array(digits).fill(' ');
+      const readyDividend=!plan.scale||doneHas('prepare','dividend'),readyDivisor=plan.unit||!plan.scale||doneHas('prepare','divisor'),digits=plan.dividend.length,divisorWidth=plan.divisor.length,dividendStart=divisorWidth+3,quotient=Array(digits).fill(' ');
       for(let i=0;i<plan.iterations.length;i++){const iteration=plan.iterations[i],qDone=done.some(step=>step.phase==='quotient'&&step.iteration===i);quotient[iteration.end]=qDone?String(iteration.quotient):blank;}
       if(plan.scale)lines.push({text:'もとの式　'+plan.left+' ÷ '+plan.right,tone:'caption'});
+      if(plan.unit&&doneHas('decimal-result'))lines.push({text:'答え　'+plan.steps.at(-1).expect,tone:'caption'});
       lines.push({text:' '.repeat(dividendStart)+quotient.join(''),tone:'result'});
       lines.push({text:' '.repeat(divisorWidth+1)+'┌'+'─'.repeat(digits+1),tone:'rule'});
       lines.push({text:pad(readyDivisor?plan.divisor:blank,divisorWidth)+' │ '+(readyDividend?plan.dividend:blank),tone:'number'});

@@ -16,13 +16,13 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "const total=this.total();\n    const prog=S.session?Math.round(S.session.idx/total*100):0;",
-            "const total=S.session&&Array.isArray(S.session.rolePlan)?S.session.rolePlan.length:this.total();\n    const questionMistakes=modeWrittenSteps?(S.waMistakes||0):modeNumeric?(S.numMiss||0):modeChoices?(S.choiceMiss||0):modeHissan?(S.hsMistakes||0):modeTyping?(S.typeMiss||0):0;\n    const attemptScore=this.formatScore(this.scoreForMistakes(questionMistakes));\n    const prog=S.session?Math.round(S.session.idx/total*100):0;",
+            "const total=S.session&&Array.isArray(S.session.rolePlan)?S.session.rolePlan.length:this.total();\n    const questionMistakes=modeWrittenSteps?(S.waMistakes||0):modeNumeric?(S.numMiss||0):modeChoices?(S.choiceMiss||0):modeHissan?(S.hsMistakes||0):modeTyping?(S.typeMiss||0):0;\n    const attemptScore=this.formatScore(this.scoreForMistakes(questionMistakes));\n    const attemptNotice=questionMistakes>0?((modeChoices?(S.retryHint||this.upperRetryHint(q,questionMistakes)):'')+'あと '+(3-questionMistakes)+'かい・いま せいかいで '+attemptScore+'てん'):'';\n    const prog=S.session?Math.round(S.session.idx/total*100):0;",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
             markup,
             "total:total, passLine:this.passLine(),",
-            "total:total, passLine:this.passLine(), hasAttemptNotice:questionMistakes>0, attemptNotice:questionMistakes>0?('あと '+(3-questionMistakes)+'かい・いま せいかいで '+attemptScore+'てん'):'',",
+            "total:total, passLine:this.passLine(), hasAttemptNotice:questionMistakes>0, attemptNotice, attemptNoticeRich:attemptNotice?this.withFurigana(attemptNotice):null,",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -48,7 +48,7 @@ internal static partial class LearningMarkupPatcher
             "      <!-- NUMERIC -->",
             """
       <sc-if value="{{ hasAttemptNotice }}" hint-placeholder-val="{{ false }}">
-        <div role="status" style="align-self:center; margin-top:10px; background:#fff6db; border:3px solid #ffd24a; border-radius:18px; padding:8px 18px; color:#7a5d00; font-size:18px; font-weight:900;">{{ attemptNotice }}</div>
+        <div role="status" style="align-self:center; margin-top:10px; background:#fff6db; text-wrap:balance; line-height:1.6; border:3px solid #ffd24a; border-radius:18px; padding:8px 18px; color:#7a5d00; font-size:18px; font-weight:900;">{{ attemptNoticeRich }}</div>
       </sc-if>
 
       <!-- NUMERIC -->
@@ -86,15 +86,15 @@ scoreForMistakes(misses){const n=Math.max(0,Math.min(3,Number(misses)||0));retur
 """;
 
     private static string BuildFractionalFreshQuestionScript() => """
-freshQ(){this.clearAutoAdvance();this._terminalQuestionToken='';this._answerBusy=false;return {hsStep:0,hsOnes:'',hsTens:'',hsCarry:false,hsBorrow:false,hsMistakes:0,hsHint:'',input:'',numMiss:0,numChoices:null,hsStepMiss:0,hsStepChoices:null,waStep:0,waMistakes:0,waStepMiss:0,waStepChoices:null,waHint:'',waError:'',typed:'',typeMiss:0,choiceMiss:0,attemptNotice:''};}
+freshQ(){this.clearAutoAdvance();this._terminalQuestionToken='';this._answerBusy=false;return {hsStep:0,hsOnes:'',hsTens:'',hsCarry:false,hsBorrow:false,hsMistakes:0,hsHint:'',input:'',numMiss:0,numChoices:null,hsStepMiss:0,hsStepChoices:null,waStep:0,waMistakes:0,waStepMiss:0,waStepChoices:null,waHint:'',waError:'',typed:'',typeMiss:0,choiceMiss:0,attemptNotice:'',learningTool:null,retryHint:''};}
 """;
 
     private static string BuildFractionalNumericCheckScript() => """
-checkNumeric(val){if(this._answerBusy||this._terminalQuestionToken===this.currentQuestionToken())return;this._answerBusy=true;const q=this.cur();if(String(val)===String(q.answer)){this._answerBusy=false;this.finishNumeric(val);return;}const miss=(this.state.numMiss||0)+1;if(miss>=3){this._answerBusy=false;this.exhaustQuestion(val);return;}this.sfx('wrong');const upd={numMiss:miss,input:'',combo:0,hsHint:miss===1?'もういちど よく みて かんがえよう':'えらんで こたえても いいよ'};if(miss>=2)upd.numChoices=this.numChoicesFor(q.answer);this.setState(upd,()=>{this._answerBusy=false;});}
+checkNumeric(val){if(this._answerBusy||this._terminalQuestionToken===this.currentQuestionToken())return;this._answerBusy=true;const q=this.cur();if(String(val)===String(q.answer)){this._answerBusy=false;this.finishNumeric(val);return;}const miss=(this.state.numMiss||0)+1;if(miss>=3){this._answerBusy=false;this.exhaustQuestion(val);return;}this.sfx('wrong');const upd={numMiss:miss,input:'',combo:0,hsHint:this.numberRetryHint(q,val,miss)||this.earlyMathCoachHint(q,val,miss).trimEnd()||(miss===1?'もういちど よく みて かんがえよう':'えらんで こたえても いいよ')};if(miss>=2)upd.numChoices=this.numChoicesFor(q.answer);this.setState(upd,()=>{this._answerBusy=false;});}
 """;
 
     private static string BuildFractionalChoiceSubmitScript() => """
-submit(ans){this.stopEnglishSpeech();if(this._answerBusy||this._terminalQuestionToken===this.currentQuestionToken())return;this._answerBusy=true;const q=this.cur(),correct=String(ans)===String(q.answer);if(correct){this._answerBusy=false;this.finishScoredQuestion(q,this.state.choiceMiss||0,{userAnswer:ans});return;}const miss=(this.state.choiceMiss||0)+1;if(miss>=3){this._answerBusy=false;this.exhaustQuestion(ans);return;}this.sfx('wrong');this.setState({choiceMiss:miss,combo:0},()=>{this._answerBusy=false;});}
+submit(ans){this.stopEnglishSpeech();if(this._answerBusy||this._terminalQuestionToken===this.currentQuestionToken())return;this._answerBusy=true;const q=this.cur(),correct=String(ans)===String(q.answer);if(correct){this._answerBusy=false;this.finishScoredQuestion(q,this.state.choiceMiss||0,{userAnswer:ans});return;}const miss=(this.state.choiceMiss||0)+1;if(miss>=3){this._answerBusy=false;this.exhaustQuestion(ans);return;}this.sfx('wrong');this.setState({choiceMiss:miss,combo:0,retryHint:this.choiceRetryHint(q,ans,miss)},()=>{this._answerBusy=false;});}
 """;
 
     private static string BuildFractionalNextScript() => """

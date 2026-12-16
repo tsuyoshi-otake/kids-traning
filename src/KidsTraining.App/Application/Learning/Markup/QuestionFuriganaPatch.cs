@@ -37,7 +37,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "prompt:q?q.prompt:'', choices:choices,",
-            "prompt:q?this.questionRich(q,'prompt',q.prompt):'', choices:choices,",
+            "prompt:q?this.promptRich(q):'', choices:choices,",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -55,7 +55,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "fbCorrect:!!lr.correct, fbWrong:lr.correct===false, fbPrompt:fb.prompt||'', fbAnswer:fb.answer||'', fbExplanation:fb.explanation||'',",
-            "fbCorrect:!!lr.correct, fbWrong:lr.correct===false, fbPrompt:this.questionRich(fb,'prompt',fb.prompt||''), fbAnswer:this.questionRich(fb,'answer',fb.answer||''), fbExplanation:this.questionRich(fb,'explanation',fb.explanation||''),",
+            "fbCorrect:!!lr.correct, fbWrong:lr.correct===false, fbPrompt:this.questionRich(fb,'prompt',fb.prompt||''), fbAnswer:this.questionRich(fb,'answer',fb.answer||''), fbExplanation:this.explanationRich(fb),",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -110,25 +110,30 @@ internal static partial class LearningMarkupPatcher
   furiganaTrie(){if(this._furiganaTrie)return this._furiganaTrie;const root=Object.create(null);for(const entry of this.furiganaEntries()){let node=root;for(const ch of entry[0]){if(!node[ch])node[ch]=Object.create(null);node=node[ch];}node.$=entry;}this._furiganaTrie=root;return root;}
   // Counters need the whole number (四時 is よじ, 一本 is いっぽん).
   // Limit the match length and cache vocabulary once; annotation work stays linear in text length.
-  furiganaNumberAt(text,index){const match=text.slice(index,index+32).match(/^([0-9]+|[一二三四五六七八九十百千]+)(週間|時間|年間|年生|か月|ヶ月|人分|円玉|円札|回転|個分|本分|ひき|びき|ぴき|人|分|本|匹|冊|個|回|枚|台|年|月|日|時|秒|乗|面|度|円|つ)/);if(!match)return null;const raw=match[1],counter=['ひき','びき','ぴき'].includes(match[2])?'匹':({円玉:'円',円札:'円',回転:'回',個分:'個',本分:'本'}[match[2]]||match[2]),digits='一二三四五六七八九',units={十:10,百:100,千:1000};let number=0,pending=0;if(/^[0-9]+$/.test(raw))number=Number(raw);else{for(const ch of raw){if(units[ch]){number+=(pending||1)*units[ch];pending=0;}else{if(pending)return null;pending=digits.indexOf(ch)+1;}}number+=pending;}if(number<1||number>9999)return null;
+  furiganaNumberAt(text,index){const match=text.slice(index,index+32).match(/^([0-9]+|[一二三四五六七八九十百千]+)(万人|万円|週間|時間|年間|年生|か月|ヶ月|人分|円玉|円札|回転|個分|本分|ひき|びき|ぴき|人|分|本|匹|冊|個|回|枚|台|店|年|月|日|時|秒|乗|面|度|円|つ)/);if(!match)return null;const raw=match[1],counter=['ひき','びき','ぴき'].includes(match[2])?'匹':({円玉:'円',円札:'円',回転:'回',個分:'個',本分:'本'}[match[2]]||match[2]),digits='一二三四五六七八九',units={十:10,百:100,千:1000};let number=0,pending=0;if(/^[0-9]+$/.test(raw))number=Number(raw);else{for(const ch of raw){if(units[ch]){number+=(pending||1)*units[ch];pending=0;}else{if(pending)return null;pending=digits.indexOf(ch)+1;}}number+=pending;}if(number<1||number>9999)return null;
     const digit=['','いち','に','さん','よん','ご','ろく','なな','はち','きゅう'],say=n=>{let r='';const th=Math.floor(n/1000),h=Math.floor(n%1000/100),t=Math.floor(n%100/10),u=n%10;if(th)r+=th===1?'せん':th===3?'さんぜん':th===8?'はっせん':digit[th]+'せん';if(h)r+=h===1?'ひゃく':h===3?'さんびゃく':h===6?'ろっぴゃく':h===8?'はっぴゃく':digit[h]+'ひゃく';if(t)r+=(t===1?'':digit[t])+'じゅう';return r+digit[u];},after=text.slice(index+match[0].length),last=number%10;
     // A denominator uses ぶん. Exclude time-range bins and numbered people/items.
-    if(counter==='分'&&/^の(?:[0-9]+|[一二三四五六七八九十百千]+)(?=$|[\s。、！？）」』]|[をにがはのでと])/.test(after.slice(0,32))&&!/[〜～~－-]\s*$/.test(text.slice(Math.max(0,index-64),index)))return [match[0],say(number)+'ぶん'];
-    const countedReading=reading=>{const suffix=['分','秒','時','時間','日','年','年間','か月','ヶ月','週間'].includes(counter)?({後:'ご',前:'まえ',半:'はん'}[after[0]]||(counter==='日'&&after[0]==='間'?'かん':'')):'';return [match[0]+(suffix?after[0]:''),reading+suffix];};
+    if(counter==='分'&&/^の(?:[0-9]+|[一二三四五六七八九十百千]+)(?=$|[\s。、！？）」』]|[をにがはのでと倍])/.test(after.slice(0,32))&&!/[〜～~－-]\s*$/.test(text.slice(Math.max(0,index-64),index)))return [match[0],say(number)+'ぶん'];
+    const countedReading=reading=>{
+      // Attach counter-specific suffixes after the number has been pronounced (一冊分, 四月号).
+      const unitSuffix=({回分:'ぶん',冊分:'ぶん',年分:'ぶん',日分:'ぶん',月号:'ごう',人中:'ちゅう',万人中:'ちゅう',個中:'ちゅう',秒間:'かん',日間:'かん'})[match[2]+after[0]];
+      const suffix=unitSuffix||(['分','秒','時','時間','日','年','年間','か月','ヶ月','週間'].includes(counter)?{後:'ご',前:'まえ',半:'はん'}[after[0]]:'');
+      return suffix?[match[0]+after[0],reading+suffix]:[match[0],reading];
+    };
     if(raw==='十'&&counter==='分'&&!/^(ほど|間|後|前|た|歩|かか|待)/.test(after)&&!/[時]\s*$/.test(text.slice(Math.max(0,index-64),index)))return null;
     if(counter==='つ'){const native=['','ひとつ','ふたつ','みっつ','よっつ','いつつ','むっつ','ななつ','やっつ','ここのつ'];return number<10?[match[0],native[number]]:null;}
-    if(counter==='月'){if(number>12)return null;return [match[0],(number===4?'し':number===7?'しち':number===9?'く':say(number))+'がつ'];}
+    if(counter==='月'){if(number>12)return null;return countedReading((number===4?'し':number===7?'しち':number===9?'く':say(number))+'がつ');}
     if(counter==='日'){const dates={1:'いちにち',2:'ふつか',3:'みっか',4:'よっか',5:'いつか',6:'むいか',7:'なのか',8:'ようか',9:'ここのか',10:'とおか',14:'じゅうよっか',20:'はつか',24:'にじゅうよっか'};const first=number===1&&/[月]\s*$/.test(text.slice(Math.max(0,index-64),index));return countedReading(first?'ついたち':dates[number]||say(number)+'にち');}
     const finalDigit=overrides=>Object.hasOwn(overrides,last)?say(number-last)+overrides[last]:say(number);
-    if(counter==='人'||counter==='人分')return [match[0],(number===1?'ひとり':number===2?'ふたり':finalDigit({4:'よ'})+'にん')+(counter==='人分'?'ぶん':'')];
+    if(counter==='人'||counter==='人分')return countedReading((number===1?'ひとり':number===2?'ふたり':finalDigit({4:'よ'})+'にん')+(counter==='人分'?'ぶん':''));
     if(counter==='時'||counter==='時間')return countedReading(finalDigit({4:'よ',7:'しち',9:'く'})+(counter==='時'?'じ':'じかん'));
     if(['年','年間','年生'].includes(counter))return countedReading(finalDigit({4:'よ'})+{年:'ねん',年間:'ねんかん',年生:'ねんせい'}[counter]);
-    let reading=say(number),suffix={週間:'しゅうかん',か月:'かげつ',ヶ月:'かげつ',分:'ふん',本:'ほん',匹:'ひき',冊:'さつ',個:'こ',回:'かい',枚:'まい',台:'だい',秒:'びょう',円:'えん',乗:'じょう',面:'めん',度:'ど'}[counter];
+    let reading=say(number),suffix={万人:'まんにん',万円:'まんえん',店:'てん',週間:'しゅうかん',か月:'かげつ',ヶ月:'かげつ',分:'ふん',本:'ほん',匹:'ひき',冊:'さつ',個:'こ',回:'かい',枚:'まい',台:'だい',秒:'びょう',円:'えん',乗:'じょう',面:'めん',度:'ど'}[counter];
     const changes={分:{0:'ぷん',1:'ぷん',3:'ぷん',4:'ぷん',6:'ぷん',8:'ぷん'},本:{0:'ぽん',1:'ぽん',3:'ぼん',6:'ぽん',8:'ぽん'},匹:{0:'ぴき',1:'ぴき',3:'びき',6:'ぴき',8:'ぴき'}};
     if(changes[counter]&&changes[counter][last])suffix=changes[counter][last];
     if(number%1000===0&&counter==='本')suffix='ぼん';
     if(number%1000===0&&counter==='匹')suffix='びき';
-    const contracts=['本','匹','個','回','か月','ヶ月'].includes(counter)?[0,1,6,8]:['分','週間','冊'].includes(counter)?[0,1,8]:[];
+    const contracts=['本','匹','個','回','か月','ヶ月'].includes(counter)?[0,1,6,8]:['分','週間','冊','店'].includes(counter)?[0,1,8]:[];
     if(counter==='分'&&last===6)reading=reading.slice(0,-2)+'ろっ';
     else if(contracts.includes(last)){const ending={0:'じゅう',1:'いち',6:'ろく',8:'はち'}[last];if(reading.endsWith(ending))reading=reading.slice(0,-ending.length)+{0:'じゅっ',1:'いっ',6:'ろっ',8:'はっ'}[last];}
     if(number%100===0&&number%1000!==0&&['本','匹','個','回','分','か月','ヶ月'].includes(counter))reading=reading.replace(/く$/,'っ');
@@ -137,11 +142,18 @@ internal static partial class LearningMarkupPatcher
   contextualFurigana(surface,reading,text,index){
     const before=text.slice(Math.max(0,index-64),index),after=text.slice(index+surface.length,index+surface.length+24),interrogative=before.endsWith('なん');
     if(surface==='何')return /^\s*(を|が|に|も|から)/.test(after)?'なに':'なん';
+    if((surface==='何分'||interrogative&&surface==='分')&&/^の(?:いくつ|何|[0-9一二三四五六七八九十])/.test(after))
+      return surface==='何分'?'なんぶん':'ぶん';
+    if(interrogative&&surface==='分か'&&/^か/.test(after))return 'ぷんか';
+    if(surface==='分'&&/時間[（(]$/.test(before))return 'ふん';
+    if(surface==='時'&&/時刻[（(]$/.test(before))return 'じ';
+    if(surface==='人'&&/(?:人数[（(]|□)$/.test(before))return 'にん';
     if(interrogative){const counters={本:'ぼん',分:'ぷん',分後:'ぷんご',人:'にん',日:'にち'};if(counters[surface])return counters[surface];}
     // These readings need context beyond okurigana; the vocabulary supplies the rest.
+    if(surface==='1組'&&/^(?:は|が|と2組|で本|[0-9]+人|の(?:教室|まい数|合計|人数|全員|全体|人|クラス))/.test(after))return 'いちくみ';
     if(surface==='表'&&/^が出/.test(after)&&/(?:硬貨|コイン)[^。！？\n]*$/.test(before))return 'おもて';
     if(surface==='分か'&&/^(?:\s*[をにがはも、。！？?]|\s*$)/.test(after)&&/(?:いくつ|[0-9一二三四五六七八九十百千]+(?:つ|こ|さら|まい|さつ)|(?:何|なん)こ)\s*$/.test(before))return 'ぶんか';
-    if(surface==='行っ')return /(?:実験|観察|調査|計算|測定|練習|活動|学習|作業|話し合い)を *$/.test(before)?'おこなっ':'いっ';
+    if(surface==='行っ')return /(?:実験|観察|調査|計算|測定|練習|活動|学習|作業|話し合い|朝の会)を *$/.test(before)?'おこなっ':'いっ';
     if(surface==='下'&&/(?:監督|監督と消火準備|指示|指導|管理)の\s*$/.test(before))return 'もと';
     if(surface==='方'&&/(?:大きい|小さい|長い|短い|多い|少ない|近い|遠い|高い|低い|早い|遅い|速い|重い|軽い|広い|狭い)\s*$/.test(before))return 'ほう';
     if(surface==='間'&&/(?:速さや|話すときの)\s*$/.test(before))return 'ま';
@@ -155,9 +167,38 @@ internal static partial class LearningMarkupPatcher
   // Assessment feedback already has an authoritative reading. Limit it to the
   // quoted target or the answer field; do not change ordinary prose or the trie.
   assessmentFurigana(q){if(!q)return null;const target=q.readingTarget||(q.topic==='kokugo'&&q.subtype==='reading'?q.word:null);if(target&&typeof q.answer==='string')return{surface:target,reading:q.answer};if(q.topic==='kokugo'&&q.subtype==='kanji-choice'&&typeof q.word==='string')return{surface:q.answer,reading:q.word};return null;}
-  questionRich(q,field,fallback){const display=q&&q.display,value=display&&typeof display==='object'&&!Array.isArray(display)?display[field]:(field==='prompt'?display:undefined),assessment=this.assessmentFurigana(q),protectedWords=field==='prompt'&&assessment?[assessment.surface]:[],reading=assessment&&(field==='answer'||field==='explanation')?{...assessment,allowBare:field==='answer'}:null;return typeof value==='string'&&value.trim()?this.withRichText(value,false,protectedWords,reading):this.withFurigana(fallback,false,protectedWords,reading);}
+  promptRich(q){
+    if(q.passageGrade&&!q.display){
+      const split=q.prompt.indexOf('\nもんだい：');
+      if(split>0)return React.createElement('span',{className:'kt-reading-passage'},
+        this.questionRich(q,'prompt',q.prompt.slice(0,split)),
+        React.createElement('span',{className:'kt-reading-question'},this.questionRich(q,'prompt',q.prompt.slice(split+1))));
+    }
+    return this.questionRich(q,'prompt',q.prompt);
+  }
+  explanationRich(q){
+    const explanation=q.explanation||'';
+    if(!q.display&&(q.diagram||q.grade<=3&&['add','sub','mul','div','clock'].includes(q.topic))){
+      const steps=explanation.match(/[^。]+。?/g)||[];
+      if(steps.length>1)return steps.map((step,i)=>React.createElement('div',{key:i},this.questionRich(q,'explanation',step.trim())));
+    }
+    return this.questionRich(q,'explanation',explanation);
+  }
+  questionRich(q,field,fallback){
+    if(q?.topic==='bun'&&!q.display&&(q.punctuation||q.subtype==='particle-blank')){
+      if(field==='prompt'&&fallback===q.prompt)return this.punctuationPrompt(q);
+      if(q.punctuation&&field==='answer')return this.punctuationText(fallback);
+      if(q.punctuation&&field==='explanation'){
+        const [reason,sample]=fallback.split('　');
+        return React.createElement('span',{className:'kt-language-example'},this.withFurigana(reason),
+          sample?this.punctuationText(sample):null);
+      }
+    }
+    const display=q&&q.display,value=display&&typeof display==='object'&&!Array.isArray(display)?display[field]:(field==='prompt'?display:undefined),assessment=this.assessmentFurigana(q),protectedWords=field==='prompt'&&assessment?[assessment.surface]:[],reading=assessment&&(field==='answer'||field==='explanation')?{...assessment,allowBare:field==='answer'}:null;return typeof value==='string'&&value.trim()?this.withRichText(value,false,protectedWords,reading):this.withFurigana(fallback,false,protectedWords,reading);}
   kanjiTargetChoices(q){return !!q&&q.topic==='kokugo'&&(q.subtype==='kanji-choice'||q.subtype==='kanji-picture');}
-  questionChoiceRich(q,index,fallback,skipFurigana){const display=q&&q.display,choices=display&&typeof display==='object'&&!Array.isArray(display)?display.choices:undefined,value=Array.isArray(choices)?choices[index]:undefined;return typeof value==='string'&&value.trim()?this.withRichInline(value,skipFurigana):this.withFurigana(fallback,skipFurigana);}
+  questionChoiceRich(q,index,fallback,skipFurigana){
+    if(q?.punctuation&&!q.display)return this.punctuationText(fallback);
+    const display=q&&q.display,choices=display&&typeof display==='object'&&!Array.isArray(display)?display.choices:undefined,value=Array.isArray(choices)?choices[index]:undefined;return typeof value==='string'&&value.trim()?this.withRichInline(value,skipFurigana):this.withFurigana(fallback,skipFurigana);}
   withFurigana(value,skip,protectedWords=[],assessmentReading=null){if(value===null||value===undefined)return '';if(skip||Array.isArray(value)||React.isValidElement(value))return value;const text=String(value);if(!/[一-龯々]/.test(text))return this.withLearningNotation(text);const protectedAt=new Map();for(const word of protectedWords){if(!word)continue;for(let at=text.indexOf(word);at>=0;at=text.indexOf(word,at+word.length)){if(!protectedAt.has(at)||protectedAt.get(at).length<word.length)protectedAt.set(at,word);}}const trie=this.furiganaTrie(),out=[],kanji=ch=>!!ch&&/[一-龯々]/.test(ch);let plain='',i=0;const flush=()=>{if(plain){out.push(this.withLearningNotation(plain));plain='';}};
     while(i<text.length){const protectedWord=protectedAt.get(i);if(protectedWord){plain+=protectedWord;i+=protectedWord.length;continue;}
       let node=trie,j=i,best=null;while(j<text.length&&node[text[j]]){node=node[text[j]];j++;if(node.$)best=node.$;}
@@ -166,7 +207,8 @@ internal static partial class LearningMarkupPatcher
       // A character's school reading is not a reading of an unknown compound.
       // Known words can still be annotated inside longer text, but isolated fallback
       // characters next to another kanji remain plain instead of fabricating a reading.
-      if(best&&!assessed&&best[0].length===1&&(kanji(text[i-1])||kanji(text[i+1])))best=null;
+      const groupSuffix=best?.[0]==='分'&&text.slice(Math.max(0,i-3),i)==='いくつ';
+      if(best&&!assessed&&!groupSuffix&&best[0].length===1&&(kanji(text[i-1])||kanji(text[i+1])))best=null;
       if(best&&protectedAt.size){for(let offset=1;offset<best[0].length;offset++){if(protectedAt.has(i+offset)){best=null;break;}}}
       if(!best){plain+=text[i];i++;continue;}flush();const surface=best[0],reading=assessed?best[1]:this.contextualFurigana(surface,best[1],text,i),key='ruby-'+i+'-'+out.length,ruby=React.createElement('ruby',{key:key,style:{rubyPosition:'over'}},surface,React.createElement('rt',{'aria-hidden':true,style:{fontSize:'.46em',fontWeight:700,lineHeight:1}},reading));out.push(ruby,React.createElement('wbr',{key:'break-'+i+'-'+out.length}));i+=surface.length;
     }flush();return out;}

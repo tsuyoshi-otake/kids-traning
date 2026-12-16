@@ -5,7 +5,9 @@ using KidsTraining.App.Application.Updates;
 using KidsTraining.App.Domain.ParentControl;
 using KidsTraining.App.Domain.Updates;
 using KidsTraining.App.Infrastructure.Learning;
+using KidsTraining.App.Infrastructure.Lifecycle;
 using KidsTraining.App.Infrastructure.ParentControl;
+using Microsoft.Win32;
 
 namespace KidsTraining.App.Presentation.WinForms;
 
@@ -19,6 +21,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly System.Windows.Forms.Timer startupTimer = new();
     private readonly System.Windows.Forms.Timer updateTimer = new();
     private readonly System.Windows.Forms.Timer autoTrainingTimer = new();
+    private readonly SessionTrainingLaunch sessionLaunch = new();
     private readonly CancellationTokenSource lifetimeCancellation = new();
     private readonly UpdateService updateService;
     private readonly ILearningPagePreparer learningPagePreparer;
@@ -84,18 +87,84 @@ internal sealed class TrayApplicationContext : ApplicationContext
         updateTimer.Tick += async (_, _) => await CheckForUpdatesAsync(showNoUpdate: false).ConfigureAwait(true);
         updateTimer.Start();
 
+        autoTrainingTimer.Tick += StartSessionTraining;
+        try
+        {
+            SystemEvents.SessionSwitch += OnSessionSwitch;
+        }
+        catch (Exception exception)
+        {
+            // A missing session notification channel must not block the login launch.
+            UpdateLogger.Error("Windows session notifications unavailable", exception);
+        }
         if (startTrainingOnLaunch)
         {
-            autoTrainingTimer.Interval = 1000;
-            autoTrainingTimer.Tick += (_, _) =>
-            {
-                autoTrainingTimer.Stop();
-                StartTraining();
-            };
-            autoTrainingTimer.Start();
+            UpdateLogger.Info("Login startup requested fullscreen learning.");
+            sessionLaunch.Request();
+            UpdateLaunchTimer();
         }
 
         UpdateLogger.Info($"Tray started. Current version: {updateService.CurrentVersion}");
+    }
+
+    private async void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+    {
+        // SystemEvents registers for the current Windows session only. Its
+        // callback can run off-thread, so the UI thread owns the timer and form.
+        try
+        {
+            await InvokeOnUiThreadAsync(() =>
+            {
+                sessionLaunch.SessionChanged(e.Reason);
+                UpdateLaunchTimer();
+                return true;
+            }, lifetimeCancellation.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (lifetimeCancellation.IsCancellationRequested)
+        {
+            // The tray is shutting down and owns timer disposal.
+        }
+        catch (Exception exception)
+        {
+            UpdateLogger.Error("Could not handle a Windows session change", exception);
+        }
+    }
+
+    private void UpdateLaunchTimer()
+    {
+        if (sessionLaunch.DelayMilliseconds is not int delay || lifetimeCancellation.IsCancellationRequested)
+        {
+            autoTrainingTimer.Stop();
+        }
+        else if (!autoTrainingTimer.Enabled)
+        {
+            autoTrainingTimer.Interval = delay;
+            autoTrainingTimer.Start();
+        }
+    }
+
+    private void CancelSessionLaunch()
+    {
+        sessionLaunch.Cancel();
+        autoTrainingTimer.Stop();
+    }
+
+    private void StartSessionTraining(object? sender, EventArgs e)
+    {
+        autoTrainingTimer.Stop();
+        if (lifetimeCancellation.IsCancellationRequested ||
+            (TrainingSessionState)Volatile.Read(ref trainingState) == TrainingSessionState.Stopping)
+        {
+            sessionLaunch.Cancel();
+            return;
+        }
+
+        if (!sessionLaunch.TryLaunch(TryStartTraining))
+        {
+            UpdateLogger.Info("Automatic training window failed to open after three attempts.");
+            ShowBalloon("Kids Training", "学習画面を開けませんでした。「学習を開始」から再度お試しください。", ToolTipIcon.Warning);
+        }
+        UpdateLaunchTimer();
     }
 
     private ContextMenuStrip BuildContextMenu()
@@ -108,10 +177,53 @@ internal sealed class TrayApplicationContext : ApplicationContext
             menu.Items.Add("保護者画面URLをコピー", null, (_, _) => CopyParentControlUrl());
         }
 
+        if (LoginStartup.CurrentCommand() is not null)
+        {
+            menu.Items.Add("ログイン時の自動起動を確認…", null, (_, _) => CheckLoginStartup());
+        }
+
         menu.Items.Add("更新を確認", null, async (_, _) => await CheckForUpdatesAsync(showNoUpdate: true).ConfigureAwait(true));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("終了", null, async (_, _) => await ExitTrayAsync().ConfigureAwait(true));
         return menu;
+    }
+
+    private static void CheckLoginStartup()
+    {
+        const string title = "Kids Training の自動起動";
+        try
+        {
+            var command = LoginStartup.CurrentCommand();
+            if (command is null)
+            {
+                return;
+            }
+
+            if (!LoginStartup.IsRegistered(command))
+            {
+                if (MessageBox.Show(
+                    "このユーザーの自動起動が未登録か、起動先が異なります。\nログイン時に学習を開くように登録し直しますか？",
+                    title, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                {
+                    return;
+                }
+
+                LoginStartup.Repair();
+            }
+
+            if (MessageBox.Show(
+                "ログイン時に学習を開く設定が登録されています。\nWindows の「スタートアップ」で Kids Training がオンか確認しますか？",
+                title, MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            {
+                Process.Start(new ProcessStartInfo("ms-settings:startupapps") { UseShellExecute = true });
+            }
+        }
+        catch (Exception exception)
+        {
+            UpdateLogger.Error("Could not check or repair login startup", exception);
+            MessageBox.Show("自動起動の確認を完了できませんでした。Windows の「設定」から「アプリ」→「スタートアップ」を確認してください。",
+                title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     private void StartTraining()
@@ -142,12 +254,21 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private bool TryStartTraining()
     {
-        if (trainingForm is { IsDisposed: false })
+        if (trainingForm is { IsDisposed: false } existing)
         {
-            SetTrainingState(TrainingSessionState.Active);
-            trainingForm.WindowState = FormWindowState.Maximized;
-            trainingForm.Activate();
-            return true;
+            try
+            {
+                existing.WindowState = FormWindowState.Maximized;
+                existing.Activate();
+                CancelSessionLaunch();
+                SetTrainingState(TrainingSessionState.Active);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                UpdateLogger.Error("Could not reactivate the training window", exception);
+                return false;
+            }
         }
 
         SetTrainingState(TrainingSessionState.Starting);
@@ -170,6 +291,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 }
             };
             form.Show();
+            if (form.IsDisposed)
+            {
+                // An initialization error was already presented by the form.
+                CancelSessionLaunch();
+                return false;
+            }
+            // A manual or forwarded start also consumes any pending login launch.
+            CancelSessionLaunch();
             SetTrainingState(TrainingSessionState.Active);
             return true;
         }
@@ -185,6 +314,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private async Task<bool> ReturnToComputerAsync()
     {
+        CancelSessionLaunch();
         if (trainingForm is { IsDisposed: false } form)
         {
             SetTrainingState(TrainingSessionState.Stopping);
@@ -267,6 +397,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private Task<bool> PauseTrainingFromParentControl(CancellationToken cancellationToken) =>
         InvokeOnUiThreadAsync(async () =>
         {
+            CancelSessionLaunch();
             if (trainingForm is not { IsDisposed: false } form)
             {
                 trainingForm = null;
@@ -624,8 +755,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         startupTimer.Stop();
         updateTimer.Stop();
-        autoTrainingTimer.Stop();
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
         lifetimeCancellation.Cancel();
+        sessionLaunch.Cancel();
+        autoTrainingTimer.Dispose();
         try
         {
             parentControlServer?.Dispose();

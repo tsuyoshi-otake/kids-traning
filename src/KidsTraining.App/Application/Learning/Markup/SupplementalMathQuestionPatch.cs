@@ -12,13 +12,40 @@ internal static partial class LearningMarkupPatcher
     [()=>{const tens=this.rand(2,8),ones=this.rand(0,9);return coin(Array(tens).fill(10).concat(ones?Array(ones).fill(1):[]));}],
     // おつりが 代金と 同じ（50円）だと 見ただけで えらべてしまうので さける。
     [()=>{let price=this.rand(2,9)*10;if(price===50)price=this.rand(0,1)?40:60;const change=100-price;return mc('100円を もって '+price+'円の ものを かうと、おつりは？',change+'円',[price+'円',(change+10)+'円',Math.max(0,change-10)+'円',(change+20)+'円'],'100−'+price+'='+change+'円。');}]
-  ];}else{buckets=[
-    [()=>mc('100円玉 1まいは 10円玉 なんまい？','10まい',['1まい','5まい','100まい'],'10円が 10まいで 100円。')],
-    [()=>mc('500円玉 1まいは 100円玉 なんまい？','5まい',['10まい','50まい','2まい'],'100円が 5まいで 500円。')],
+  ];}else{
+  // 同じ両替を、枚数・金額・あと何枚の三方向から練習する。千円札では両替後の残金も問う。
+  const exchange=(large,small)=>{
+    const count=large/small,source=large+'円'+(large===1000?'札':'玉'),piece=small+'円玉';
+    const coins=n=>n+'まい',yen=n=>(n*small)+'円';
+    const near=(n,format)=>[n-1,n+1,n-2,n+2,n-3,n+3].filter(x=>x>0&&x<=count).map(format);
+    const rule=large+'円は '+piece+' '+coins(count)+'。';
+    const questions=[
+      ()=>mc(source+' 1まいは '+piece+' なんまい？',coins(count),near(count,coins),small+'円が '+coins(count)+'で '+large+'円。'),
+      ()=>{
+        const n=this.rand(2,count),steps=Array.from({length:n},(_,i)=>(i+1)*small);
+        return mc(piece+'が '+coins(n)+'。ぜんぶで いくら？',yen(n),near(n,yen),
+          small+'円ずつ かぞえると、'+steps.join('、')+'円。');
+      },
+      ()=>{
+        const n=this.rand(1,count-1),missing=count-n;
+        return mc(piece+'が '+coins(n)+'。'+large+'円に するには、あと '+piece+'が なんまい？',
+          coins(missing),near(missing,coins),rule+count+' − '+n+' = '+missing+'。あと '+coins(missing)+'。');
+      }
+    ];
+    if(large===1000)questions.push(()=>{
+      const spent=this.rand(1,count-1),left=count-spent;
+      return mc(source+' 1まいを '+piece+'に かえて、'+coins(spent)+' つかいました。のこりは いくら？',
+        yen(left),near(left,yen),rule+count+' − '+spent+' = '+left+'。'+piece+' '+coins(left)+'で '+yen(left)+'。');
+    });
+    return questions;
+  };
+  buckets=[
+    exchange(100,10),
+    exchange(500,100),
     [()=>{const hundreds=this.rand(1,4),tens=this.rand(1,9);return coin(Array(hundreds).fill(100).concat(Array(tens).fill(10)));},
     // 2つの ものを かう 代金（120円の ノートと 80円の けしゴム）。
     ()=>priceSum(this.rand(3,9)*10+(Math.random()<.5?100:0),this.rand(2,9)*10)],
-    [()=>mc('1000円札 1まいは 100円玉 なんまい？','10まい',['100まい','5まい','1まい'],'100円が 10まいで 1000円。')],
+    exchange(1000,100),
     [()=>{const paid=[500,1000][this.rand(0,1)];let price=this.rand(2,Math.floor(paid/10)-1)*10;if(price*2===paid)price+=10;const change=paid-price;return mc(paid+'円を はらって '+price+'円の ものを かうと、おつりは？',change+'円',[price+'円',(change+10)+'円',Math.max(0,change-10)+'円',(change+20)+'円'],paid+'−'+price+'='+change+'円。');},
     // 1000円を こえる 代金（650円の 本と 480円の ふでばこ）。
     ()=>priceSum(this.rand(3,8)*100+this.rand(1,9)*10,this.rand(3,7)*100+this.rand(0,9)*10)]
@@ -36,20 +63,20 @@ internal static partial class LearningMarkupPatcher
     [()=>{const a=this.rand(5,30),same=Math.random()<.25,b=same?a:this.rand(5,30);return cmp(''+a,''+b,a,b);}],
     // a=b=c だと 部分和が ぜんぶ 同じに なって 3たくに つぶれるので、
     // かならず ちがう 数（ans±1・ans+2）を うしろに たしておく。
-    [()=>{const a=this.rand(1,9),b=this.rand(1,9),c=this.rand(1,9),ans=a+b+c;return{topic:'order',mode:'choices',subtype:'paren-add',prompt:a+' + ('+b+' + '+c+') は？',answer:''+ans,choices:this.pick4(''+ans,[a+b,a+c,b+c,ans+1,ans-1,ans+2].map(String)),explanation:'（ ）の なかを さきに。'+b+'+'+c+'='+(b+c)+'、'+a+'+'+(b+c)+'='+ans+'。'};},
+    [()=>{const a=this.rand(1,9),b=this.rand(1,9),c=this.rand(1,9),ans=a+b+c;return{topic:'order',mode:'choices',subtype:'paren-add',prompt:a+' + ('+b+' + '+c+') は？',answer:''+ans,choices:this.pick4(''+ans,[a+b,a+c,b+c,ans+1,ans-1,ans+2].map(String)),explanation:'みぎの かっこの なかを さきに たそう。（'+b+' + '+c+'） = '+(b+c)+'。つぎに '+a+' + '+(b+c)+' = '+ans+'。'};},
     // No.44: （ ）が 前に ある 形（(4+5)+7）。たし算は どこから まとめても おなじ。
-    ()=>{const a=this.rand(1,9),b=this.rand(1,9),c=this.rand(1,9),ans=a+b+c;return{topic:'order',mode:'choices',subtype:'paren-add',prompt:'('+a+' + '+b+') + '+c+' は？',answer:''+ans,choices:this.pick4(''+ans,[a+b,a+c,b+c,ans+1,ans-1,ans+2].map(String)),explanation:'（ ）の なかを さきに。'+a+'+'+b+'='+(a+b)+'、'+(a+b)+'+'+c+'='+ans+'。'};}],
+    ()=>{const a=this.rand(1,9),b=this.rand(1,9),c=this.rand(1,9),ans=a+b+c;return{topic:'order',mode:'choices',subtype:'paren-add',prompt:'('+a+' + '+b+') + '+c+' は？',answer:''+ans,choices:this.pick4(''+ans,[a+b,a+c,b+c,ans+1,ans-1,ans+2].map(String)),explanation:'ひだりの かっこの なかを さきに たそう。（'+a+' + '+b+'） = '+(a+b)+'。つぎに '+(a+b)+' + '+c+' = '+ans+'。'};}],
     // c=1 だと a−b と ans+1 が 同じ 数に なるので、こちらも 予備の distractor を おく。
-    [()=>{const b=this.rand(1,6),c=this.rand(1,6),a=this.rand(b+c+1,25),ans=a-(b+c);return{topic:'order',mode:'choices',prompt:a+' − ('+b+' + '+c+') は？',answer:''+ans,choices:this.pick4(''+ans,[a-b+c,a-b,ans+1,ans-1,ans+2].map(String)),explanation:'（ ）の なかを さきに。'+b+'+'+c+'='+(b+c)+'、'+a+'−'+(b+c)+'='+ans+'。'};}],
+    [()=>{const b=this.rand(1,6),c=this.rand(1,6),a=this.rand(b+c+1,25),ans=a-(b+c);return{topic:'order',mode:'choices',prompt:a+' − ('+b+' + '+c+') は？',answer:''+ans,choices:this.pick4(''+ans,[a-b+c,a-b,ans+1,ans-1,ans+2].map(String)),explanation:'かっこの なかを さきに たそう。（'+b+' + '+c+'） = '+(b+c)+'。つぎに その ぶんを まとめて ひくよ。'+a+' − '+(b+c)+' = '+ans+'。'};}],
     [()=>{const a=this.rand(2,9),b=this.rand(1,9),c=this.rand(2,9),d=this.rand(1,9);return cmp(a+' + '+b,c+' + '+d,a+b,c+d);},
     // No.28-29: しきと 数の くらべ（60 + 70 □ 120、140 - 60 □ 90）。
     ()=>{const a=this.rand(2,9)*10,b=this.rand(1,9)*10,lv=a+b,rv=Math.random()<.25?lv:this.rand(8,19)*10;const q=cmp(a+' + '+b,''+rv,lv,rv);q.subtype='expr-cmp';return q;},
     ()=>{const a=this.rand(12,19)*10,b=this.rand(1,9)*10,lv=a-b,rv=Math.random()<.25?lv:this.rand(4,16)*10;const q=cmp(a+' - '+b,''+rv,lv,rv);q.subtype='expr-cmp';return q;}],
     // b=c だと 「a − b」と「a − c」が 同じ しきに なるので、
     // かならず ちがう しき「a + b」も 用意する。'c + b' は 正解と 同じ 意味に なるので だめ。
-    [()=>{const b=this.rand(2,7),c=this.rand(1,6),a=this.rand(b+c+2,30),inside=b+c,ans=a-inside;return{topic:'order',mode:'choices',prompt:a+' − ('+b+' + '+c+')　さいしょに けいさんするのは？',answer:b+' + '+c,choices:this.pick4(b+' + '+c,[a+' − '+b,a+' − '+c,a+' − '+inside,a+' + '+b]),explanation:'（ ）の なかの '+b+'+'+c+' を さいしょに けいさんする。こたえは '+ans+'。'};},
+    [()=>{const b=this.rand(2,7),c=this.rand(1,6),a=this.rand(b+c+2,30),inside=b+c;return{topic:'order',mode:'choices',prompt:a+' − ('+b+' + '+c+')　さいしょに けいさんするのは？',answer:b+' + '+c,choices:this.pick4(b+' + '+c,[a+' − '+b,a+' − '+c,a+' − '+inside,a+' + '+b]),explanation:'さいしょに けいさんするのは、かっこの なかの「'+b+' + '+c+'」だよ。（'+b+' + '+c+'） = '+inside+'。'+a+' から '+inside+' を ひくのは その あとだよ。'};},
     // 式と 計算: 3つの 代金を （ ）で まとめて 1つの しきに する（120 + (60 + 40)）。
-    ()=>{const a=this.rand(8,15)*10,b=this.rand(2,8)*10,c=100-b,answer=a+' + ('+b+' + '+c+')';return{topic:'order',mode:'choices',subtype:'paren-story',prompt:'ノート '+a+'円と、えんぴつ '+b+'円・けしゴム '+c+'円を かいます。えんぴつと けしゴムの 代金を さきに まとめる しきは？',answer:answer,choices:this.pick4(answer,['('+a+' + '+b+') + '+c,a+' − ('+b+' + '+c+')',a+' + ('+b+' − '+c+')',a+' + '+b+' − '+c]),explanation:'えんぴつと けしゴムを （ ）で まとめる。'+b+' + '+c+' = 100、'+a+' + 100 = '+(a+100)+'円。'};}]
+    ()=>{const a=this.rand(8,15)*10,b=this.rand(2,8)*10,c=100-b,answer=a+' + ('+b+' + '+c+')';return{topic:'order',mode:'choices',subtype:'paren-story',prompt:'ノート '+a+'円と、えんぴつ '+b+'円・けしゴム '+c+'円を かいます。えんぴつと けしゴムの 代金を さきに まとめる しきは？',answer:answer,choices:this.pick4(answer,['('+a+' + '+b+') + '+c,a+' − ('+b+' + '+c+')',a+' + ('+b+' − '+c+')',a+' + '+b+' − '+c]),explanation:'えんぴつと けしゴムの 代金を かっこで まとめよう。（'+b+' + '+c+'） = 100。つぎに ノートの 代金を あわせて '+a+' + 100 = '+(a+100)+'円。'};}]
   ];return this.pickStage(stage,buckets,0);}
 """;
     }

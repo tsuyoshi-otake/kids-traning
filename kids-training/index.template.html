@@ -142,7 +142,7 @@
               <div style="flex:1; background:#ffe6e0; border:4px solid #ff8a8a; border-radius:22px; padding:16px 18px;">
                 <div style="font-size:15px; color:#d2503f;">いまの にがて</div>
                 <div style="font-size:24px; font-weight:900; color:#d2503f;">{{ weakLabels }}</div>
-                <div style="font-size:16px; color:#d2503f; margin-top:2px;">きょう おおめに でるよ</div>
+                <div style="font-size:16px; color:#d2503f; margin-top:2px;">もういちど やってみよう</div>
               </div>
             </sc-if>
           </div>
@@ -170,7 +170,7 @@
       <div style="display:flex; gap:10px; margin-top:18px; align-items:center;">
         <span style="{{ topicChipStyle }}">{{ topicLabel }}</span>
         <sc-if value="{{ isWeakTopic }}" hint-placeholder-val="{{ false }}">
-          <span style="background:#ffe6e0; color:#d2503f; border:2px solid #ff8a8a; border-radius:24px; padding:6px 16px; font-size:18px; font-weight:700;">にがて → がんばろう</span>
+          <span style="background:#ffe6e0; color:#d2503f; border:2px solid #ff8a8a; border-radius:24px; padding:6px 16px; font-size:18px; font-weight:700;">ゆっくり かんがえよう</span>
         </sc-if>
       </div>
 
@@ -269,20 +269,10 @@
       <sc-if value="{{ modeChoices }}" hint-placeholder-val="{{ false }}">
         <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; margin-top:10px;">
           <sc-if value="{{ isClock }}" hint-placeholder-val="{{ false }}">
-            <div style="position:relative; width:240px; height:240px; border:7px solid #3a3326; border-radius:50%; background:#fff; margin-bottom:8px;">
-              <sc-for list="{{ clockMarks }}" as="mk" hint-placeholder-count="12">
-                <div style="{{ mk.style }}">
-                  <span style="font-size:22px; font-weight:900; color:#3a3326;">{{ mk.hour }}</span>
-                  <sc-if value="{{ mk.hasMin }}" hint-placeholder-val="{{ false }}">
-                    <span style="font-size:13px; font-weight:700; color:#c0453d;">{{ mk.min }}</span>
-                  </sc-if>
-                </div>
-              </sc-for>
-              <span style="{{ clockHourStyle }}"></span>
-              <span style="{{ clockMinStyle }}"></span>
-              <span style="position:absolute; left:50%; top:50%; width:18px; height:18px; background:#3a3326; border-radius:50%; transform:translate(-50%,-50%);"></span>
+            <div class="kt-clock-visual">
+              <div class="kt-clock-face" role="img" aria-label="時計。{{ clockAria }}">{{ clockDiagram }}</div>
+              <div class="kt-clock-label">{{ clockAskLabel }}</div>
             </div>
-            <div style="font-size:16px; color:#7a6db5; font-weight:700; margin-bottom:12px;">{{ clockAskLabel }}</div>
           </sc-if>
           <sc-if value="{{ isKokugo }}" hint-placeholder-val="{{ false }}">
             <div style="font-size:46px; font-weight:900; text-align:center; margin-bottom:10px;">{{ kokuPre }}<span style="color:#d2691e; border-bottom:6px solid #d2691e; padding-bottom:2px;">{{ kokuWord }}</span>{{ kokuPost }}</div>
@@ -342,11 +332,13 @@
         </div>
       </sc-if>
 
-      <sc-if value="{{ fbWrong }}" hint-placeholder-val="{{ false }}">
+      <sc-if value="{{ showExplanation }}" hint-placeholder-val="{{ false }}">
         <div class="kt-feedback-explanation">
-          <div class="kt-feedback-explanation-label">どうして？（かいせつ）</div>
+          <sc-if value="{{ fbDiagram }}" hint-placeholder-val="{{ false }}">
+            <div class="kt-feedback-figure">{{ fbDiagram }}</div>
+          </sc-if>
+          <div class="kt-feedback-explanation-label">どうして？</div>
           <div class="kt-feedback-explanation-body">{{ fbExplanation }}</div>
-          <div class="kt-feedback-topic-row"><span class="kt-feedback-topic">「{{ fbTopicLabel }}」を にがてに きろく</span></div>
         </div>
       </sc-if>
 

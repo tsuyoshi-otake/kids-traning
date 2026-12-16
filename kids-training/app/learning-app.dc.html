@@ -105,6 +105,17 @@ class Component extends DCLogic {
   pinPress(d){if(this.state.emergencyDone||this.state.pin.length>=4)return;this.sfx('tap');const np=this.state.pin+d;if(np.length===4){const ok=np==='1234';this.sfx(ok?'unlock':'wrong');this.setState({pin:np,emergencyDone:ok});if(!ok)setTimeout(()=>this.setState({pin:''}),450);}else this.setState({pin:np});}
   pinDel(){this.setState({pin:this.state.pin.slice(0,-1),emergencyDone:false});}
 
+  numberFigureRow(q){
+    const order=!!q.isOrder,n=Number(order?q.oc:q.count),fromRight=q.od==='みぎ';
+    const selected=fromRight?n-q.op:q.op-1;
+    const cells=Array.from({length:n},(_,i)=>{
+      const fill=order&&i!==selected?'background:#cfe3f7;border:2px solid #9db8d4;':'background:#f2a03d;border:3px solid #b07a10;';
+      return {text:'',style:'width:28px;height:28px;box-sizing:border-box;border-radius:'+(order?'7px':'50%')+';'+fill};
+    });
+    const description=cells.map((_,i)=>order?(i===selected?'オレンジ':'青'):'丸').join('、');
+    return {label:'',labelStyle:'display:none;',cells:cells,ariaLabel:(order?'左から、':'')+description+'。',
+      style:'display:inline-grid;grid-template-columns:repeat('+(order?n:5)+',28px);gap:6px;padding:10px;border-radius:14px;border:3px solid #f0e2c8;background:#fff;'};
+  }
   renderVals(){
     const S=this.state, sc=S.screen, p=this.curP(), T=this.topics;
     const avatar=(c,sz,fs)=>'width:'+sz+'px;height:'+sz+'px;border-radius:50%;background:'+c+';color:#fff;display:flex;align-items:center;justify-content:center;font-size:'+fs+'px;font-weight:900;border:4px solid #3a3326;flex:none;';
@@ -131,11 +142,11 @@ class Component extends DCLogic {
     hsPad.push({label:'OK',style:keyOk,onClick:()=>this.submitHissanStep()});
 
     const choiceSm='display:flex;align-items:center;justify-content:center;min-height:66px;border-radius:16px;font-weight:900;cursor:pointer;border:3px solid #2aa39a;background:#e6fbf7;color:#13776f;font-size:30px;box-shadow:0 5px 0 #b8e8e2;user-select:none;';
-    let q=null,choices=[],modeNumeric=false,modeChoices=false,modeHissan=false,isHissan=false,isPlainEq=false,isClock=false,topicLabel='',topicColor='#ccc',isWeakTopic=false,clockHourStyle='',clockMinStyle='';
+    let q=null,choices=[],modeNumeric=false,modeChoices=false,modeHissan=false,isHissan=false,isPlainEq=false,isClock=false,topicLabel='',topicColor='#ccc',isWeakTopic=false;
     let hsTensA='',hsOnesA='',hsTensB='',hsOnesB='',hsOp='',hsTens='',hsOnes='',tensMark='',onesMark='',onesSlotStyle='',tensSlotStyle='',hsStepLabel='',hsStepPrompt='';
-    let isAddViz=false,addFrames=[],isKokugo=false,isNotKokugo=false,kokuPre='',kokuWord='',kokuPost='',kokuMean='',clockMarks=[],clockAskLabel='',showNumChoices=false,numChoiceTiles=[],showHsChoices=false,hsChoiceTiles=[];
+    let isAddViz=false,addFrames=[],isKokugo=false,isNotKokugo=false,kokuPre='',kokuWord='',kokuPost='',kokuMean='',clockAskLabel='',showNumChoices=false,numChoiceTiles=[],showHsChoices=false,hsChoiceTiles=[];
     if(S.session && sc==='quiz'){
-      q=this.cur();const t=T[q.topic];topicLabel=t.label;topicColor=t.color;isWeakTopic=p.mastery[q.topic]<0.5;
+      q=this.cur();const t=T[q.topic];topicLabel=t.label;topicColor=t.color;isWeakTopic=this.needsPracticeLabel(p,q.unitId);
       modeNumeric=q.mode==='num';modeChoices=q.mode==='choices';modeHissan=q.mode==='hissan-steps';isPlainEq=modeNumeric;isClock=!!q.isClock;
       if(modeChoices)choices=q.choices.map(c=>({text:c,style:choiceTile,onClick:()=>this.submit(c)}));
       if(modeHissan){
@@ -149,11 +160,6 @@ class Component extends DCLogic {
         onesSlotStyle=slotBase+(onesFilled?'background:#eafaef;border:3px solid #3aa655;color:#2f7d44;':(onesActive?'border:3px dashed #ff8a3d;background:#fff7ec;':'border:3px dashed #d8c4a0;'));
         tensSlotStyle=slotBase+(tensFilled?'background:#eafaef;border:3px solid #3aa655;color:#2f7d44;':(tensActive?'border:3px dashed #ff8a3d;background:#fff7ec;':'border:3px dashed #d8c4a0;'));
       }
-      if(isClock){const hd=(q.h%12)/12*360+q.m/60*30,md=q.m/60*360;clockHourStyle='position:absolute;left:50%;top:50%;width:9px;height:54px;background:#3a3326;border-radius:6px;transform-origin:bottom center;transform:translate(-50%,-100%) rotate('+hd+'deg);';clockMinStyle='position:absolute;left:50%;top:50%;width:7px;height:84px;background:#ff8a3d;border-radius:6px;transform-origin:bottom center;transform:translate(-50%,-100%) rotate('+md+'deg);';
-        const showMin=q.ask!=='hour';
-        for(let i=1;i<=12;i++){const ang=i*30,r=92,x=Math.round(Math.sin(ang*Math.PI/180)*r),y=Math.round(-Math.cos(ang*Math.PI/180)*r);clockMarks.push({hour:i,min:(i*5===60?0:i*5),hasMin:showMin,style:'position:absolute;left:50%;top:50%;transform:translate(calc(-50% + '+x+'px), calc(-50% + '+y+'px));display:flex;flex-direction:column;align-items:center;line-height:1;'});}
-        clockAskLabel=q.ask==='hour'?'みじかい はり ＝ なんじ':q.ask==='minute'?'ながい はり ＝ なんぷん（すうじ ×5）':'みじかい＝じ ／ ながい＝ふん';
-      }
       if(modeNumeric){
         if(q.topic==='add'){isAddViz=true;const n1=q.n1,n2=q.n2,tot=n1+n2,frames=Math.ceil(tot/10);for(let f=0;f<frames;f++){const cells=[];let fill=0;for(let i=0;i<10;i++){const idx=f*10+i;let st;if(idx<n1){st='background:#ff8a3d;border:2px solid #e07d2a;';fill++;}else if(idx<tot){st='background:#2aa39a;border:2px solid #178a82;';fill++;}else{st='background:#fff;border:2px dashed #d8c4a0;';}cells.push({style:'width:26px;height:26px;border-radius:50%;'+st});}addFrames.push({full:fill===10,cells:cells,boxStyle:'display:inline-grid;grid-template-columns:repeat(5,26px);gap:6px;padding:10px;border-radius:14px;'+(fill===10?'border:3px solid #3aa655;background:#eafaef;':'border:3px solid #f0e2c8;background:#fff;')});}}
         if(S.numChoices){showNumChoices=true;numChoiceTiles=S.numChoices.map(c=>({text:c,style:choiceSm,onClick:()=>this.checkNumeric(c)}));}
@@ -161,6 +167,22 @@ class Component extends DCLogic {
       if(modeHissan && S.hsStepChoices){showHsChoices=true;hsChoiceTiles=S.hsStepChoices.map(c=>({text:c,style:choiceSm,onClick:()=>this.submitHissanStep(c)}));}
       if(q.isKokugo){isKokugo=true;kokuPre=q.pre;kokuWord=q.word;kokuPost=q.post;kokuMean=q.mean;}
       isNotKokugo=modeChoices&&!isKokugo;
+    }
+
+    // Placement and ordinary practice draw the same problem from the same data.
+    const figure=sc==='calib'&&S.calib?S.calib.items[S.calib.idx].q:q;
+    if(figure?.diagram)isShapeViz=true;
+    isClock=!!(figure&&figure.isClock);
+    let clockAria='';
+    if(isClock){const q=figure;
+      clockAskLabel=q.ask==='hour'?'みじかい はりを みよう':q.ask==='minute'?'ながい はりを みよう':'みじかい はりは「じ」\nながい はりは「ふん」';
+      const hour=Number(q.h),minute=Number(q.m);
+      const mark=Math.floor(minute/5)||12,offset=minute%5;
+      clockAria='短い針は '+hour+(minute?' と '+(hour%12+1)+' の間':'')+'、長い針は '+mark+(offset?' から右回りに '+offset+' 目盛り進んだ位置':'')+' を指しています。'+clockAskLabel;
+    }
+    if(figure&&(figure.isCount||figure.isOrder)){
+      isMeasureViz=true;
+      measureRows.push(this.numberFigureRow(figure));
     }
 
     const gradeBtnBase='display:flex;align-items:center;justify-content:center;min-width:64px;height:52px;padding:0 14px;border-radius:14px;font-size:20px;font-weight:900;cursor:pointer;user-select:none;';
@@ -202,16 +224,18 @@ class Component extends DCLogic {
       topicLabel:topicLabel, topicChipStyle:'display:inline-flex;align-items:center;white-space:nowrap;background:'+topicColor+';color:#fff;border-radius:30px;padding:8px 22px;font-size:22px;font-weight:900;', isWeakTopic:isWeakTopic,
       modeNumeric:modeNumeric, modeChoices:modeChoices, modeHissanSteps:modeHissan, isHissan:false, isPlainEq:isPlainEq, isClock:isClock,
       prompt:q?q.prompt:'', choices:choices, padKeys:padKeys, ansBoxShown:S.input||'　',
-      clockHourStyle:clockHourStyle, clockMinStyle:clockMinStyle,
       hsTensA:hsTensA, hsOnesA:hsOnesA, hsTensB:hsTensB, hsOnesB:hsOnesB, hsOp:hsOp, hsTens:hsTens, hsOnes:hsOnes,
       tensMark:tensMark, onesMark:onesMark, onesSlotStyle:onesSlotStyle, tensSlotStyle:tensSlotStyle,
       hsStepLabel:hsStepLabel, hsStepPrompt:hsStepPrompt, hsPad:hsPad, hsHasHint:!!S.hsHint, hsHint:S.hsHint,
       isAddViz:isAddViz, addFrames:addFrames,
       isKokugo:isKokugo, isNotKokugo:isNotKokugo, kokuPre:kokuPre, kokuWord:kokuWord, kokuPost:kokuPost, kokuMean:kokuMean,
-      clockMarks:clockMarks, clockAskLabel:clockAskLabel,
+      clockDiagram:isClock?this.clockDiagram(figure,false):null, clockAskLabel, clockAria,
+      shapeDiagram:figure?.diagram?this.upperMathDiagram(figure,false):isShapeViz?this.shapeDiagram(q,false):null,
+      showExplanation:sc==='feedback'&&!!fb.explanation,
+      fbDiagram:sc==='feedback'?this.workedDiagram(fb):null,
       showNumChoices:showNumChoices, numChoiceTiles:numChoiceTiles, showHsChoices:showHsChoices, hsChoiceTiles:hsChoiceTiles,
       fbViaSteps:!!lr.viaSteps, fbHelped:!!lr.helped,
-      fbCorrect:!!lr.correct, fbWrong:lr.correct===false, fbPrompt:fb.prompt||'', fbAnswer:fb.answer||'', fbExplanation:fb.explanation||'', fbStarText:lr.stars||0, fbCombo:(lr.combo||0)>=3, fbTopicLabel:fb.topic?T[fb.topic].label:'',
+      fbCorrect:!!lr.correct, fbWrong:lr.correct===false, fbPrompt:fb.prompt||'', fbAnswer:fb.answer||'', fbExplanation:fb.explanation||'', fbStarText:lr.stars||0, fbCombo:(lr.combo||0)>=3,
       feedbackBgStyle:'position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;background:'+fbBgColor+';',
       next:()=>this.next(),
       clearCorrect:sess.correct||0, earnedStars:earned, totalStars:p.stars, weakNextLabel:weakLabels||'なし', unlockPC:()=>this.unlockPC(),

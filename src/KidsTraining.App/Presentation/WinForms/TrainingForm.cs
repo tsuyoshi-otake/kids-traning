@@ -518,9 +518,14 @@ internal sealed class TrainingForm : Form
         }
     }
 
+    // Windows also uses this reason to query a sign-out. A different window may
+    // still veto the request, so keep the lock intact until the close is committed.
+    internal static bool ShouldBlockClose(bool canExit, CloseReason reason) =>
+        !canExit && reason != CloseReason.WindowsShutDown;
+
     private void OnTrainingFormClosing(object? sender, FormClosingEventArgs e)
     {
-        if (canExit)
+        if (!ShouldBlockClose(canExit, e.CloseReason))
         {
             return;
         }
@@ -529,8 +534,25 @@ internal sealed class TrainingForm : Form
         EnforceLock();
     }
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && !IsDisposed)
+        {
+            // Also covers a failed Show() that never raises FormClosed.
+            canExit = true;
+            lockTimer.Dispose();
+            initializationCancellation.Cancel();
+            initializationCancellation.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
     private void ExitAfterUnlock()
     {
+        if (canExit || IsDisposed)
+        {
+            return;
+        }
         canExit = true;
         initializationCancellation.Cancel();
         lockTimer.Stop();
