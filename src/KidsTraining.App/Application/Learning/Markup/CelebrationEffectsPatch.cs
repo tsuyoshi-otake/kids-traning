@@ -58,8 +58,60 @@ internal static partial class LearningMarkupPatcher
             "<div class=\"kt-clear-unlock\" style=\"display:flex; gap:16px; margin-top:28px; flex-wrap:wrap; justify-content:center;\">",
             StringComparison.Ordinal);
 
+        // The existing feedback heading already has room beside the mark. Keep
+        // the effort message here so answers and action buttons do not move down.
+        markup = ReplaceRequired(markup, "\n  renderVals(){",
+            RegularEncouragementScript + "\n  renderVals(){", StringComparison.Ordinal);
+        markup = ReplaceRequired(markup, "fbViaSteps:!!lr.viaSteps, fbHelped:!!lr.helped,",
+            "regularCheer:this.regularEncouragement(), fbViaSteps:!!lr.viaSteps, fbHelped:!!lr.helped,", StringComparison.Ordinal);
+        foreach (var title in new[] { "せいかい！", "おしい！" })
+        {
+            var opening = "<div class=\"kt-feedback-title\">" + title;
+            markup = ReplaceRequired(markup, opening + "</div>", opening + RegularEncouragementLine + "</div>",
+                StringComparison.Ordinal);
+        }
+
         return markup;
     }
+
+    // Feedback is a projection of the scored result. Copying an answer can
+    // earn encouragement, never another point, star or evidence event.
+    private const string RegularEncouragementScript = """
+
+  regularEncouragement(){
+    const {screen,session:s,lastResult:lr}=this.state;
+    if(screen!=='feedback'||!s||s.unitPractice||!lr?.q)return null;
+    const q=lr.q,younger=Number(q.grade||q.unitGrade||1)<=3;
+    const line=(icon,early,later)=>({icon:icon,text:younger?early:later});
+    if(!lr.correct){
+      // The check mark must appear only after matching the shown answer.
+      return lr.copied?line('✓',q.mode==='choices'?'えらべたね！':'うつせたね！','こたえを かくにん！'):null;
+    }
+    if(lr.helped){
+      if(lr.viaSteps)return line('🌱','さいごまで とけたね！','ステップを やりなおせたね');
+      if(q.mode==='type')return line('⌨','うちなおせたね！','キーを たしかめて クリア！');
+      return line('🌱','ときなおせたね！','みなおして とけたね！');
+    }
+    if(q.practiceStep==='bridge')return line('🌱','きほんが できたね！','きほんを たしかめたね');
+    if(q.practiceStep==='similar')return line('✨','にた もんだいも できた！','にた もんだいも クリア！');
+    if(q.sessionRole==='review'||q.practiceStep==='recall'||q.practiceStep==='confirm'||String(q.practiceStep||'').startsWith('spaced-'))
+      return line('✨','おもいだせたね！','ふくしゅうも ばっちり！');
+    const total=s.rolePlan?.length,done=s.idx+1;
+    if(!Number.isInteger(done)||!Number.isInteger(total)||done<1||done>total)return null;
+    if(done===total)return line('🏁','さいごまで できた！',total+'もん やりきった！');
+    if(done===1)return line('🚀','1もんめ とけたね！','1もんめ クリア！');
+    if(done*2===total)return line('🚩','はんぶんまで きたね！','ここで おりかえし！');
+    if(lr.viaSteps)return line('✨','じゅんに とけたね！','ステップを クリア！');
+    return line('🐾','あと '+(total-done)+'もん！',done+' / '+total+'　あと '+(total-done)+'もん');
+  }
+""";
+
+    private const string RegularEncouragementLine = """
+
+            <sc-if value="{{ regularCheer }}" hint-placeholder-val="{{ false }}">
+              <span class="kt-effort-line"><span class="kt-effort-icon" aria-hidden="true">{{ regularCheer.icon }}</span>{{ regularCheer.text }}</span>
+            </sc-if>
+""";
 
     private static string BuildConfettiLayerMarkup()
     {
@@ -171,6 +223,42 @@ internal static partial class LearningMarkupPatcher
 
   .kt-feedback-combo {
     animation-delay: .14s;
+  }
+
+  .kt-feedback-title:has(.kt-effort-line) { min-width:0; }
+  .kt-effort-line {
+    display:flex;
+    align-items:center;
+    gap:.35em;
+    margin-top:5px;
+    color:#1b664f;
+    font-size:clamp(16px,1.85vw,22px);
+    font-weight:800;
+    line-height:1.3;
+    overflow-wrap:anywhere;
+  }
+  .kt-effort-icon {
+    flex:none;
+    display:grid;
+    place-items:center;
+    width:1.6em;
+    height:1.6em;
+    border-radius:50%;
+    background:#d7f6df;
+    transform-origin:50% 90%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .kt-effort-icon { animation:kt-effort-hop .48s ease-out both; }
+  }
+  @keyframes kt-effort-hop {
+    0% { transform:scale(.8); }
+    45% { transform:translateY(-.28em) rotate(-9deg); }
+    75% { transform:scale(1.06,.94); }
+    100% { transform:none; }
+  }
+  @media(max-width:480px) {
+    .kt-feedback-title:has(.kt-effort-line) { font-size:26px; }
+    .kt-effort-line { font-size:15px; margin-top:3px; max-width:100%; }
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -5,6 +5,7 @@ internal static partial class LearningMarkupPatcher
     private static string PatchLearningActivities(string markup)
     {
         var scripts = string.Join("\n", LearningActivityScript, NumberActivityScript, ShapeActivityScript,
+            PolygonActivityScript, GeometryOverlayScript,
             SolidActivityScript, FractionActivityScript, AreaActivityScript, DataActivityScript, ScienceActivityScript,
             ReadingActivityScript, PunctuationScript, RetryGuidanceScript,
             MathCoachScript, ElementaryMathCoachScript, LanguageCoachScript, InquiryCoachScript,
@@ -17,8 +18,10 @@ internal static partial class LearningMarkupPatcher
     // Only this view changes the step. Neither the dialog nor its cursor is learner evidence.
     private const string LearningActivityScript = """
   learningActivity(q,step){
-    if(!q||q.grade<1||q.grade>6||!Number.isInteger(step)||step<0)return null;
-    if(q.topic==='shape')return this.shapeActivity(q,step)||this.solidActivity(q,step)||this.areaActivity(q,step);
+    if(!q||q.grade<1||q.grade>9||!Number.isInteger(step)||step<0)return null;
+    if(q.topic==='shape')return this.shapeActivity(q,step)||this.geometryOverlay(q,step)||
+      (q.grade<=6?this.solidActivity(q,step)||this.areaActivity(q,step):null);
+    if(q.grade>6)return null;
     if(q.topic==='bun'&&(q.punctuation||q.subtype==='particle-blank'))return this.punctuationActivity(q,step);
     if(q.topic==='rika')return this.scienceActivity(q,step);
     if(['dokkai','bun','goi'].includes(q.topic))return this.readingActivity(q,step);
@@ -65,7 +68,8 @@ internal static partial class LearningMarkupPatcher
       e('div',{className:'kt-tool-heading'},e('h2',{id:'kt-tool-title'},caption(model.title)),
         button('×',{'aria-label':'とじる',onClick:close})),
       prompt,
-      e('div',{className:'kt-tool-board'},model.visual),
+      e('div',{className:'kt-tool-board'},model.targets?this.polygonBoard(model,go):model.visual),
+      model.comparison||null,
       e('div',{className:'kt-tool-guide',role:'status','aria-atomic':true},this.withFurigana(model.guide)),
       slider,e('div',{className:'kt-tool-actions'},...choices),
       e('div',{className:'kt-tool-footer'},
@@ -142,7 +146,12 @@ internal static partial class LearningMarkupPatcher
   .kt-tool h2 { margin: 0; color: #085b58; font-size: clamp(20px, 3.4vw, 27px); line-height: 1.35; }
   .kt-tool-prompt { line-height: 1.7; text-wrap: balance; margin-top: 6px; }
   .kt-tool-board { margin: 10px 0; background: #edf7f8; border-radius: 18px; padding: 5px; }
-  .kt-tool-board > svg { display: block; width: 100%; height: auto; max-height: min(38dvh, 300px); margin: auto; }
+  .kt-tool-board > svg, .kt-shape-board > svg { display: block; width: 100%; height: auto; max-height: min(38dvh, 300px); margin: auto; }
+  .kt-shape-board { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .kt-shape-board > svg { grid-area: 1 / 1; }
+  .kt-shape-target { cursor: pointer; touch-action: manipulation; }
+  .kt-shape-target:is(:hover,:focus-visible) { stroke: #286cce; stroke-opacity: .28; }
+  .kt-shape-compare { display: block; width: 100%; max-height: 54px; margin: 4px auto; }
   .kt-tool-guide { min-height: 3.3em; align-content: center; line-height: 1.65; font-size: clamp(17px, 2.6vw, 21px); color: #214666; text-wrap: balance; }
   .kt-tool-actions button span { line-height: 1.65; }
   .kt-tool-actions { flex-wrap: wrap; margin: 12px 0 16px; }
@@ -160,7 +169,7 @@ internal static partial class LearningMarkupPatcher
   @media (max-height: 530px) and (min-width: 640px) {
     .kt-tool { width: 96vw; }
     .kt-tool-board { width: 48%; float: left; margin-right: 14px; }
-    .kt-tool-board > svg { max-height: 58dvh; }
+    .kt-tool-board > svg, .kt-shape-board > svg { max-height: 58dvh; }
     .kt-tool-footer { clear: both; }
   }
 </style>

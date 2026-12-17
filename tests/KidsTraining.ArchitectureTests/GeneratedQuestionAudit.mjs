@@ -14,6 +14,24 @@
 
 import { readFileSync } from 'node:fs';
 import { auditDrillInterruptions } from './DrillInterruptionAudit.mjs';
+import { auditDrillPractice } from './DrillPracticeAudit.mjs';
+import { auditDrillEvidence } from './DrillEvidenceAudit.mjs';
+import { auditKanaDrill } from './KanaDrillAudit.mjs';
+import { auditExtraEnglish } from './ExtraEnglishAudit.mjs';
+import { auditExtraJapanese } from './ExtraJapaneseAudit.mjs';
+import { auditIntroLesson } from './IntroLessonAudit.mjs';
+import { auditGeometryExtension } from './GeometryExtensionAudit.mjs';
+import { auditSpacedPractice } from './SpacedPracticeAudit.mjs';
+import { auditParentAnalysis } from './ParentAnalysisAudit.mjs';
+import { auditUnitPractice } from './UnitPracticeAudit.mjs';
+import { auditDrillReflection } from './DrillReflectionAudit.mjs';
+import { auditEnglishCoach } from './EnglishCoachAudit.mjs';
+import { auditNumberCoach } from './NumberCoachAudit.mjs';
+import { auditLearningSound } from './LearningSoundAudit.mjs';
+import { auditRegularEncouragement } from './RegularEncouragementAudit.mjs';
+import { auditHighMathIllustration } from './HighMathIllustrationAudit.mjs';
+import { auditHighSchool } from './HighSchoolAudit.mjs';
+import { auditDrillLanguages } from './DrillLanguageAudit.mjs';
 import { auditElementaryLearning } from './ElementaryLearningAudit.mjs';
 import { auditLearningActivities } from './LearningActivityAudit.mjs';
 import { auditPracticeReview } from './PracticeReviewAudit.mjs';
@@ -2620,8 +2638,8 @@ const DRILL_COLUMN_CHECK = 'the written-arithmetic drill takes its answer one di
 
 const drillCourses = app.drillCourses();
 observe(DRILL_COURSE_CHECK, drillCourses.length);
-if (drillCourses.length !== 8) {
-  violated(DRILL_COURSE_CHECK, `expected eight 100-question courses, found ${drillCourses.length}`, JSON.stringify(drillCourses.map((c) => c.id)));
+if (drillCourses.length !== 19 || new Set(drillCourses.map(c => c.id)).size !== 19) {
+  violated(DRILL_COURSE_CHECK, `expected nineteen 100-question courses, found ${drillCourses.length}`, JSON.stringify(drillCourses.map((c) => c.id)));
 }
 const DRILL_FIRST_PROMPT = { g1: '1 ＋ 1', g2: '1 × 1', d3: '2 ÷ 1', h2n: '21 ＋ 11', h2: '24 ＋ 16', p2: '(2 ＋ 1) ＋ 1' };
 for (const course of drillCourses) {
@@ -2640,7 +2658,8 @@ for (const course of drillCourses) {
     if (!question.sec || !question.hint) {
       violated(DRILL_COURSE_CHECK, `${course.id} question ${question.no} has no section or no hint`, JSON.stringify(question));
     }
-    // A reading is chosen, not calculated, so the arithmetic solver only judges keypad questions.
+    // DrillLanguageAudit checks speech, spelling, letter entry and English choices.
+    if (course.format) return;
     if (question.kind === 'pick') return;
     const solved = solveDrillPrompt(question.text);
     if (solved === undefined) {
@@ -3256,7 +3275,9 @@ app.startDrill('g1', true);
 const revealedQuestion = app.drillQuestion();
 app.setState({ input: String(revealedQuestion.ans + 1) });
 app.drillSubmit();
-if (app.state.drill.mark !== 'wrong' || app.state.drill.hint !== revealedQuestion.hint) {
+// One past the target in 1 + 1 now asks the learner to count only the orange dots.
+if (app.state.drill.mark !== 'wrong' || app.state.drill.hint !== 'はじめの かずの つぎから、オレンジの ぶんだけ すすもう。' ||
+    app.state.drill.hint === revealedQuestion.explanation || app.state.drill.revealed) {
   violated(DRILL_FLOW_CHECK, 'the first mistake did not offer the hint and a retry', JSON.stringify(app.state.drill));
 }
 app.setState({ input: String(revealedQuestion.ans + 2) });
@@ -3488,7 +3509,17 @@ const DRILL_CUT_CHECK = 'every drill stage starts at a group start and is named 
 const DRILL_CUT_RECORD_CHECK = 'drill stage records saved with 25-question cuts keep their open stages and position under the new cuts';
 observe(DRILL_CUT_CHECK, drillCourses.length);
 observe(DRILL_CUT_RECORD_CHECK, 3);
+const words = { ends: [25, 50, 75, 100], names: ['みぢかな ことば', 'どうぶつと たべもの', 'いろいろな もの', 'ながい ことば'] };
 const expectedDrillCuts = {
+  punct: { ends: [25, 50, 75, 100], names: ['まる・てん・かぎかっこ','は・を・へと なかま','文の くぎりと 会話','引用と 助詞の はたらき'] },
+  writing: { ends: [25, 50, 75, 100], names: ['みじかい ぶん','じゅんばんと わけ','伝わる 文に なおそう','根拠を 探して 読む'] },
+  kana: { ends: [20, 46, 71, 86, 93, 100], names: ['あ から と','な から ん','てんてんと まる','ちいさい ゃゅょ','ちいさい っ','のばす おと'] },
+  sounds: { ends: [25, 50, 75, 100], names: ['はじめの おと','もじの くみあわせ','ききわけよう・はじめ','ききわけよう・なかと おわり'] },
+  sentences: { ends: [25, 50, 75, 100], names: ['えと みじかい ぶん','ぶんの じゅんばん','ぶんを よみとろう','ながい ぶんの じゅんばん'] },
+  alpha: { ends: [26, 52, 76, 100], names: ['おおもじから こもじ', 'こもじから おおもじ', 'ABCの じゅんばん', 'ことばの はじめ'] },
+  picture: words, listen: words, spell: words,
+  talk: { ends: [25, 50, 75, 100], names: ['あいさつと おへんじ', 'じぶんの こと', 'がっこうと おうち', 'おみせと おでかけ'] },
+  typing: { ends: [26, 50, 75, 100], names: ['キーを さがそう', 'かな 1もじ', 'かな 2もじ', 'ことばを うとう'] },
   g1: { ends: [24, 42, 66, 84, 100], first: ['1 ＋ 1', '9 ＋ 1', '2 − 1', '10 − 9', '9 ＋ 2'], names: ['たしざんの きほんと 10の ともだち', '10の ともだち つづき', 'ひきざんの きほんと 10から ひく', '10から ひく つづき', 'くりあがり・くりさがり'] },
   // One stage per table (issue #127); a table's out-of-order review closes its stage.
   g2: { ends: [9, 18, 27, 38, 47, 60, 74, 87, 100], first: ['1 × 1', '2 × 1', '3 × 1', '4 × 1', '5 × 1', '6 × 1', '7 × 1', '8 × 1', '9 × 1'], names: ['1の だん', '2の だん', '3の だん', '4の だん', '5の だん', '6の だん', '7の だん', '8の だん', '9の だん'] },
@@ -3657,6 +3688,27 @@ observe(DRILL_REORDER_CHECK, 5);
   }
 }
 auditDrillInterruptions(app.constructor, drillStorage, observe, violated);
+auditDrillPractice(app.constructor, drillStorage, observe, violated);
+auditDrillLanguages(app.constructor, drillStorage, observe, violated);
+for (const check of [
+  auditDrillEvidence, auditKanaDrill, auditExtraEnglish, auditExtraJapanese, auditIntroLesson,
+  auditGeometryExtension, auditSpacedPractice, auditParentAnalysis, auditUnitPractice,
+  auditDrillReflection, auditEnglishCoach, auditNumberCoach, auditLearningSound, auditRegularEncouragement, auditHighMathIllustration, auditHighSchool
+]) {
+  const instance = new app.constructor();
+  instance.props = instance.props || {};
+  instance.state.muted = true;
+  drillStorage.clear();
+  try {
+    check(instance);
+    observe(check.name);
+  } catch (error) {
+    violated(check.name, error.message, String(error.stack));
+  } finally {
+    instance.clearDrillEcho();
+    drillStorage.clear();
+  }
+}
 
 // Issue #130: leaving a run midway keeps exactly what was answered. A correct answer whose pair is
 // still up advances before the run is saved, a miss on the question left stays a miss, revealed
@@ -4097,6 +4149,10 @@ for (const [courseId, prompt, expected] of [['g2', '6 × 5', '6かける5は30']
 for (const course of drillCourses) {
   for (const question of app.drillBank(course.id)) {
     const spoken = app.drillSpeechText({ id: course.id }, question);
+    if (course.format) {
+      if (spoken !== (question.kind === 'japanese' ? question.main || question.ans : question.spokenAnswer || question.text)) violated(DRILL_SPEECH_CHECK, course.id, spoken);
+      continue;
+    }
     const readsAnswer = question.text.includes('□') ? spoken.includes(String(question.ans)) : spoken.endsWith('は' + question.ans);
     if (!spoken || (question.kind !== 'pick' && (/[()＋−×÷＝□\s-]/.test(spoken) || !readsAnswer))) {
       violated(DRILL_SPEECH_CHECK, `${course.id} question ${question.no} is read as ${spoken}`, question.text);

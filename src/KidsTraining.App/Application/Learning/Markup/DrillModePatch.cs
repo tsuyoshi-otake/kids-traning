@@ -22,7 +22,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "    muted:false, speakingEnglish:'', setupName:''",
-            "    drill:null, drillAsk:'', drillCourseChoice:'', drillStageChoice:0,\n    muted:false, speakingEnglish:'', setupName:''",
+            "    drill:null, drillAsk:'', drillCourseChoice:'', drillStageChoice:0, drillPracticeChoice:false, drillSound:'', drillFilter:'all',\n    muted:false, speakingEnglish:'', setupName:''",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -36,7 +36,7 @@ internal static partial class LearningMarkupPatcher
             "if(this._mathKeyHandler)document.removeEventListener('keydown',this._mathKeyHandler);",
             "if(this._mathKeyHandler)document.removeEventListener('keydown',this._mathKeyHandler);" +
             "if(this._drillKeyHandler)document.removeEventListener('keydown',this._drillKeyHandler);" +
-            "this.clearDrillEcho();",
+            "this.clearDrillEcho();this.stopLearningCues(true);",
             StringComparison.Ordinal);
 
         // The confirmation belongs to this visit to the start screen, including when the
@@ -49,14 +49,21 @@ internal static partial class LearningMarkupPatcher
 
         markup = ReplaceRequired(
             markup,
-            "toggleMute(){const m=!this.state.muted;if(m)this.stopEnglishSpeech();",
-            "toggleMute(){const m=!this.state.muted;if(m){this.stopEnglishSpeech();this.stopDrillSpeech();}",
+            "toggleMute(){const m=!this.state.muted;if(m)this.stopEnglishSpeech();this.setState({muted:m});",
+            "toggleMute(){const m=!this.state.muted;if(m){this.stopLearningCues();this.stopEnglishSpeech();this.stopDrillSpeech();}if(this.state.screen==='drill')this.drillSawText();this.setState({muted:m,drillSound:''},()=>{if(!m&&this.state.screen==='drill')this.drillAutoVoice();});",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
             markup,
             "\n  renderVals(){",
-            "\n" + BuildDrillMethodsScript() + "\n  renderVals(){",
+            "\n" + BuildDrillMethodsScript() + "\n" + BuildDrillPracticeScript() + "\n" +
+            DrillJourneyScript + "\n" + BuildDrillReflectionScript() + "\n" + BuildDrillEnglishCoachScript() + "\n" +
+            BuildDrillPersistenceScript() + "\n" + BuildDrillEvidenceScript() + "\n" +
+            BuildDrillMathCoachScript() + "\n" + BuildDrillKanjiCoachScript() + "\n" +
+            BuildDrillEnglishExtensionScript() + "\n" + BuildDrillJapaneseScript() + "\n" +
+            BuildDrillLanguageScript() + "\n" + BuildDrillEnglishWordsScript() + "\n" +
+            BuildDrillEnglishDialogScript() + "\n" + BuildDrillTypingBankScript() + "\n" +
+            BuildDrillLetterInputScript() + "\n" + BuildDrillVoiceScript() + "\n  renderVals(){",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -69,9 +76,10 @@ internal static partial class LearningMarkupPatcher
             markup,
             "      profiles:profiles, goCalib:()=>this.goCalib(),",
             "      profiles:profiles, goCalib:()=>this.goCalib(),\n" +
+            "      drillSaveError:S.drillSaveError||'', retryDrillSave:()=>this.retryDrillSave(), discardDrillSave:()=>this.discardDrillSave(), drillDiscardLabel:S.drillDiscard?'ほぞんせずに もどる':'やめる',\n" +
             "      isDrillStage:sc==='drill-stage', drillStageView:drillStageView,\n" +
             "      isDrillMode:sc==='drill-mode', drillModeView:drillModeView,\n" +
-            "      isDrill:sc==='drill', drillCards:drillCards, drillView:drillView,",
+            "      isDrill:sc==='drill', drillCards:drillCards, drillFilters:drillFilters, drillView:drillView,",
             StringComparison.Ordinal);
 
         // The drill courses belong with "きょうの ミッション" / "いまの にがて": they are the same kind of
@@ -103,21 +111,20 @@ internal static partial class LearningMarkupPatcher
 
         markup = ReplaceRequired(
             markup,
-            "            </sc-if>\n          </div>\n        </div>\n      </div>\n      <!-- start button -->",
-            "            </sc-if>\n" + BuildDrillEntryTemplate() +
-            "\n          </div>\n        </div>\n      </div>\n      <!-- start button -->",
+            "            <!-- drill courses -->",
+            BuildDrillEntryTemplate(),
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
             markup,
             "  <!-- ============ QUIZ ============ -->",
-            BuildDrillStageScreenTemplate() + "\n\n" + BuildDrillModeScreenTemplate() + "\n\n" + BuildDrillScreenTemplate() + "\n\n  <!-- ============ QUIZ ============ -->",
+            BuildDrillSaveErrorTemplate() + "\n" + BuildDrillStageScreenTemplate() + "\n\n" + BuildDrillModeScreenTemplate() + "\n\n" + BuildDrillScreenTemplate() + "\n\n  <!-- ============ QUIZ ============ -->",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
             markup,
             "</head>",
-            BuildDrillStyle() + "\n</head>",
+            BuildDrillStyle() + "\n" + BuildDrillReflectionStyle() + "\n" + DrillJourneyStyle + "\n" + BuildDrillLanguageStyle() + "\n</head>",
             StringComparison.Ordinal);
 
         return markup;
@@ -126,7 +133,46 @@ internal static partial class LearningMarkupPatcher
     private static string BuildDrillKeyHandlerScript()
     {
         return """
-this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlKey||e.altKey||e.metaKey)return;const sc=this.state.screen;if(sc==='drill-stage'){if(e.key==='Escape'){e.preventDefault();this.cancelDrillStage();return;}const stage=/^[1-9]$/.test(e.key)?Number(e.key)-1:-1;if(stage>=0&&stage<this.drillStageCount(this.drillCourse(String(this.state.drillCourseChoice||'')))){e.preventDefault();this.selectDrillStage(stage);}return;}if(sc==='drill-mode'){const id=String(this.state.drillCourseChoice||'');if(e.key==='Escape'){e.preventDefault();this.cancelDrillMode();return;}if((e.key==='1'||e.key==='2')&&id){e.preventDefault();const kanji=id==='k1'||id==='k2',mode=e.key==='1'?(kanji?'reading':'input'):(kanji?'writing':'choice');this.startDrill(id,false,mode,this.state.drillStageChoice);}return;}if(sc!=='drill')return;const d=this.state.drill;if(!d||d.done)return;const roleButton=!!(e.target&&e.target.getAttribute&&(e.target.getAttribute('role')==='button'||e.target.tagName==='BUTTON'));if(roleButton&&(e.key==='Enter'||e.key===' '))return;if(d.echo){if(e.key==='Enter'||e.key===' '){e.preventDefault();this.drillFlushEcho();}return;}const base=this.drillQuestionAt(d,d.idx),dq=this.drillPresentedQuestion(d,base),choices=this.drillChoices(d,dq);if(choices.length){const choiceIndex=Number(e.key)-1;if(choiceIndex>=0&&choiceIndex<choices.length){e.preventDefault();this.drillChoose(choices[choiceIndex]);}return;}if(/^[0-9]$/.test(e.key)){e.preventDefault();this.drillPress(e.key);return;}if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();this.del();return;}if(e.key!=='Enter'||!this.state.input)return;e.preventDefault();this.drillSubmit();};document.addEventListener('keydown',this._drillKeyHandler);
+this._drillKeyHandler=e=>{
+    if(e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
+    const sc=this.state.screen;
+    if(sc==='drill-stage'){
+      if(e.key==='Escape'){e.preventDefault();this.cancelDrillStage();return;}
+      const stage=/^[1-9]$/.test(e.key)?Number(e.key)-1:-1;
+      if(stage>=0&&stage<this.drillStageCount(this.drillCourse(String(this.state.drillCourseChoice||'')))){
+        e.preventDefault();this.selectDrillStage(stage);
+      }
+      return;
+    }
+    if(sc==='drill-mode'){
+      const id=String(this.state.drillCourseChoice||'');
+      if(e.key==='Escape'){e.preventDefault();this.cancelDrillMode();return;}
+      if((e.key==='1'||e.key==='2')&&id){
+        e.preventDefault();
+        const kanji=id==='k1'||id==='k2',mode=e.key==='1'?(kanji?'reading':'input'):(kanji?'writing':'choice');
+        this.startDrillMode(id,mode);
+      }
+      return;
+    }
+    const d=this.state.drill;
+    if(sc!=='drill'||!d||d.done||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))return;
+    const roleButton=e.target?.getAttribute?.('role')==='button'||e.target?.tagName==='BUTTON';
+    if(roleButton&&(e.key==='Enter'||e.key===' '))return;
+    if(d.echo){if(e.key==='Enter'||e.key===' '){e.preventDefault();this.drillFlushEcho();}return;}
+    const dq=this.drillPresentedQuestion(d,this.drillQuestionAt(d,d.idx));
+    if(this.drillLetterKeys(e,dq))return;
+    const choices=this.drillChoices(d,dq);
+    if(choices.length){
+      const choiceIndex=Number(e.key)-1;
+      if(choiceIndex>=0&&choiceIndex<choices.length){e.preventDefault();this.drillChoose(choices[choiceIndex]);}
+      return;
+    }
+    if(/^[0-9]$/.test(e.key)){e.preventDefault();this.drillPress(e.key);return;}
+    if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();this.del();return;}
+    if(e.key!=='Enter'||!this.state.input)return;
+    e.preventDefault();this.drillSubmit();
+  };
+  document.addEventListener('keydown',this._drillKeyHandler);
 """.TrimEnd('\r', '\n');
     }
 
@@ -145,7 +191,8 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     {id:'p2',grade:2,total:100,badge:'2年生',title:'（ ）の ある けいさん',cuts:[[25,'（ ）の なかを さきに'],[50,'10を つくって たす'],[75,'ひきざんと （ ）'],[100,'しあげの ミックス']],sub:'（ ）の なかを さきに けいさんする しきを 100もん',color:'#e0607e',edge:'#b8395a',shade:'#ffeef2'},
     {id:'d3',grade:3,total:100,badge:'3年生',title:'わりざん',cuts:[[27,'2・5・3の だんで わる'],[54,'4・6・7の だんで わる'],[81,'8・9・1の だんで わる'],[100,'□と しあげの ミックス']],sub:'九九の ぎゃくさんを 100もん',color:'#3cb8a8',edge:'#2a8f83',shade:'#e5f7f4'},
     {id:'k1',grade:1,total:100,badge:'1年生',title:'かんじ・ことば',sub:'1年生の 漢字と くみあわせた ことばを 100もん',color:'#5fbf7a',edge:'#3f9a5b',shade:'#eaf7ee'},
-    {id:'k2',grade:2,total:100,badge:'2年生',title:'かんじ・ことば',sub:'1・2年生で ならった 漢字の ことばを 100もん',color:'#b07ae0',edge:'#8d55c4',shade:'#f4ecff'}
+    {id:'k2',grade:2,total:100,badge:'2年生',title:'かんじ・ことば',sub:'1・2年生で ならった 漢字の ことばを 100もん',color:'#b07ae0',edge:'#8d55c4',shade:'#f4ecff'},
+    ...this.drillLanguageCourses()
   ];}
   drillCourse(id){const list=this.drillCourses();for(let i=0;i<list.length;i++)if(list[i].id===id)return list[i];return null;}
   // A course is asked one stage at a time (issue #117): stage s holds the bank positions
@@ -182,6 +229,10 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
         const miss=this.clamp(whole(st.miss),0,2),queue=Array.isArray(st.again)?st.again:[];
         const again=[...new Set(queue.filter(n=>Number.isInteger(n)&&n>=0&&n<kept.idx))];
         if(miss&&kept.mistakes>0)kept.miss=miss;
+        if(st.evidence)kept.evidence=this.drillEvidence(st.evidence,kept.idx);
+        if(miss&&this.drillLogModeName(st.firstMode))kept.firstMode=st.firstMode;
+        if(miss&&st.sawText===true)kept.sawText=true;
+        if(kept.miss===1&&typeof st.retry==='string'&&/^\d{1,8}$/.test(st.retry))kept.retry=st.retry;
         if(again.length)kept.again=again;
         // An explicit cursor distinguishes pending corrections from an old end-of-stage
         // position. A malformed queue cannot be compacted without moving that cursor.
@@ -257,8 +308,7 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
   }
   drillKukuMix(){return [[7,8],[6,7],[8,7],[7,6],[9,7],[7,9],[8,6],[6,8],[9,6],[6,9],[8,8],[7,7],[9,8],[8,9],[4,7],[7,4],[6,4],[4,6],[9,9]];}
   readDrillProgress(){
-    let raw=null;try{raw=localStorage.getItem(this.drillStorageKey());}catch(e){raw=null;}
-    let data=null;try{data=raw?JSON.parse(raw):null;}catch(e){data=null;}
+    const data=this.readDrillJson(this.drillStorageKey());
     const src=data&&typeof data==='object'?data:{},whole=v=>{const n=Math.floor(Number(v));return Number.isFinite(n)&&n>0?n:0;},out={};
     this.drillCourses().forEach(c=>{
       const row=src[c.id]&&typeof src[c.id]==='object'?src[c.id]:{},opts={};
@@ -279,7 +329,7 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     });
     return out;
   }
-  writeDrillProgress(map){try{localStorage.setItem(this.drillStorageKey(),JSON.stringify(map));}catch(e){}}
+  writeDrillProgress(map){this.stageDrillWrite(this.drillStorageKey(),map);}
   saveDrillProgress(d,countRun){
     if(!d)return;const course=this.drillCourse(d.id);if(!course)return;
     const progress=this.readDrillProgress(),record=progress[d.id],stage=this.clamp(Math.floor(Number(d.stage))||0,0,record.stages.length-1),range=this.drillStageRange(course,stage),prev=record.stages[stage],finished=d.done;
@@ -287,6 +337,13 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     if(!finished){
       const miss=this.clamp(Math.floor(Number(d.miss))||0,0,2),again=(Array.isArray(d.again)?d.again:[]).filter(n=>n>=range.from&&n<d.idx).map(n=>n-range.from);
       if(miss)row.miss=miss;
+      if(d.evidence)row.evidence=d.evidence;
+      if(miss&&d.firstMode)row.firstMode=d.firstMode;
+      if(miss&&d.sawText)row.sawText=true;
+      if(miss===1){
+        const retry=this.drillRetryCode(this.drillQuestionAt(d,d.idx),d.tried);
+        if(retry)row.retry=retry;
+      }
       if(again.length)row.again=again;
       if(d.counted)row.againAt=d.idx-range.to;
     }
@@ -294,7 +351,33 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     record.opts=d.opts&&typeof d.opts==='object'?d.opts:{};
     this.writeDrillProgress(progress);
   }
-  drillBank(id){if(!this._drillBanks)this._drillBanks={};if(!this._drillBanks[id])this._drillBanks[id]=this.buildDrillBank(id);return this._drillBanks[id];}
+  drillBank(id){
+    if(!this._drillBanks)this._drillBanks={};
+    if(!this._drillBanks[id]){
+      const course=this.drillCourse(id);
+      if(course?.format){
+        const bank=this.buildDrillLanguageBank(course);
+        for(const q of bank)if(q.kind==='typing'){
+          q.speech=q.text;
+          if(/^[A-Z]$/.test(q.text))q.spokenAnswer=q.text;
+        }
+        this._drillBanks[id]=bank;return bank;
+      }
+      const rows=this.buildDrillBank(id),d={id:id};
+      const readings=new Set(),shared=new Set();
+      for(const q of rows)if(q.kind==='pick'){
+        if(readings.has(q.ans))shared.add(q.ans);
+        readings.add(q.ans);
+      }
+      for(const q of rows){
+        q.hint=q.kind==='pick'?this.drillKanjiCoach(d,q,false):this.drillMathCoach(d,q,false);
+        q.explanation=q.kind==='pick'?this.drillKanjiCoach(d,q,true):this.drillMathCoach(d,q,true);
+        if(shared.has(q.ans))q.context=q.explanation.replace(q.text,'□');
+      }
+      this._drillBanks[id]=rows;
+    }
+    return this._drillBanks[id];
+  }
   drillKanjiEntries(grade){if(!this._drillKanji)this._drillKanji={};if(!this._drillKanji[grade])this._drillKanji[grade]=this.kanjiCurriculumEntries().filter(e=>e.g===grade);return this._drillKanji[grade];}
   drillKanjiWords(grade){
     const rows=grade===1?[
@@ -311,7 +394,6 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     ];
     return rows.map(row=>({word:row[0],reading:row[1]}));
   }
-  drillFreeOnReadings(){return ['いち','に','さん','ご','ろく','しち','はち','きゅう','じゅう','ひゃく','せん','まん','えん','おう','ほん'];}
   drillStandaloneOnKey(e){return e&&e.k&&e.on?e.k+':'+e.on:'';}
   drillStandaloneOnKeys(){return new Set(['一:いち','二:に','三:さん','五:ご','六:ろく','七:しち','八:はち','九:きゅう','十:じゅう','百:ひゃく','千:せん','万:まん','円:えん','王:おう','本:ほん']);}
   drillStandaloneTargets(entries){
@@ -329,27 +411,25 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     const words=this.drillKanjiWords(grade),priority=grade===1?['文字','千円','天気']:[];
     const wordTargets=words.filter(item=>priority.includes(item.word)).sort((a,b)=>priority.indexOf(a.word)-priority.indexOf(b.word)).concat(words.filter(item=>!priority.includes(item.word))).map(item=>({e:null,type:'word',reading:item.reading,word:item.word})),choiceTargets=standalone.concat(wordTargets);
     const uniqueReadings=Array.from(new Set(choiceTargets.map(target=>target.reading)));
-    const ask=(sec,target,index)=>{
+    const ask=(sec,target)=>{
       const opts=[target.reading],base=Math.max(0,choiceTargets.findIndex(candidate=>candidate===target||(target.e&&candidate.e===target.e&&candidate.type===target.type)));
       [13,29,47].forEach(step=>{let j=(base+step)%choiceTargets.length,guard=0;while(guard<choiceTargets.length&&opts.indexOf(choiceTargets[j].reading)>=0){j=(j+1)%choiceTargets.length;guard++;}if(guard<choiceTargets.length)opts.push(choiceTargets[j].reading);});
       for(let i=0;i<uniqueReadings.length&&opts.length<4;i++)if(opts.indexOf(uniqueReadings[i])<0)opts.push(uniqueReadings[i]);
-      const order=opts.slice(1);order.splice(index%4,0,target.reading);const label=target.type==='on'?'\u97f3\u8aad\u307f':target.type==='kun'?'\u8a13\u8aad\u307f':'\u3053\u3068\u3070';
-      list.push({no:list.length+1,sec:sec,text:target.word,ans:target.reading,hint:label+'だよ。さいしょの もじは 「'+Array.from(target.reading)[0]+'」だよ。',kind:'pick',choices:order,kanji:target.e?target.e.k:'',kanjiWord:target.type==='word',readingType:target.type});
+      list.push({no:list.length+1,sec:sec,text:target.word,ans:target.reading,kind:'pick',choices:opts,kanji:target.e?target.e.k:'',kanjiWord:target.type==='word',readingType:target.type});
     };
     const A='\u3042\u305f\u3089\u3057\u3044 \u304b\u3093\u3058',B='\u306a\u3089\u3063\u305f \u304b\u3093\u3058\u306e \u3053\u3068\u3070',C='\u3057\u3042\u3052\u306e \u30df\u30c3\u30af\u30b9';
     const cap=100,wordSlots=Math.min(20,wordTargets.length,cap),ons=standalone.filter(target=>target.type==='on'),kuns=standalone.filter(target=>target.type==='kun'),ordered=ons.concat(kuns),kanjiSlots=Math.min(ordered.length,cap-wordSlots);
-    for(let i=0;i<kanjiSlots;i++)ask(A,ordered[i],i);
+    for(let i=0;i<kanjiSlots;i++)ask(A,ordered[i]);
     const extra=cap-list.length;
-    for(let i=0;i<extra;i++)ask(i<wordTargets.length?B:C,wordTargets[i%wordTargets.length],kanjiSlots+i);
+    for(let i=0;i<extra;i++)ask(i<wordTargets.length?B:C,wordTargets[i%wordTargets.length]);
     return list;
   }
   buildHissanDrillBank(id){
     const list=[],carry=(a,b)=>{let c=0,i=0;while(a||b||i){const t=a%10+b%10+i;if(t>=10)c++;i=t>=10?1:0;a=Math.floor(a/10);b=Math.floor(b/10);}return c;},
       borrow=(a,b)=>{let c=0,l=0;while(a||b){let d=a%10-l;const t=b%10;l=0;if(d<t){c++;l=1;}a=Math.floor(a/10);b=Math.floor(b/10);}return c;},
-      push=(sec,a,op,b,hint)=>list.push({no:list.length+1,sec:sec,text:a+' '+op+' '+b,ans:op==='＋'?a+b:a-b,hint:hint,kind:'num',choices:null}),
+      push=(sec,a,op,b)=>list.push({no:list.length+1,sec:sec,text:a+' '+op+' '+b,ans:op==='＋'?a+b:a-b,kind:'num',choices:null}),
       pick=(pool,n)=>{const out=[],seen=new Set();for(let i=0;i<n;i++){const item=pool[Math.min(pool.length-1,Math.floor(i*pool.length/n))];const key=item.join(',');if(seen.has(key))continue;seen.add(key);out.push(item);}for(let i=0;i<pool.length&&out.length<n;i++){const key=pool[i].join(',');if(seen.has(key))continue;seen.add(key);out.push(pool[i]);}return out;},
-      dump=(sec,op,pairs,hint)=>{for(const pair of pairs)push(sec,pair[0],op,pair[1],hint);};
-    const hA='くらいを そろえて、右の くらいから じゅんに けいさんしよう。',hD='3けたも おなじ。右の くらいから じゅんに けいさんしよう。';
+      dump=(sec,op,pairs)=>{for(const pair of pairs)push(sec,pair[0],op,pair[1]);};
     if(id==='h2n'){
       // くりあがり・くりさがりが どの くらいにも ない 二けた・三けたの ひっ算。
       const A='2けたの たしざん',B='2けたの ひきざん',C='3けたの たしざん',D='3けたの ひきざん';
@@ -360,42 +440,40 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
       for(let a=211;a<=887;a+=7)for(let b=11;b<=88;b+=3)if(carry(a,b)===0)threeAddTwo.push([a,b]);
       for(let a=345;a<=999;a+=3)for(let b=111;b<a;b+=5)if(borrow(a,b)===0)threeSub.push([a,b]);
       for(let a=211;a<=999;a+=7)for(let b=11;b<=99;b+=3)if(borrow(a,b)===0)threeSubTwo.push([a,b]);
-      dump(A,'＋',pick(twoAdd,25),hA);dump(B,'−',pick(twoSub,25),hA);
-      dump(C,'＋',pick(threeAdd,15),hD);dump(C,'＋',pick(threeAddTwo,10),hD);
-      dump(D,'−',pick(threeSub,15),hD);dump(D,'−',pick(threeSubTwo,10),hD);
+      dump(A,'＋',pick(twoAdd,25));dump(B,'−',pick(twoSub,25));
+      dump(C,'＋',pick(threeAdd,15));dump(C,'＋',pick(threeAddTwo,10));
+      dump(D,'−',pick(threeSub,15));dump(D,'−',pick(threeSubTwo,10));
       return list;
     }
     const B='くりあがりの たしざん',C='くりさがりの ひきざん',F='こたえが 3けたの たしざん',D='3けたの ひっ算',E='0が ある ひっ算';
-    const hB='一のくらいが 10を こえたら、十のくらいに 1 くりあげよう。',hC='たりない ときは となりの くらいから 1 かりよう。',hF='十のくらいが 10を こえたら、百のくらいに 1 くりあげよう。',hE='0の くらいは、となりから 1 かりて 10を つくろう。';
     const carryAdd=[],borrowSub=[],hundredAdd=[],threeAdd=[],threeSub=[],hardSub=[[700,286],[500,173],[800,405],[600,258],[900,327],[802,467],[400,236],[601,385],[703,458],[504,267],[300,147],[905,478],[100,8],[100,46],[103,96]];
     for(let a=24;a<=79;a++)for(let b=16;b<=79;b++)if(a+b<=99&&carry(a,b)>=1)carryAdd.push([a,b]);
     for(let a=31;a<=98;a++)for(let b=12;b<a;b++)if(borrow(a,b)>=1)borrowSub.push([a,b]);
     for(let a=38;a<=98;a++)for(let b=24;b<=98;b++)if(a+b>=100&&a+b<=180)hundredAdd.push([a,b]);
     for(let a=123;a<=799;a+=3)for(let b=111;b<=799;b+=5)if(a+b<=999&&carry(a,b)>=1)threeAdd.push([a,b]);
     for(let a=301;a<=999;a+=3)for(let b=111;b<a;b+=5)if(borrow(a,b)>=1)threeSub.push([a,b]);
-    dump(B,'＋',pick(carryAdd,20),hB);dump(C,'−',pick(borrowSub,20),hC);
-    dump(F,'＋',pick(hundredAdd,15),hF);
-    dump(D,'＋',pick(threeAdd,15),hD);dump(D,'−',pick(threeSub,15),hD);
-    dump(E,'−',pick(hardSub,15),hE);
+    dump(B,'＋',pick(carryAdd,20));dump(C,'−',pick(borrowSub,20));
+    dump(F,'＋',pick(hundredAdd,15));
+    dump(D,'＋',pick(threeAdd,15));dump(D,'−',pick(threeSub,15));
+    dump(E,'−',pick(hardSub,15));
     return list;
   }
   buildParenDrillBank(){
     // （ ）の ある しき（2年「計算の きまり」）: （ ）の なかを さきに けいさんする。
     // どの こたえも 100いか、とちゅうの こたえも 0より 大きい。
-    const list=[],add=(sec,text,ans,hint)=>list.push({no:list.length+1,sec:sec,text:text,ans:ans,hint:hint,kind:'num',choices:null}),
-      front=(sec,a,b,c,hint)=>add(sec,'('+a+' ＋ '+b+') ＋ '+c,a+b+c,hint),back=(sec,a,b,c,hint)=>add(sec,a+' ＋ ('+b+' ＋ '+c+')',a+b+c,hint),
-      minus=(sec,a,b,c,hint)=>add(sec,a+' − ('+b+' ＋ '+c+')',a-(b+c),hint);
+    const list=[],add=(sec,text,ans)=>list.push({no:list.length+1,sec:sec,text:text,ans:ans,kind:'num',choices:null}),
+      front=(sec,a,b,c)=>add(sec,'('+a+' ＋ '+b+') ＋ '+c,a+b+c),back=(sec,a,b,c)=>add(sec,a+' ＋ ('+b+' ＋ '+c+')',a+b+c),
+      minus=(sec,a,b,c)=>add(sec,a+' − ('+b+' ＋ '+c+')',a-(b+c));
     const A='（ ）の なかを さきに',B='10を つくって たす',C='ひきざんと （ ）',D='しあげの ミックス';
-    const hA='（ ）の なかを さきに けいさんしよう。',hB='（ ）の なかで 10を つくると、けいさんが かんたんに なるよ。',hC='さきに （ ）の なかを たして、その こたえを ひこう。',hD='（ ）の なかを さきに。10の まとまりを さがそう。';
-    for(let i=0;i<25;i++){const a=2+(i*3)%8,b=1+(i*5)%9,c=1+(i*7)%9;if(i%2===0)front(A,a,b,c,hA);else back(A,a,b,c,hA);}
-    for(let i=0;i<25;i++){const u=1+(i%9);if(i%2===0)back(B,11+(i*7)%59,u,10-u,hB);else front(B,10*(1+(i%6))+u,10-u,3+(i*7)%27,hB);}
-    for(let i=0;i<25;i++){const b=i<15?1+(i%9):2+(i*3)%8,c=i<15?10-b:2+(i*5)%8;minus(C,b+c+5+(i*11)%60,b,c,hC);}
+    for(let i=0;i<25;i++){const a=2+(i*3)%8,b=1+(i*5)%9,c=1+(i*7)%9;if(i%2===0)front(A,a,b,c);else back(A,a,b,c);}
+    for(let i=0;i<25;i++){const u=1+(i%9);if(i%2===0)back(B,11+(i*7)%59,u,10-u);else front(B,10*(1+(i%6))+u,10-u,3+(i*7)%27);}
+    for(let i=0;i<25;i++){const b=i<15?1+(i%9):2+(i*3)%8,c=i<15?10-b:2+(i*5)%8;minus(C,b+c+5+(i*11)%60,b,c);}
     for(let i=0;i<25;i++){
       const k=i%4,u=1+(i*7)%9;
-      if(k===0)back(D,21+(i*5)%40,10+u,10-u,hD);
-      else if(k===1)front(D,10*(2+(i%5))+u,10-u,11+(i*7)%20,hD);
-      else if(k===2)minus(D,60+(i*3)%40,20+u,10-u,hD);
-      else front(D,11+(i*5)%30,12+(i*3)%20,13+(i*7)%15,hD);
+      if(k===0)back(D,21+(i*5)%40,10+u,10-u);
+      else if(k===1)front(D,10*(2+(i%5))+u,10-u,11+(i*7)%20);
+      else if(k===2)minus(D,60+(i*3)%40,20+u,10-u);
+      else front(D,11+(i*5)%30,12+(i*3)%20,13+(i*7)%15);
     }
     return list;
   }
@@ -403,14 +481,14 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     if(id==='k1'||id==='k2')return this.buildKanjiDrillBank(id);
     if(id==='h2'||id==='h2n')return this.buildHissanDrillBank(id);
     if(id==='p2')return this.buildParenDrillBank();
-    const list=[],add=(sec,text,ans,hint,choices)=>{list.push({no:list.length+1,sec:sec,text:text,ans:ans,hint:hint,kind:choices?'pick':'num',choices:choices||null});};
+    const list=[],add=(sec,text,ans)=>list.push({no:list.length+1,sec:sec,text:text,ans:ans,kind:'num',choices:null});
     if(id==='d3'){
       const A='九九で わる',B='□に はいる かず',C='しあげの ミックス';
-      [2,5,3,4,6,7,8,9,1].forEach(a=>{for(let b=1;b<=9;b++)add(A,(a*b)+' ÷ '+b,a,b+'ずつ の だん。'+(a*b)+' ÷ '+b+' は '+a+'。');});
+      [2,5,3,4,6,7,8,9,1].forEach(a=>{for(let b=1;b<=9;b++)add(A,(a*b)+' ÷ '+b,a);});
       [[56,7,8],[56,8,7],[48,6,8],[54,6,9],[63,7,9],[72,8,9],[49,7,7],[64,8,8],[81,9,9],[36,6,6],[24,6,4],[32,8,4],[27,9,3],[35,7,5],[45,9,5],[16,4,4],[18,6,3],[21,7,3],[28,7,4]].forEach((pr,i)=>{
         const prod=pr[0],div=pr[1],quo=pr[2];
-        if(i%2===0)add(B,prod+' ÷ □ ＝ '+quo,div,quo+'のだんを となえて '+prod+'を さがそう。');
-        else add(C,prod+' ÷ '+div,quo,div+'のだん。'+prod+' ÷ '+div+' は '+quo+'。');
+        if(i%2===0)add(B,prod+' ÷ □ ＝ '+quo,div);
+        else add(C,prod+' ÷ '+div,quo);
       });
       return list;
     }
@@ -419,31 +497,36 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
       // then the hard facts of that table come back out of order.
       const A='九九を おぼえる',B='ばらばらで おさらい',mix=this.drillKukuMix();
       for(let a=1;a<=9;a++){
-        for(let b=1;b<=9;b++)add(A,a+' × '+b,a*b,a+'のだんを 1から となえて みよう。');
-        mix.filter(pr=>pr[0]===a).forEach(pr=>add(B,pr[0]+' × '+pr[1],pr[0]*pr[1],pr[0]+'のだんを 1から おもいだそう。'));
+        for(let b=1;b<=9;b++)add(A,a+' × '+b,a*b);
+        mix.filter(pr=>pr[0]===a).forEach(pr=>add(B,pr[0]+' × '+pr[1],pr[0]*pr[1]));
       }
       return list;
     }
     const A='たしざんの きほん',B='10の ともだち',C='ひきざんの きほん',D='10から ひく',E='くりあがりの たしざん',F='くりさがりの ひきざん';
-    const hA='ゆびを つかって かぞえて みよう。',hB='あと いくつで 10に なるかな。',hC='ゆびを おって かぞえよう。',hD='10ぽんの ゆびから おろして みよう。',hE='さきに 10を つくって、のこりを たそう。',hF='10から ひいて、のこった かずを たそう。';
-    for(let s=2;s<=6;s++)for(let a=1;a<s;a++)add(A,a+' ＋ '+(s-a),s,hA);
-    for(let a=1;a<=9;a++)add(B,a+' ＋ '+(10-a),10,hB);
-    for(let a=9;a>=1;a--)add(B,a+' ＋ '+(10-a),10,hB);
-    for(let a=1;a<=9;a++)add(B,a+' ＋ □ ＝ 10',10-a,hB);
-    for(let a=2;a<=6;a++)for(let b=1;b<a;b++)add(C,a+' − '+b,a-b,hC);
-    for(let b=1;b<=9;b++)add(D,'10 − '+b,10-b,hD);
-    for(let b=9;b>=1;b--)add(D,'10 − '+b,10-b,hD);
-    for(let b=1;b<=9;b++)add(D,'10 − □ ＝ '+(10-b),b,hD);
-    for(let a=9,n=0;a>=2&&n<8;a--)for(let b=11-a;b<=9&&n<8;b++,n++)add(E,a+' ＋ '+b,a+b,hE);
-    for(let m=11,n=0;m<=18&&n<8;m++)for(let b=m-9;b<=9&&n<8;b++,n++)add(F,m+' − '+b,m-b,hF);
+    for(let s=2;s<=6;s++)for(let a=1;a<s;a++)add(A,a+' ＋ '+(s-a),s);
+    for(let a=1;a<=9;a++)add(B,a+' ＋ '+(10-a),10);
+    for(let a=9;a>=1;a--)add(B,a+' ＋ '+(10-a),10);
+    for(let a=1;a<=9;a++)add(B,a+' ＋ □ ＝ 10',10-a);
+    for(let a=2;a<=6;a++)for(let b=1;b<a;b++)add(C,a+' − '+b,a-b);
+    for(let b=1;b<=9;b++)add(D,'10 − '+b,10-b);
+    for(let b=9;b>=1;b--)add(D,'10 − '+b,10-b);
+    for(let b=1;b<=9;b++)add(D,'10 − □ ＝ '+(10-b),b);
+    for(let a=9,n=0;a>=2&&n<8;a--)for(let b=11-a;b<=9&&n<8;b++,n++)add(E,a+' ＋ '+b,a+b);
+    for(let m=11,n=0;m<=18&&n<8;m++)for(let b=m-9;b<=9&&n<8;b++,n++)add(F,m+' − '+b,m-b);
     return list;
   }
   drillAnswerLine(q){if(q.kind==='pick')return q.text+' → '+q.ans;return q.text.indexOf('□')>=0?q.text.replace('□',String(q.ans)):q.text+' ＝ '+q.ans;}
-  drillMatches(q,value){const raw=String(value==null?'':value);if(!raw.length)return false;return q.kind==='pick'?raw===String(q.ans):Number(raw)===Number(q.ans);}
-  drillReadingLabel(q){return q&&q.readingType==='on'?'\u97f3\u8aad\u307f':q&&q.readingType==='kun'?'\u8a13\u8aad\u307f':'\u3053\u3068\u3070';}
-  drillPrompt(q){return q&&q.readingType?q.text+' ['+this.drillReadingLabel(q)+']':(q?q.text:'');}
-  drillPair(d,q){
+  drillMatches(q,value){const raw=String(value==null?'':value);if(!raw.length)return false;if(q.kind==='typing')return q.accepted.includes(raw.toLowerCase());return q.kind==='num'?Number(raw)===Number(q.ans):raw===String(q.ans);}
+  drillReadingLabel(q){return q&&q.readingType==='on'?'おんよみ':q&&q.readingType==='kun'?'くんよみ':'\u3053\u3068\u3070';}
+  drillPair(d,q,submitted){
     if(!q)return null;
+    if(q.kind==='typing'){
+      // A single N already completes ん. Show both valid spellings without
+      // leaving a pending answer or scoring the second N as a new attempt.
+      const spelling=submitted||q.accepted.find(a=>a.startsWith(this.state.input||''))||q.ans;
+      return {main:q.text,sub:q.spokenAnswer?'':q.text==='ん'?'N / NN':spelling.toUpperCase()};
+    }
+    if(q.main)return {main:q.main,sub:q.sub||''};
     if(q.kind!=='pick')return {main:this.drillAnswerLine(q),sub:''};
     const writing=!!(d&&d.answerMode==='writing');
     return {main:writing?String(q.ans):String(q.text),sub:writing?String(q.text):String(q.ans)};
@@ -451,10 +534,11 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
   // The run asks its stage's positions up to drillEnd(d), then the re-queued "again" questions.
   drillEnd(d){const n=this.drillBank(d.id).length;return Number.isInteger(d.to)?this.clamp(d.to,0,n):n;}
   drillQuestionAt(d,index){
-    if(!d)return null;const bank=this.drillBank(d.id),again=Array.isArray(d.again)?d.again:[],end=this.drillEnd(d);
-    if(index<end)return bank[index]||null;
+    if(!d)return null;
+    const rows=d.practice||this.drillBank(d.id),again=Array.isArray(d.again)?d.again:[],end=this.drillEnd(d);
+    if(index<end)return rows[index]||null;
     const extra=index-end;
-    return extra<again.length?(bank[again[extra]]||null):null;
+    return extra<again.length?(rows[again[extra]]||null):null;
   }
   drillQuestion(){const d=this.state.drill;return d?this.drillQuestionAt(d,d.idx):null;}
   // course card -> stage -> answer mode -> drill; every back step goes up exactly one screen.
@@ -463,7 +547,7 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     const course=this.drillCourse(String(this.state.drillCourseChoice||''));if(!course)return;
     const s=Math.floor(Number(stage));if(!Number.isInteger(s)||s<0||s>=this.drillStageCount(course))return;
     if(!this.drillStageOpen(this.readDrillProgress()[course.id],s)){this.sfx('wrong');return;}
-    this.sfx('select');this.setState({screen:'drill-mode',drillStageChoice:s});
+    this.sfx('select');this.setState({screen:'drill-mode',drillStageChoice:s,drillPracticeChoice:false});
   }
   cancelDrillStage(){this.sfx('tap');this.setState({screen:'start',drillAsk:'',drillCourseChoice:'',drillStageChoice:0});}
   cancelDrillMode(){this.sfx('tap');this.setState({screen:'drill-stage'});}
@@ -479,7 +563,10 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
   drillChoicePosition(d,q,count){
     // A run's order covers its own stage, so the index counts from the stage's first position.
     const size=Math.max(1,Math.floor(Number(count))||1),index=Math.max(0,Number(q&&q.no)-1-(Number(d&&d.from)||0)),order=d&&Array.isArray(d.choiceOrder)?d.choiceOrder:[];
-    if(order.length)return order[index%order.length]%size;
+    if(order.length){
+      const slot=d.practice?d.practice.findIndex(row=>row.no===q.no):index;
+      return (order[Math.max(0,slot)%order.length]+(d.practice?d.choiceSeed:0))%size;
+    }
     return this.drillChoiceOrder(index+1,(Number(q&&q.no)||1)*2654435761)[index]%size;
   }
   drillOptionCount(d,q){
@@ -513,13 +600,24 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     if(!d||!q||q.kind!=='num')return [];
     const answer=Number(q.ans);if(!Number.isFinite(answer))return [];
     const count=this.clamp(Math.floor(Number.isFinite(d.count)?d.count:this.drillOptionCount(d,q)),2,6),pool=[],seen=new Set([answer]);
-    const push=value=>{if(Number.isInteger(value)&&value>=0&&!seen.has(value)){seen.add(value);pool.push(value);}};
+    const push=value=>{if(Number.isInteger(value)&&value>=0&&(d.id!=='d3'||(value>=1&&value<=9))&&!seen.has(value)){seen.add(value);pool.push(value);}};
+    // Pick the direction independently of the answer slot. Always using +1 let the
+    // smaller of the two options solve every non-multiplication question.
+    const seed=((d.choiceSeed||0x6d2b79f5)^Math.imul(q.no,0x9e3779b1))>>>0;
+    const side=this.drillChoiceOrder(2,seed)[0]?1:-1;
     const fact=/^(\d+) × (\d+)$/.exec(String(q.text));
-    if(d.id==='g2'&&fact){const left=Number(fact[1]),right=Number(fact[2]);for(let step=1;step<=8;step++){if(right+step<=9)push(left*(right+step));if(right-step>=1)push(left*(right-step));}}
-    if(d.id==='d3')for(let step=1;step<=3;step++){push(answer+step);push(answer-step);}
-    for(let step=1;step<=5;step++){push(answer+step);push(answer-step);}
-    push(answer+10);push(answer-10);push(answer+20);push(answer-20);
-    const options=pool.slice(0,Math.max(0,count-1));
+    if(d.id==='g2'&&fact){
+      const left=Number(fact[1]),right=Number(fact[2]);
+      for(let step=1;step<=8;step++)for(const factor of [right+side*step,right-side*step])if(factor>=1&&factor<=9)push(left*factor);
+    }else{
+      for(const step of [1,2,3,4,5]){push(answer+side*step);push(answer-side*step);}
+      if(d.id==='h2'||d.id==='h2n'){push(answer+10);push(answer-10);}
+    }
+    const options=[pool[0]];
+    if(count>2){
+      const rest=pool.slice(1),take=this.drillChoiceOrder(rest.length,seed^0x85ebca6b).slice(0,count-2);
+      for(const i of take)options.push(rest[i]);
+    }
     options.splice(this.drillChoicePosition(d,q,count),0,answer);
     return options;
   }
@@ -528,15 +626,30 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     const bank=this.drillBank(d.id),answer=String(q.text),reading=String(q.ans),opts=[],base=Math.max(0,Number(q.no)-1),add=candidate=>{const spelling=candidate?String(candidate.text):'';if(spelling&&spelling!==answer&&String(candidate.ans)!==reading&&opts.indexOf(spelling)<0&&!bank.some(row=>String(row.text)===spelling&&String(row.ans)===reading))opts.push(spelling);};
     [13,29,47].forEach(step=>{let i=(base+step)%bank.length,guard=0;while(guard<bank.length&&opts.length<3){add(bank[i]);i=(i+1)%bank.length;guard++;}});
     for(let i=0;i<bank.length&&opts.length<3;i++)add(bank[i]);
-    const order=opts.slice(0,3);order.splice(base%4,0,answer);return order;
+    return opts.slice(0,3).concat(answer);
   }
   drillPresentedQuestion(d,q){
     if(!d||!q||d.answerMode!=='writing')return q;
-    const label=this.drillReadingLabel(q),answer=String(q.text);
-    return Object.assign({},q,{text:String(q.ans),ans:answer,choices:this.drillKanjiWritingChoices(d,q),hint:label+'だよ。おなじ がくねんで ならう かんじから えらぼう。'});
+    return Object.assign({},q,{text:String(q.ans),ans:String(q.text),choices:this.drillKanjiWritingChoices(d,q)});
   }
-  drillChoices(d,q){if(!d||!q)return [];if(q.kind==='pick')return Array.isArray(q.choices)?q.choices:[];return d.answerMode==='choice'?this.drillNumericChoices(d,q):[];}
+  drillChoices(d,q){
+    if(!d||!q)return [];
+    if(q.kind==='english'||q.kind==='japanese')return this.drillLanguageChoices(d,q);
+    if(q.kind!=='pick')return d.answerMode==='choice'?this.drillNumericChoices(d,q):[];
+    const list=q.choices.filter(value=>value!==q.ans);
+    const slot=d.choiceOrder?this.drillChoicePosition(d,q,4):(q.no-1)%4;
+    list.splice(slot,0,q.ans);
+    return list;
+  }
   startDrill(id,restart,answerMode,stage){
+    this.persistDrill(()=>this.prepareDrill(id,restart,answerMode,stage),drill=>{
+      if(!drill)return;
+      this.clearDrillEcho();
+      this.sfx('select');
+      this.setState({screen:'drill',drillAsk:'',drillCourseChoice:'',input:'',drill:drill,drillSound:''},()=>this.drillAutoVoice());
+    });
+  }
+  prepareDrill(id,restart,answerMode,stage){
     const course=this.drillCourse(id);if(!course)return;
     const progress=this.readDrillProgress(),record=progress[id],s=this.clamp(Math.floor(Number(stage))||0,0,record.stages.length-1);
     // A stage that is not open yet never starts; its button on the stage screen is locked.
@@ -556,28 +669,37 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     const miss=resume&&idx===at?this.clamp(Math.floor(Number(saved.miss))||0,0,2):0,again=resume&&Array.isArray(saved.again)?saved.again.map(n=>from+n).filter(n=>n<idx):[];
     // Every question of the stage retired: nothing is left to ask, so the run ends before it starts.
     const allRetired=!counted&&idx>=to;
-    const mode=id==='k1'||id==='k2'?(answerMode==='writing'?'writing':'reading'):(answerMode==='choice'?'choice':'input'),choiceSeed=this.rand(1,2147483646),choiceOrder=this.drillChoiceOrder(to-from,choiceSeed);
+    const mode=course.format?this.drillLanguageAnswerMode(course,answerMode):id==='k1'||id==='k2'?(answerMode==='writing'?'writing':'reading'):(answerMode==='choice'?'choice':'input'),choiceSeed=this.rand(1,2147483646),choiceOrder=this.drillChoiceOrder(to-from,choiceSeed);
     if(fresh){record.stages[s]={idx:0,perfect:0,mistakes:0,runs:saved.runs,best:saved.best};this.writeDrillProgress(progress);this.clearDrillRunMisses(id,from,to);}
-    this.clearDrillEcho();
-    this.sfx('select');
     const drill={
-      id:id,stage:s,from:from,to:to,answerMode:mode,choiceSeed:choiceSeed,choiceOrder:choiceOrder,
+      evidence:fresh?{}:saved.evidence||{},firstMode:miss?saved.firstMode:'',sawText:!!(miss&&saved.sawText),
+      id:id,stage:s,from:from,to:to,answerMode:mode,reflect:this.drillReviewPace(false),choiceSeed:choiceSeed,choiceOrder:choiceOrder,
       idx:idx,miss:miss,copyMiss:0,mark:miss>=2?'answer':miss?'wrong':'',hint:'',revealed:miss>=2,streak:0,
       perfect:fresh?0:saved.perfect,mistakes:fresh?0:saved.mistakes,again:again,counted:counted,
       done:allRetired,allRetired:allRetired,echo:null,opts:Object.assign({},record.opts),run:run,skip:skip
     };
     const question=this.drillQuestionAt(drill,idx);
     drill.count=this.drillOptionCount(drill,question);
-    if(miss===1&&question)drill.hint=this.drillPresentedQuestion(drill,question).hint;
-    this.setState({screen:'drill',drillAsk:'',drillCourseChoice:'',input:'',drill:drill});
+    if(miss===1&&question){
+      const q=this.drillPresentedQuestion(drill,question);
+      const tried=this.drillRetryValue(q,saved.retry);
+      drill.hint=tried?this.drillRetryHint(drill,q,tried):q.hint;
+    }
+    return drill;
   }
   commitDrillAnswer(d,patch){
-    const end=this.drillEnd(d),next=Object.assign({},d,{miss:0,copyMiss:0,mark:'',hint:'',revealed:false,echo:null},patch||{});
+    const end=this.drillEnd(d),next=Object.assign({},d,{miss:0,copyMiss:0,mark:'',hint:'',helped:false,tried:'',usedTiles:[],revealed:false,echo:null},patch||{});
     next.idx=this.drillActiveFrom(d.skip,d.idx+1,end);
+    next.firstMode='';next.sawText=false;
+    if(d.idx<end)next.evidence=this.drillNoteEvidence(d,this.drillQuestionAt(d,d.idx),next.perfect>d.perfect);
     const again=Array.isArray(next.again)?next.again:[],countRun=!d.counted&&next.idx>=end;
     if(countRun)next.counted=true;
     next.done=next.idx>=end+again.length;
     next.count=this.drillOptionCount(next,this.drillQuestionAt(next,next.idx));
+    if(d.practice){
+      if(d.idx<end&&(d.miss||d.helped))next.review=d.review.concat(d.practice[d.idx]);
+      return next;
+    }
     this.saveDrillProgress(next,countRun);
     if(countRun)this.recordDrillRun(next);
     return next;
@@ -595,23 +717,37 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     this.clearDrillEcho();
     // A WebView can disappear without an exit callback. Save the answer exactly once
     // now and let speech, skipping and navigation control only what is displayed.
-    this._drillEchoNext=this.commitDrillAnswer(this.state.drill,patch);
+    const d=this.state.drill;
+    this.persistDrill(()=>this.commitDrillAnswer(d,patch),next=>this.playDrillAnswer(next,speech));
+  }
+  playDrillAnswer(next,speech){
+    this._drillEchoNext=next;
+    const d=this.state.drill;
+    if(d?.reflect){
+      const q=this.drillQuestion();
+      this.drillPlayClip(q,speech,!!q?.spokenAnswer,false,d.echo);
+      return;
+    }
     const token=this._drillEchoToken,started=Date.now(),flushIn=ms=>{if(this._drillEchoToken!==token)return;if(this._drillEchoTimer)clearTimeout(this._drillEchoTimer);this._drillEchoTimer=setTimeout(()=>this.drillFlushEcho(),Math.max(0,ms));};
     let ended=false;
-    const speaking=this.drillSpeak(speech,()=>{ended=true;flushIn(this.drillEchoMs()-(Date.now()-started));});
-    if(!ended)flushIn(speaking?this.drillSpeechMaxMs():this.drillEchoMs());
+    const current=this.drillQuestion(),hold=current?.speech?1500:this.drillEchoMs();
+    const speaking=this.drillSpeak(speech,()=>{ended=true;flushIn(hold-(Date.now()-started));},!!current?.spokenAnswer);
+    if(!ended)flushIn(speaking?(current?.spokenAnswer?9500:this.drillSpeechMaxMs()):hold);
   }
   drillFlushEcho(){
     const next=this._drillEchoNext,cur=this.state.drill;
     this.clearDrillEcho();
     if(!next||this.state.screen!=='drill'||!cur||!cur.echo)return;
-    if(next.done)this.sfx('clear');
-    this.setState({drill:next,input:''});
+    if(next.done)this.sfx(next.practice?'practiceClear':'clear');
+    this.setState({drill:next,input:'',drillSound:''},()=>this.drillAutoVoice());
   }
   drillSpeechText(d,q){
     // What is read aloud on a correct answer: a kanji question's reading, or a calculation and
     // its answer in words ("6 × 5" -> 6かける5は30). q is the bank row, never the writing-mode view.
     if(!q)return '';
+    if(q.spokenAnswer)return q.spokenAnswer;
+    if(q.kind==='typing')return q.text;
+    if(q.kind==='japanese')return q.main||q.ans;
     if(q.kind==='pick')return String(q.ans==null?'':q.ans);
     const answer=String(q.ans),text=String(q.text),line=text.indexOf('□')>=0?text.replace('□',answer):text+' ＝ '+answer;
     const words={'(':'かっこ',')':'かっことじ','＋':'たす','−':'ひく','-':'ひく','×':'かける','÷':'わる','＝':'は'};
@@ -623,24 +759,29 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     try{if(typeof KtAndroid!=='undefined'&&KtAndroid&&typeof KtAndroid.speak==='function')return 'android';}catch(e){}
     return typeof window!=='undefined'&&window.speechSynthesis&&typeof SpeechSynthesisUtterance!=='undefined'?'web':'';
   }
-  drillSpeak(text,done){
+  drillSpeak(text,done,english=false,slow=false){
     // Returns true when the reading started; done then runs once, when it ends or fails. A newer
     // reading or stopDrillSpeech retires the token, so a stale end never advances the drill.
     this.stopDrillSpeech();
     const value=String(text||''),engine=value&&!this.state.muted?this.drillSpeechEngine():'';
     if(!engine)return false;
-    const token=this._drillSpeechToken=(this._drillSpeechToken||0)+1,end=()=>{if(this._drillSpeechToken!==token||!this._drillSpeechActive)return;this._drillSpeechActive=false;if(typeof done==='function')done();};
+    const token=this._drillSpeechToken=(this._drillSpeechToken||0)+1,end=success=>{if(this._drillSpeechToken!==token||!this._drillSpeechActive)return;this._drillSpeechActive=false;this._drillSpeechFinish=null;if(typeof done==='function')done(success);};
     this._drillSpeechActive=true;this._drillSpeechFinish=done;
     try{
       if(engine==='android'){
-        window.__ktDrillSpeechEnd=id=>{if(String(id)===String(token))end();};
-        if(KtAndroid.speak(value,String(token))!==true){this._drillSpeechActive=false;return false;}
+        window.__ktDrillSpeechEnd=(id,success)=>{if(String(id)===String(token))end(success!==false);};
+        const accepted=english?KtAndroid.speakEnglish(value,String(token),!!slow):
+          typeof KtAndroid.speakJapanese==='function'?KtAndroid.speakJapanese(value,String(token),!!slow):KtAndroid.speak(value,String(token));
+        if(accepted!==true){this._drillSpeechActive=false;return false;}
         return true;
       }
-      const synth=window.speechSynthesis,voices=typeof synth.getVoices==='function'?(synth.getVoices()||[]):[],voice=voices.find(v=>/^ja([-_]|$)/i.test(String(v&&v.lang||'')))||null;
-      // Voices that are loaded but none of them Japanese would read the numbers in English.
+      const synth=window.speechSynthesis,voices=typeof synth.getVoices==='function'?(synth.getVoices()||[]):[];
+      const tag=english?'en-US':'ja-JP',matches=voices.filter(v=>(english?/^en([-_]|$)/i:/^ja([-_]|$)/i).test(String(v&&v.lang||'')));
+      const voice=matches.find(v=>v.localService&&v.lang===tag)||matches.find(v=>v.lang===tag)||matches[0];
+      // Do not pronounce the question with a voice for another language.
       if(voices.length&&!voice){this._drillSpeechActive=false;return false;}
-      const utterance=new SpeechSynthesisUtterance(value);utterance.lang='ja-JP';if(voice)utterance.voice=voice;utterance.rate=0.95;utterance.onend=end;utterance.onerror=end;
+      const utterance=new SpeechSynthesisUtterance(value);utterance.lang=voice?voice.lang:tag;if(voice)utterance.voice=voice;
+      utterance.rate=slow?0.6:english?0.85:0.95;utterance.onend=()=>end(true);utterance.onerror=()=>end(false);
       synth.speak(utterance);
       return true;
     }catch(e){this._drillSpeechActive=false;return false;}
@@ -649,10 +790,10 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     // A stopped reading counts as ended, so a pair waiting on it (muting mid-sentence) moves on
     // without the cap; callers that drop the pair clear the echo first, which makes that a no-op.
     if(!this._drillSpeechActive)return;
-    const finish=this._drillSpeechFinish;
+    const finish=this._drillSpeechFinish;this._drillSpeechFinish=null;
     this._drillSpeechActive=false;this._drillSpeechToken=(this._drillSpeechToken||0)+1;
     try{if(this.drillSpeechEngine()==='android'){if(typeof KtAndroid.stopSpeaking==='function')KtAndroid.stopSpeaking();}else if(typeof window!=='undefined'&&window.speechSynthesis)window.speechSynthesis.cancel();}catch(e){}
-    if(typeof finish==='function')finish();
+    if(typeof finish==='function')finish(null);
   }
   drillHissanParts(d,q){return (d&&(d.id==='h2'||d.id==='h2n')&&q)?/^(\d+) (＋|−) (\d+)$/.exec(String(q.text)):null;}
   drillHissanColumns(d,q){
@@ -663,7 +804,7 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
   }
   drillPress(n){
     const d=this.state.drill,columns=d?this.drillHissanColumns(d,this.drillQuestion()):0;
-    if(columns&&String(this.state.input||'').length>=columns)return;
+    if(!d||d.done||d.echo||(columns&&String(this.state.input||'').length>=columns))return;
     this.press(n);
   }
   drillTypedValue(){
@@ -674,43 +815,46 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
   drillSubmit(){this.drillAnswerWith(this.drillTypedValue());}
   drillChoose(value){this.drillAnswerWith(value);}
   drillAnswerWith(value){
-    const d=this.state.drill;if(!d||d.done||d.echo)return;
+    const d=this.state.drill;if(!d||d.done||d.echo||this._drillSaveRetry)return;
     const base=this.drillQuestion(),q=this.drillPresentedQuestion(d,base);if(!q)return;
     const raw=String(value==null?'':value);if(!raw.length)return;
     if(d.revealed){
       // After the second miss the answer stays up until the child enters or picks it (issue
       // #103). Copying it scores nothing and leaves the dial alone; the question still goes to
       // the again queue, exactly as the つぎへ button that this replaces did.
-      if(!this.drillMatches(q,raw)){this.sfx('wrong');this.setState({input:'',drill:Object.assign({},d,{copyMiss:(d.copyMiss||0)+1})});return;}
+      if(!this.drillMatches(q,raw)){this.sfx('wrong');this.setState({input:this.drillLetterQuestion(q)?this.state.input:'',drill:Object.assign({},d,{copyMiss:(d.copyMiss||0)+1})});return;}
       const again=Array.isArray(d.again)?d.again.slice():[];
       if(d.idx<this.drillEnd(d)&&again.indexOf(d.idx)<0)again.push(d.idx);
-      this.sfx('correct');
-      this.setState({drill:Object.assign({},d,{mark:'',hint:'',echo:this.drillPair(d,q)})});
+      this.sfx('guided');
+      this.setState({drill:Object.assign({},d,{mark:'',hint:'',echo:this.drillPair(d,q,raw)})});
       this.scheduleDrillAdvance({again:again,streak:0},this.drillSpeechText(d,base));
       return;
     }
     if(this.drillMatches(q,raw)){
-      const clean=d.miss===0,firstPass=d.idx<this.drillEnd(d);
+      const clean=d.miss===0&&!d.helped,firstPass=d.idx<this.drillEnd(d);
       // Only the first pass of the first attempt moves a question's dial; retries and the
       // re-queued "again" questions leave the record alone, and the on-screen count stays
       // frozen in d.count until the question is replaced.
-      const opts=firstPass&&clean&&q.kind==='num'?this.drillBumpOption(d,q,true):d.opts;
-      this.sfx(clean&&d.streak>=4?'combo':'correct');
-      this.setState({drill:Object.assign({},d,{mark:'',hint:'',opts:opts,echo:this.drillPair(d,q)})});
-      this.scheduleDrillAdvance({perfect:d.perfect+(clean&&firstPass?1:0),streak:clean?d.streak+1:0,opts:opts},this.drillSpeechText(d,base));
+      const opts=!d.practice&&firstPass&&clean&&q.kind==='num'?this.drillBumpOption(d,q,true):d.opts;
+      this.sfx(d.miss||!firstPass?'retrySuccess':d.helped||d.answerMode==='guide'?'guided':d.streak>=4?'combo':'correct');
+      this.setState({drill:Object.assign({},d,{mark:'',hint:'',opts:opts,streak:clean?d.streak+1:0,sawText:this.drillUsedText(d,q),echo:this.drillPair(d,q,raw)})});
+      this.scheduleDrillAdvance({perfect:d.perfect+(clean&&firstPass?1:0)},this.drillSpeechText(d,base));
       return;
     }
     this.sfx('wrong');
-    const miss=d.miss+1,revealed=miss>=2,firstMiss=miss===1&&q.kind==='num'&&d.idx<this.drillEnd(d);
-    const nextDrill=Object.assign({},d,{miss:miss,mistakes:d.mistakes+1,mark:revealed?'answer':'wrong',hint:q.hint,revealed:revealed,streak:0,opts:firstMiss?this.drillBumpOption(d,q,false):d.opts});
-    this.setState({input:'',drill:nextDrill});
+    const miss=d.miss+1,revealed=miss>=2,firstMiss=!d.practice&&miss===1&&q.kind==='num'&&d.idx<this.drillEnd(d);
+    const nextDrill=Object.assign({},d,{firstMode:d.firstMode||d.answerMode,sawText:d.sawText||(!!q.audioOnly&&this.state.muted),miss:miss,mistakes:d.mistakes+1,mark:revealed?'answer':'wrong',tried:revealed?'':raw,hint:revealed?'':this.drillRetryHint(d,q,raw),revealed:revealed,streak:0,opts:firstMiss?this.drillBumpOption(d,q,false):d.opts});
+    this.setState({input:this.drillLetterQuestion(q)?this.state.input:'',drill:nextDrill});
+    if(d.practice)return;
     // The record screen (DrillRecordPatch) lists every question missed on the first pass.
-    if(miss===1&&d.idx<this.drillEnd(d))this.noteDrillRunMiss(d);
-    this.saveDrillProgress(nextDrill,false);
+    this.persistDrill(()=>{
+      if(miss===1&&d.idx<this.drillEnd(d))this.noteDrillRunMiss(d);
+      this.saveDrillProgress(nextDrill,false);
+    });
   }
   exitDrill(){this.clearDrillEcho();this.sfx('tap');this.setState({screen:'start',drill:null,drillAsk:'',drillCourseChoice:'',input:''});}
   // From the finish screen: back to the course's stages, or on to the answer mode of the next stage.
-  leaveDrillTo(screen,stage){const d=this.state.drill;if(!d)return;this.clearDrillEcho();this.sfx('tap');this.setState({screen:screen,drill:null,drillAsk:'',drillCourseChoice:d.id,drillStageChoice:stage,input:''});}
+  leaveDrillTo(screen,stage){const d=this.state.drill;if(!d)return;this.clearDrillEcho();this.sfx('tap');this.setState({screen:screen,drill:null,drillAsk:'',drillCourseChoice:d.id,drillStageChoice:stage,drillPracticeChoice:false,input:''});}
   drillToStages(){const d=this.state.drill;if(d)this.leaveDrillTo('drill-stage',d.stage||0);}
   drillGoNextStage(){const d=this.state.drill;if(d)this.leaveDrillTo('drill-mode',(d.stage||0)+1);}
   askDrillReset(id){this.sfx('tap');this.setState({drillAsk:this.state.drillAsk===id?'':id});}
@@ -725,15 +869,15 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     else{const range=this.drillStageRange(course,only);for(const key of Object.keys(record.opts)){const no=Number(key);if(no>range.from&&no<=range.to)delete record.opts[key];}}
     this.writeDrillProgress(progress);
   }
-  confirmDrillReset(id){this.drillClearRecord(id);this.sfx('select');this.setState({drillAsk:''});}
-  relearnDrill(){const d=this.state.drill;if(!d)return;this.drillClearRecord(d.id,d.stage||0);this.startDrill(d.id,true,d.answerMode,d.stage||0);}
+  confirmDrillReset(id){this.persistDrill(()=>this.drillClearRecord(id),()=>{this.sfx('select');this.setState({drillAsk:''});});}
+  relearnDrill(){const d=this.state.drill;if(!d)return;this.persistDrill(()=>this.drillClearRecord(d.id,d.stage||0),()=>this.startDrill(d.id,true,d.answerMode,d.stage||0));}
 """.TrimEnd('\r', '\n');
     }
 
     private static string BuildDrillViewScript()
     {
         return """
-    let drillCards=[],drillStageView=null,drillModeView=null,drillView=null;
+    let drillCards=[],drillFilters=[],drillStageView=null,drillModeView=null,drillView=null;
     // One stage as the next run of it would ask: retired questions (issue #104) leave its count.
     const drillStageState=(c,record,s)=>{
       const st=record.stages[s],range=this.drillStageRange(c,s),skip=this.drillRetiredIndexes(record.opts,st.runs,range.from,range.to);
@@ -742,13 +886,18 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     };
     if(sc==='start'){
       const drillProgress=this.readDrillProgress(),drillAsk=String(S.drillAsk||'');
-      drillCards=this.drillCourses().map(c=>{
+      const filter=S.drillFilter||'all',group=c=>c.format==='typing'?'typing':c.format==='japanese'||c.id==='k1'||c.id==='k2'?'kanji':c.format?'english':'math';
+      drillFilters=[['all','すべて'],['math','さんすう'],['kanji','こくご'],['english','えいご'],['typing','キー']].map(([id,label])=>({
+        label:label,aria:id==='typing'?'キーボード':label,pressed:filter===id?'true':'false',
+        onClick:()=>{this.sfx('tap');this.setState({drillAsk:'',drillFilter:id});}
+      }));
+      drillCards=this.drillCourses().filter(c=>filter==='all'||group(c)===filter).map(c=>{
         const record=drillProgress[c.id],stages=record.stages.map((st,s)=>drillStageState(c,record,s)),count=stages.length;
         const active=stages.reduce((sum,x)=>sum+x.active,0),retired=stages.reduce((sum,x)=>sum+x.retired,0),cleared=stages.filter(x=>x.cleared).length,moved=stages.some(x=>x.cleared||x.started);
         const fill=stages.reduce((sum,x)=>sum+(x.cleared||!x.active?1:this.clamp(x.done/x.active,0,1)),0);
         const pct=Math.round((count?fill/count:1)*100),asking=drillAsk===c.id;
         return {
-          id:c.id, badge:c.badge, cardTitle:c.cardTitle||c.title, cardTag:c.cardTag||'', tagStyle:c.cardTag?'':'display:none;',
+          id:c.id, badge:c.format?c.badge:'とっくん・'+c.badge, cardTitle:c.cardTitle||c.title, cardTag:c.cardTag||'', tagStyle:c.cardTag?'':'display:none;',
           cardStyle:'background:'+c.shade+'; border-color:'+c.edge+'; color:'+c.edge+';',
           barStyle:'width:'+pct+'%; background:'+c.color+';',
           progressText:!active?'ぜんぶ おぼえた':moved?('クリア '+cleared+' / '+count):(count+'ステージ'),
@@ -774,7 +923,7 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
             !x.active?'ぜんぶ おぼえた':x.started?('つづき '+x.done+' / '+x.active):x.cleared?'クリア ✓':(x.active+'もん');
           const pct=Math.round((x.started&&x.active?this.clamp(x.done/x.active,0,1):x.cleared||!x.active?1:0)*100);
           return {
-            no:String(s+1), name:name, range:this.drillStageName(stageCourse,s), status:status,
+            no:String(s+1), name:name, range:stageCourse.format==='japanese'?this.withFurigana(this.drillStageName(stageCourse,s),false):this.drillStageName(stageCourse,s), status:status,
             style:!x.open?'background:#f4f1ea; border-color:#ddd5c4; color:#a39579; box-shadow:none; cursor:default;':x.cleared?'background:#f0faf3; border-color:#9dd3ae;':'border-color:'+stageCourse.edge+';',
             barStyle:'width:'+(x.open?pct:0)+'%; background:'+stageCourse.color+';',
             ariaDisabled:x.open?'false':'true',
@@ -790,13 +939,18 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     }
     if(sc==='drill-mode'){
       const modeCourse=this.drillCourse(String(S.drillCourseChoice||''))||{};
-      const kanjiMode=modeCourse.id==='k1'||modeCourse.id==='k2',modeStage=Math.floor(Number(S.drillStageChoice))||0;
+      const kanjiMode=modeCourse.id==='k1'||modeCourse.id==='k2',modeStage=Math.floor(Number(S.drillStageChoice))||0,practice=!!S.drillPracticeChoice;
       drillModeView={
         badge:modeCourse.badge||'',title:modeCourse.title||'',headStyle:'background:'+(modeCourse.color||'#ff8a3d')+';',
-        stageText:'ステージ '+(modeStage+1)+'（'+(modeCourse.total?this.drillStageName(modeCourse,modeStage):'')+'）',
-        firstAria:kanjiMode?'1ばん、読みを選ぶ':'1ばん、数字を入力',firstSymbol:kanjiMode?'漢 → かん':'123',firstName:kanjiMode?'よみを えらぶ':'すうじを 入力',firstHelp:kanjiMode?'かんじの よみかたを 4つから':'じぶんで こたえを いれる',
+        stageText:this.withFurigana('ステージ '+(modeStage+1)+'（'+(modeCourse.total?this.drillStageName(modeCourse,modeStage):'')+'）',modeCourse.format!=='japanese'),
+        firstAria:kanjiMode?'1ばん、読みを選ぶ':'1ばん、数字を入力',firstSymbol:kanjiMode?'漢 → かん':'123',firstName:kanjiMode?'よみを えらぶ':'すうじを いれる',firstHelp:kanjiMode?'かんじの よみかたを 4つから':'じぶんで こたえを いれる',
         secondAria:kanjiMode?'2ばん、漢字を選ぶ':'2ばん、こたえをえらぶ',secondSymbol:kanjiMode?'かん → 漢':'A / B',secondName:kanjiMode?'かんじを えらぶ':'えらんで こたえる',secondHelp:kanjiMode?'ただしい かきかたを 4つから':'ただしい こたえを えらぶ',
-        onFirst:()=>this.startDrill(modeCourse.id,false,kanjiMode?'reading':'input',modeStage),onSecond:()=>this.startDrill(modeCourse.id,false,kanjiMode?'writing':'choice',modeStage),onBack:()=>this.cancelDrillMode()
+        ...this.drillModeLabels(modeCourse),
+        ...this.drillPaceView(practice),
+        stagePressed:practice?'false':'true',practicePressed:practice?'true':'false',
+        help:practice?'にがてを さきに。きろくは かわらないよ。':'とちゅうで やめても、つづきから できるよ。',
+        onStage:()=>this.selectDrillPractice(false),onPractice:()=>this.selectDrillPractice(true),
+        onFirst:()=>this.startDrillMode(modeCourse.id,kanjiMode?'reading':'input'),onSecond:()=>this.startDrillMode(modeCourse.id,kanjiMode?'writing':'choice'),onBack:()=>this.cancelDrillMode()
       };
     }
     if(sc==='drill'&&S.drill){
@@ -804,7 +958,7 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
       const dAgain=Array.isArray(d.again)?d.again:[],dSkip=Array.isArray(d.skip)?d.skip:[],passed=Math.min(d.idx,end),inMain=d.idx<end;
       const activeTotal=Math.max(0,end-from-dSkip.length),seen=passed-from-dSkip.filter(i=>i<passed).length,retiredNow=this.drillRetiredIndexes(d.opts,Infinity,from,end).length;
       // The next stage opens with the first finished run of this one; the finish screen says so once.
-      const nextStage=!!d.done&&!!course.total&&stageNo<this.drillStageCount(course)&&this.drillStageOpen(this.readDrillProgress()[d.id],stageNo);
+      const nextStage=!d.practice&&!!d.done&&!!course.total&&stageNo<this.drillStageCount(course)&&this.drillStageOpen(this.readDrillProgress()[d.id],stageNo);
       const unlockedNow=nextStage&&!d.allRetired&&!!d.counted&&(Number(d.run)||0)===0;
       const drillPad=['1','2','3','4','5','6','7','8','9'].map(n=>({label:n,ariaLabel:n,style:keyTile,onClick:()=>this.drillPress(n)}));
       drillPad.push({label:'けす',ariaLabel:'ひとつ けす',style:keyClear,onClick:()=>this.del()});
@@ -816,45 +970,66 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
       // correct answer is echoed, red when the second mistake reveals it, and never anywhere else.
       const dEcho=d.echo&&typeof d.echo==='object'?d.echo:null,dPair=this.drillPair(d,dq)||{main:'',sub:''};
       const dSolved=!!dEcho||!!d.revealed,dAnswer=dq?String(dq.ans):'';
+      const japanese=dq?.kind==='japanese',show=value=>japanese?this.withFurigana(value,false):value;
+      const letters=this.drillLetterQuestion(dq),voice=dq&&dq.speech?this.drillVoiceView(d,dq):null;
       const drillPicks=dChoices.map((choice,i)=>({
-        no:String(i+1), label:String(choice), ariaLabel:(i+1)+'ばん、'+choice,
-        style:dSolved&&String(choice)===dAnswer?'background:#e8f7ec; border-color:#3aa655; color:#22683c; box-shadow:0 4px 0 #9dd3ae;':'',
+        no:String(i+1), label:show(String(choice)), ariaLabel:(i+1)+'ばん、'+choice,
+        style:dSolved&&String(choice)===dAnswer?'background:#e8f7ec; border-color:#3aa655; color:#22683c; box-shadow:0 4px 0 #9dd3ae;':
+          !dSolved&&String(choice)===d.tried?'background:#fff0e7; border-color:#da7058; color:#a23420;':'',
+        preview:!!voice&&!S.muted&&!dSolved&&!dq.audioOnly&&!dq.wordOrder,listenLabel:(i+1)+'ばんの おと',onListen:()=>this.drillPlayPrompt(false,choice),
         onClick:()=>this.drillChoose(choice)}));
       // Column cells, left to right: cell i holds the digit of place columns-1-i, and presses
       // fill them from the ones place, so the next empty place is the one to highlight. The
       // right/wrong colours go on the cells themselves, never on the wider column they sit in.
       const hissanColumns=this.drillHissanColumns(d,dq),typed=String(S.input||''),hissanCells=[];
       for(let i=0;i<hissanColumns;i++){const place=hissanColumns-1-i;hissanCells.push({text:place<typed.length?typed[place]:'',style:dEcho?'background:#e8f7ec; box-shadow:inset 0 0 0 3px #3aa655; color:#22683c;':place===typed.length?'box-shadow:inset 0 0 0 5px #ff8a3d; background:#fff0de;':(d.mark?'box-shadow:inset 0 0 0 3px #e08a7a; color:#b23b23;':'')});}
-      const copyAsk=dPick?'おなじ こたえを えらんで すすもう':hissanColumns?'おなじ こたえを みぎの くらいから いれよう':'おなじ こたえを いれて すすもう';
+      const reflection=dEcho&&d.reflect?this.drillReflectionView(d,baseQuestion):null;
+      const completed=seen+(reflection&&inMain?1:0);
+      const dots=this.drillDotModel(reflection?{id:d.id,revealed:true}:d,baseQuestion);
+      const needsRetry=d.practice&&d.review.length>0;
+      const copyAsk=letters?'おてほんを みて うとう':dPick?'おなじ こたえを えらぼう':hissanColumns?'みぎから こたえを うつそう':'おなじ こたえを いれよう';
       drillView={
-        badge:course.badge||'', title:course.title||'', stageText:'ステージ '+stageNo, section:dq?dq.sec:'', sectionStyle:dq&&dq.sec?'':'display:none;',
-        countText:d.done?(d.allRetired?'':activeTotal+' / '+activeTotal):inMain?(seen+' / '+activeTotal):('なおし '+(d.idx-end+1)+' / '+dAgain.length),
+        badge:course.badge||'', title:course.title||'', stageText:d.practice?'れんしゅう':'ステージ '+stageNo, section:dq?show(dq.sec):'', sectionStyle:dq&&dq.sec?'':'display:none;',
+        countText:d.done?(d.allRetired?'':activeTotal+' / '+activeTotal):inMain?(completed+' / '+activeTotal):('なおし '+(d.idx-end+1)+' / '+dAgain.length),
         headStyle:'background:'+(course.color||'#ff8a3d')+';',
-        barStyle:'width:'+Math.round((activeTotal?this.clamp(seen/activeTotal,0,1):1)*100)+'%; background:'+(course.color||'#ff8a3d')+';',
-        prompt:dq?this.drillPrompt(dq):'', ansBox:S.input||'?',
+        barStyle:'width:'+Math.round((activeTotal?this.clamp(completed/activeTotal,0,1):1)*100)+'%; background:'+(course.color||'#ff8a3d')+';',
+        context:dWriting&&dq&&dq.context?dq.context:'',showContext:!!(dWriting&&dq&&dq.context),
+        voice:voice,language:course.format?'true':'false',showVoice:!!voice?.active,kind:d.id,letters:letters?this.drillLetterView(d,dq):null,showLetters:letters,
+        prompt:voice?voice.prompt:dq?show(dq.text):'', ansBox:S.input||'?',
         showHissan:!!hissan, showPlainPrompt:!hissan, hissanLeft:hissan?hissan[1]:'',hissanOp:hissan?hissan[2]:'',hissanRight:hissan?hissan[3]:'',
         hissanAria:hissan?hissan[1]+' '+hissan[2]+' '+hissan[3]+' の筆算':'',showHissanInput:hissanColumns>0,
         hissanCells:hissanCells, hissanCellsAria:'こたえ '+(typed?typed.split('').reverse().join(''):'まだ ない'),
-        showColumnAsk:hissanColumns>0&&!dSolved, columnAsk:'みぎの くらいから 1けたずつ いれてね',
+        showColumnAsk:hissanColumns>0&&!dSolved&&!d.hint, columnAsk:'みぎの くらいから 1けたずつ いれてね',
         ansStyle:dEcho?'background:#e8f7ec; border-color:#3aa655; color:#22683c;':(d.mark?'border-color:#e08a7a; color:#b23b23;':''),
-        showAns:!dPick&&!hissan, showAsk:dPick, askText:dWriting?'ただしい かんじを えらんでね':(dKanji?'よみかたを えらんでね':'こたえを '+dChoices.length+'つから えらんでね'),
-        showPad:!dPick, showPick:dPick, pickStyle:dChoices.length>4?'grid-template-columns:repeat(3,minmax(0,1fr));':'', pickAria:dWriting?'かんじの えらびもんだい':(dKanji?'よみかたの えらびもんだい':'こたえの '+dChoices.length+'たくもんだい'), picks:drillPicks,
-        showHint:d.mark==='wrong', hint:d.hint||'',
-        showEcho:!!dEcho, echoMain:dEcho?dEcho.main:'', echoSub:dEcho?dEcho.sub:'', echoHasSub:!!(dEcho&&dEcho.sub),
-        showAnswer:!!d.revealed&&!dEcho, answerMain:dPair.main, answerSub:dPair.sub, answerHasSub:!!dPair.sub,
-        showCopy:!!d.revealed&&!dEcho, copyText:d.copyMiss>0?'もういちど。うえの こたえを よく みてね':copyAsk,
+        answeringStyle:hissanColumns||letters?'display:none;':'',showAns:!dPick&&!hissan&&!letters, showAsk:dPick, askText:voice?voice.ask:japanese?show(dq.ask):dWriting?'ただしい かんじを えらんでね':(dKanji?(dq.kanjiWord?'ことばの よみかた':this.drillReadingLabel(dq))+'を えらんでね':'こたえを '+dChoices.length+'つから えらんでね'),
+        showPad:!dPick&&!letters, showPick:dPick, pickStyle:voice?'':dChoices.length>4?'grid-template-columns:repeat(3,minmax(0,1fr));':'', pickAria:dWriting?'かんじの えらびもんだい':(dKanji?'よみかたの えらびもんだい':'こたえの '+dChoices.length+'たくもんだい'), picks:drillPicks,
+        showDots:!!dots,dots:dots,
+        showHelp:!!d.practice&&!dSolved&&!d.hint,onHelp:()=>this.drillPracticeHint(),
+        showHint:!!d.hint&&!dSolved, hint:show(d.hint||''),
+        retryText:!letters&&d.tried?'「'+d.tried+'」は もういちど。':'',
+        steps:dq&&d.revealed?japanese?[show(dq.explanation)]:(dq.explanation.match(/[^、。]+[、。]?/g)||[]):[],
+        showEcho:!!dEcho, echoMain:dEcho?show(dEcho.main):'', echoSub:dEcho?show(dEcho.sub):'', echoHasSub:!!(dEcho&&dEcho.sub),
+        showAnswer:!!d.revealed&&!dEcho, answerMain:show(dPair.main), answerSub:show(dPair.sub), answerHasSub:!japanese&&!!dPair.sub,
+        showCopy:!!d.revealed&&!dEcho, copyText:d.copyMiss>0?'うえの こたえを みてね':copyAsk,
         streakHidden:d.streak>=3?'false':'true', streakText:'れんぞく '+d.streak+'もん！',
-        playing:!d.done, finished:!!d.done,
-        finishMark:d.allRetired?'🎓':'🏅', finishTitle:d.allRetired?'ぜんぶ おぼえたよ！':'ステージ '+stageNo+' クリア！',
-        clearBody:d.allRetired?'どの もんだいも 6つから 3かい つづけて せいかい できたよ':(d.perfect+' / '+activeTotal+'もんを 1かいめで せいかい'),
-        showRetiredNote:!d.allRetired&&retiredNow>0, retiredNote:'おぼえた もんだい '+retiredNow+'もんは つぎから でないよ',
+        reflection,playing:!d.done&&!reflection, finished:!!d.done,
+        stageRun:!d.practice,showTrip:!!d.practice&&!d.done,
+        trip:d.practice?this.drillJourney(d,completed):null,
+        challenge:d.done&&!d.allRetired?this.drillChallengeView(d):null,
+        finishMark:d.allRetired?'🎓':'🏅', finishTitle:d.practice?'れんしゅう できたね！':d.allRetired?'ぜんぶ おぼえたよ！':'ステージ '+stageNo+' クリア！',
+        evidenceText:d.done&&!d.allRetired?this.drillFinishAdvice(d,activeTotal):'',
+        clearBody:d.practice?((d.evidence?.guide?'おてほんを みて ':'ヒントなしで ')+'1かいめに せいかい　'+d.perfect+' / '+activeTotal+'もん'):d.allRetired?'どの もんだいも 6つから 3かい つづけて せいかい できたよ':(d.perfect+' / '+activeTotal+'もんを 1かいめで せいかい'),
+        showRetiredNote:!d.practice&&!d.allRetired&&retiredNow>0, retiredNote:'おぼえた もんだい '+retiredNow+'もんは つぎから でないよ',
         showUnlockNote:unlockedNow, unlockNote:'ステージ '+(stageNo+1)+'が あそべるように なったよ！',
         showGoNextStage:nextStage, goNextStageText:'つぎの ステージへ ▶',
-        restartText:d.allRetired?'さいしょから':'もういちど',
+        showPractice:!!d.practice||(!d.allRetired&&d.perfect<activeTotal),
+        practiceText:d.practice?'ステージに ちょうせん':'にがてから 5もん れんしゅう',
+        onPractice:()=>{if(d.practice)this.startDrill(d.id,false,d.answerMode,d.stage);else this.startDrillPractice(d.id,d.stage,d.answerMode);},
+        restartText:d.practice?(needsRetry?'この '+d.review.length+'もんを もういちど':'もう 5もん'):d.allRetired?'さいしょから':'もういちど',
         restartStyle:nextStage?'background:#fff; color:#6b5e45; border-color:#f0e2c8; box-shadow:none;':'',
         pad:drillPad,
         onExit:()=>this.exitDrill(), onStages:()=>this.drillToStages(), onGoNextStage:()=>this.drillGoNextStage(),
-        onRestart:()=>{if(d.allRetired)this.relearnDrill();else this.startDrill(d.id,true,d.answerMode,d.stage);}
+        onRestart:()=>{if(d.practice)this.startDrillPractice(d.id,d.stage,d.answerMode,d.review);else if(d.allRetired)this.relearnDrill();else this.startDrill(d.id,true,d.answerMode,d.stage);}
       };
     }
 """.TrimEnd('\r', '\n');
@@ -864,11 +1039,16 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     {
         return """
             <!-- とっくんモード -->
+            <div class="kt-drill-filters" role="group" aria-label="とっくんの しゅるい">
+              <sc-for list="{{ drillFilters }}" as="filter" hint-placeholder-count="5">
+                <button type="button" aria-pressed="{{ filter.pressed }}" aria-label="{{ filter.aria }}" onclick="{{ filter.onClick }}">{{ filter.label }}</button>
+              </sc-for>
+            </div>
             <div class="kt-drill-grid">
-              <sc-for list="{{ drillCards }}" as="d" hint-placeholder-count="8">
+              <sc-for list="{{ drillCards }}" as="d" hint-placeholder-count="19">
                 <div class="kt-hero-card kt-drill-card" style="{{ d.cardStyle }}">
                   <div class="kt-drill-card-top">
-                    <span class="kt-drill-card-kicker">とっくん・{{ d.badge }}</span>
+                    <span class="kt-drill-card-kicker">{{ d.badge }}</span>
                     <span class="kt-drill-reset" style="{{ d.resetStyle }}" role="button" tabindex="0" aria-label="{{ d.resetAria }}" onclick="{{ d.onReset }}">{{ d.resetText }}</span>
                   </div>
                   <div class="kt-drill-card-body" role="button" tabindex="0" aria-label="{{ d.ariaLabel }}" onclick="{{ d.onStart }}">
@@ -927,6 +1107,15 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
         <span class="kt-drill-badge" style="{{ drillModeView.headStyle }}">{{ drillModeView.badge }}</span>
         <div class="kt-drill-mode-title">{{ drillModeView.title }}</div>
         <div class="kt-drill-mode-stage">{{ drillModeView.stageText }}</div>
+        <div class="kt-drill-kind" role="group" aria-label="とっくんの しかた">
+          <button type="button" aria-pressed="{{ drillModeView.stagePressed }}" onclick="{{ drillModeView.onStage }}">ステージ</button>
+          <button type="button" aria-pressed="{{ drillModeView.practicePressed }}" onclick="{{ drillModeView.onPractice }}">5もん れんしゅう</button>
+        </div>
+        <div class="kt-drill-mode-help" role="status">{{ drillModeView.help }}</div>
+        <div class="kt-drill-kind kt-drill-pace" role="group" aria-label="こたえた あと">
+          <button type="button" aria-pressed="{{ drillModeView.readPressed }}" onclick="{{ drillModeView.onRead }}">1もんずつ よむ</button>
+          <button type="button" aria-pressed="{{ drillModeView.autoPressed }}" onclick="{{ drillModeView.onAuto }}">じどうで つぎへ</button>
+        </div>
         <div class="kt-drill-mode-question">こたえかたを えらんでね</div>
         <div class="kt-drill-mode-options" aria-label="こたえかた">
           <button type="button" class="kt-drill-mode-option" aria-label="{{ drillModeView.firstAria }}" onclick="{{ drillModeView.onFirst }}">
@@ -966,10 +1155,16 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
         <div class="kt-drill-streak" aria-hidden="{{ drillView.streakHidden }}">🔥 {{ drillView.streakText }}</div>
         <div class="kt-drill-count">{{ drillView.countText }}</div>
       </div>
-      <div class="kt-drill-bar kt-drill-bar-wide"><span style="{{ drillView.barStyle }}"></span></div>
+      <sc-if value="{{ drillView.stageRun }}" hint-placeholder-val="{{ true }}">
+        <div class="kt-drill-bar kt-drill-bar-wide"><span style="{{ drillView.barStyle }}"></span></div>
+      </sc-if>
+      <sc-if value="{{ drillView.showTrip }}" hint-placeholder-val="{{ false }}">
+        <div class="kt-trip-wrap">{{ drillView.trip.title }}{{ drillView.trip.art }}</div>
+      </sc-if>
+""" + "\n" + BuildDrillReflectionTemplate() + "\n" + """
       <sc-if value="{{ drillView.playing }}" hint-placeholder-val="{{ true }}">
         <div class="kt-drill-body">
-          <div class="kt-drill-stage">
+          <div class="kt-drill-stage" data-course="{{ drillView.kind }}" data-language="{{ drillView.language }}">
             <sc-if value="{{ drillView.showHissan }}" hint-placeholder-val="{{ false }}">
               <div class="kt-drill-hissan" aria-label="{{ drillView.hissanAria }}">
                 <div class="kt-drill-hissan-row"><span aria-hidden="true"></span><span>{{ drillView.hissanLeft }}</span></div>
@@ -988,7 +1183,11 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
             <sc-if value="{{ drillView.showPlainPrompt }}" hint-placeholder-val="{{ true }}">
               <div class="kt-drill-prompt">{{ drillView.prompt }}</div>
             </sc-if>
-            <div class="kt-drill-answering">
+            <sc-if value="{{ drillView.showContext }}" hint-placeholder-val="{{ false }}">
+              <div class="kt-drill-context">{{ drillView.context }}</div>
+            </sc-if>
+""" + "\n" + BuildDrillLanguageTemplate() + "\n" + """
+            <div class="kt-drill-answering" style="{{ drillView.answeringStyle }}">
               <sc-if value="{{ drillView.showAns }}" hint-placeholder-val="{{ true }}">
                 <div class="kt-drill-ans" style="{{ drillView.ansStyle }}">{{ drillView.ansBox }}</div>
               </sc-if>
@@ -996,7 +1195,12 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
                 <div class="kt-drill-ask">{{ drillView.askText }}</div>
                 <div class="kt-drill-pick" style="{{ drillView.pickStyle }}" aria-label="{{ drillView.pickAria }}">
                   <sc-for list="{{ drillView.picks }}" as="p" hint-placeholder-count="6">
-                    <div class="kt-drill-pick-btn" role="button" tabindex="0" style="{{ p.style }}" aria-label="{{ p.ariaLabel }}" onclick="{{ p.onClick }}"><span class="kt-drill-pick-no">{{ p.no }}</span><span>{{ p.label }}</span></div>
+                    <div class="kt-drill-option">
+                      <div class="kt-drill-pick-btn" role="button" tabindex="0" style="{{ p.style }}" aria-label="{{ p.ariaLabel }}" onclick="{{ p.onClick }}"><span class="kt-drill-pick-no">{{ p.no }}</span><span>{{ p.label }}</span></div>
+                      <sc-if value="{{ p.preview }}" hint-placeholder-val="{{ false }}">
+                        <button type="button" class="kt-option-audio" aria-label="{{ p.listenLabel }}" onclick="{{ p.onListen }}">🔊</button>
+                      </sc-if>
+                    </div>
                   </sc-for>
                 </div>
               </sc-if>
@@ -1010,8 +1214,12 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
                   </sc-if>
                 </div>
               </sc-if>
+              <sc-if value="{{ drillView.showHelp }}" hint-placeholder-val="{{ false }}">
+                <button type="button" class="kt-drill-help" onclick="{{ drillView.onHelp }}">💡 ヒントを みる</button>
+              </sc-if>
+""" + "\n" + BuildDrillDotsTemplate() + "\n" + """
               <sc-if value="{{ drillView.showHint }}" hint-placeholder-val="{{ false }}">
-                <div class="kt-drill-note is-hint" role="status">💡 {{ drillView.hint }}</div>
+                <div class="kt-drill-note is-hint" role="status"><strong>{{ drillView.retryText }}</strong> 💡 {{ drillView.hint }}</div>
               </sc-if>
               <sc-if value="{{ drillView.showAnswer }}" hint-placeholder-val="{{ false }}">
                 <div class="kt-drill-pair is-answer" role="status">
@@ -1023,6 +1231,7 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
                 </div>
               </sc-if>
               <sc-if value="{{ drillView.showCopy }}" hint-placeholder-val="{{ false }}">
+                <div class="kt-drill-explain" role="status"><sc-for list="{{ drillView.steps }}" as="step" hint-placeholder-count="2"><span>{{ step }}</span></sc-for></div>
                 <div class="kt-drill-note is-copy" role="status">✏️ {{ drillView.copyText }}</div>
               </sc-if>
             </div>
@@ -1040,9 +1249,15 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
       </sc-if>
       <sc-if value="{{ drillView.finished }}" hint-placeholder-val="{{ false }}">
         <div class="kt-drill-finish">
-          <div class="kt-drill-finish-mark">{{ drillView.finishMark }}</div>
+          <sc-if value="{{ drillView.stageRun }}" hint-placeholder-val="{{ true }}">
+            <div class="kt-drill-finish-mark">{{ drillView.finishMark }}</div>
+          </sc-if>
+          <sc-if value="{{ drillView.trip }}" hint-placeholder-val="{{ false }}">
+            <div class="kt-trip-wrap">{{ drillView.trip.art }}<span>{{ drillView.trip.title }}</span></div>
+          </sc-if>
           <div class="kt-drill-finish-title">{{ drillView.finishTitle }}</div>
           <div class="kt-drill-finish-body">{{ drillView.clearBody }}</div>
+          <sc-if value="{{ drillView.evidenceText }}" hint-placeholder-val="{{ false }}"><div class="kt-drill-finish-note">{{ drillView.evidenceText }}</div></sc-if>
           <sc-if value="{{ drillView.showUnlockNote }}" hint-placeholder-val="{{ false }}">
             <div class="kt-drill-finish-note is-unlock" role="status">🔓 {{ drillView.unlockNote }}</div>
           </sc-if>
@@ -1052,6 +1267,12 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
           <div class="kt-drill-finish-row">
             <sc-if value="{{ drillView.showGoNextStage }}" hint-placeholder-val="{{ false }}">
               <div class="kt-drill-next" role="button" tabindex="0" onclick="{{ drillView.onGoNextStage }}">{{ drillView.goNextStageText }}</div>
+            </sc-if>
+            <sc-if value="{{ drillView.challenge }}" hint-placeholder-val="{{ false }}">
+              <button type="button" class="kt-drill-help" onclick="{{ drillView.challenge.onTry }}">{{ drillView.challenge.label }}</button>
+            </sc-if>
+            <sc-if value="{{ drillView.showPractice }}" hint-placeholder-val="{{ false }}">
+              <button type="button" class="kt-drill-help" onclick="{{ drillView.onPractice }}">{{ drillView.practiceText }}</button>
             </sc-if>
             <div class="kt-drill-next" role="button" tabindex="0" style="{{ drillView.restartStyle }}" onclick="{{ drillView.onRestart }}">{{ drillView.restartText }}</div>
             <div class="kt-drill-back" role="button" tabindex="0" onclick="{{ drillView.onStages }}">ステージを えらぶ</div>
@@ -1093,6 +1314,24 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
   .kt-drill-mode-screen{min-height:100vh;padding:22px 44px 30px;display:flex;flex-direction:column;gap:18px;}
   .kt-drill-mode-back{align-self:flex-start;min-height:44px;background:#fff;border:3px solid #f0e2c8;border-radius:20px;padding:6px 16px;font-family:inherit;font-size:16px;font-weight:700;color:#6b5e45;cursor:pointer;}
   .kt-drill-mode-panel{flex:1;max-width:760px;width:100%;margin:0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;}
+  .kt-drill-kind{display:flex;gap:5px;padding:5px;border-radius:20px;background:#f5e8d4;max-width:100%;}
+  .kt-drill-kind button,.kt-drill-help{font:inherit;font-size:18px;font-weight:900;line-height:1.4;min-height:46px;padding:6px 20px;border-radius:16px;cursor:pointer;color:#604f36;}
+  .kt-drill-kind button{background:transparent;border:2px solid transparent;}
+  .kt-drill-kind [aria-pressed="true"]{background:#fff;border-color:#d87624;color:#8c400d;box-shadow:0 2px 0 #dfb990;}
+  .kt-drill-help{background:#fff6db;border:3px solid #efbe37;color:#704e00;box-shadow:0 3px 0 #ead290;}
+  .kt-drill-kind button:focus-visible,.kt-drill-help:focus-visible{outline:4px solid #2f7ccd;outline-offset:2px;}
+  .kt-drill-dots{display:flex;gap:4px;max-width:100%;justify-content:center;flex-wrap:wrap;--dot:clamp(5px,1.6vw,10px);}
+  .kt-drill-group{display:grid;grid-template-columns:repeat(3,var(--dot));align-content:center;gap:2px;padding:3px;border:1px solid #97badf;background:#eef6ff;border-radius:6px;}
+  .kt-drill-group span{width:var(--dot);height:var(--dot);border-radius:50%;background:#2169ab;}
+  .kt-drill-dots[data-kind="ten"]{--dot:clamp(16px,5vw,26px);}
+  .kt-drill-dots[data-kind="ten"] .kt-drill-group{display:flex;flex-wrap:wrap;gap:5px;width:max-content;max-width:calc(10 * var(--dot) + 45px);border:0;padding:0;background:none;}
+  .kt-drill-group [data-dot="add"]{background:#e26a19;border:3px double white;}
+  .kt-drill-group [data-dot="remove"]{background:linear-gradient(135deg,#ccdff3 43%,#a73827 44% 56%,#ccdff3 57%);}
+  .kt-drill-group [data-dot="empty"]{background:#fff;border:2px dashed #b55414;}
+  .kt-drill-context,.kt-drill-explain{font-size:20px;line-height:1.5;font-weight:800;color:#284d75;text-align:center;overflow-wrap:anywhere;}
+  .kt-drill-explain span{display:inline-block;max-width:100%;overflow-wrap:anywhere;}
+  .kt-drill-note strong{color:#9c2f1c;}
+  .kt-drill-context{padding:4px 12px;border-radius:12px;background:#eaf3ff;}
   .kt-drill-mode-title{font-size:26px;font-weight:900;color:#3a3326;}
   .kt-drill-mode-question{font-size:38px;font-weight:900;color:#3a3326;line-height:1.2;}
   .kt-drill-mode-options{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:8px;}
@@ -1142,7 +1381,7 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
   .kt-drill-note{border-radius:16px;padding:9px 16px;font-size:19px;font-weight:700;text-align:center;}
   .kt-drill-note.is-hint{background:#fff6db;border:3px solid #ffd24a;color:#7a5d00;}
   .kt-drill-note.is-copy{background:#fff0f0;border:3px solid #e08a7a;color:#9c2f1c;}
-  .kt-drill-pair{min-width:300px;display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:20px;padding:10px 32px;text-align:center;}
+  .kt-drill-pair{max-width:100%;min-width:min(100%,300px);display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:20px;padding:10px 32px;text-align:center;}
   .kt-drill-pair.is-ok{background:#e8f7ec;border:4px solid #3aa655;color:#22683c;}
   .kt-drill-pair.is-answer{background:#ffe0da;border:4px solid #e08a7a;color:#b23b23;}
   .kt-drill-pair-label{font-size:17px;font-weight:700;}
@@ -1191,7 +1430,7 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     .kt-drill-prompt{font-size:56px;}
     .kt-drill-hissan{font-size:56px;}
     .kt-drill-ans{font-size:42px;min-width:180px;}
-    .kt-drill-feedback{min-height:220px;gap:8px;}
+    .kt-drill-feedback{min-height:246px;gap:8px;}
     .kt-drill-pair{min-width:260px;padding:8px 24px;}
     .kt-drill-pair-main{font-size:36px;}
     .kt-drill-pair-sub{font-size:28px;}
@@ -1210,11 +1449,8 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     .kt-hero-card{flex:1 1 100%;}
     .kt-drill-body{flex-direction:column;}
     .kt-drill-side{width:100%;}
-    .kt-drill-pad{grid-template-columns:repeat(6,minmax(0,1fr));}
     .kt-drill-mode-screen{padding:18px 20px 24px;}
-    .kt-drill-mode-question{font-size:30px;}
     .kt-drill-mode-options{grid-template-columns:minmax(0,1fr);gap:14px;}
-    .kt-drill-mode-option{min-height:150px;}
     .kt-drill-stage-options{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
     .kt-drill-stage-option{min-height:140px;padding:44px 10px 12px;}
     .kt-drill-stage-name{font-size:20px;}
@@ -1222,6 +1458,56 @@ this._drillKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlK
     .kt-drill-stage-options[data-many="true"] .kt-drill-stage-option{min-height:120px;padding:38px 6px 10px;gap:5px;border-width:3px;border-radius:18px;}
     .kt-drill-stage-options[data-many="true"] .kt-drill-stage-name{font-size:16px;}
     .kt-drill-stage-options[data-many="true"] .kt-drill-stage-range,.kt-drill-stage-options[data-many="true"] .kt-drill-stage-status{font-size:13px;}
+    .kt-drill-screen{padding:12px;gap:8px;}
+    .kt-drill-head,.kt-drill-titles{flex-wrap:wrap;gap:6px;}
+    .kt-drill-stage{padding:12px 8px;gap:10px;justify-content:flex-start;}
+    .kt-drill-body{gap:10px;}
+    .kt-drill-feedback{min-height:0;gap:6px;}
+    .kt-drill-hissan{font-size:46px;}
+    .kt-drill-prompt{font-size:clamp(26px,7vw,46px);letter-spacing:0;overflow-wrap:anywhere;}
+    .kt-drill-ask,.kt-drill-context,.kt-drill-explain,.kt-drill-note{font-size:16px;line-height:1.45;}
+    .kt-drill-ask{text-align:center;}
+
+    .kt-drill-ans{font-size:36px;line-height:1.2;min-width:144px;}
+    .kt-drill-note,.kt-drill-pair{min-width:0;max-width:100%;padding:4px 10px;}
+    .kt-drill-pair-main{font-size:clamp(21px,5.5vw,30px);letter-spacing:0;}
+    .kt-drill-pair-sub{font-size:22px;}
+    .kt-drill-pair-label{font-size:14px;}
+    .kt-drill-pick{gap:10px;}
+    .kt-drill-pick-btn{min-height:60px;padding:6px 6px 6px 28px;font-size:clamp(18px,5vw,30px);line-height:1.3;border-radius:16px;border-width:3px;}
+    .kt-drill-pick-no{left:4px;width:21px;height:24px;font-size:14px;border-radius:7px;}
+    .kt-drill-pad{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+    .kt-drill-pad [role="button"]{height:clamp(44px,6vh,60px)!important;font-size:23px!important;border-radius:14px!important;}
+    .kt-drill-mode-panel{gap:9px;}
+    .kt-drill-kind button,.kt-drill-help{font-size:16px;padding:6px 10px;}
+    .kt-drill-mode-option{min-height:128px;gap:5px;padding:10px 6px;}
+    .kt-drill-mode-title,.kt-drill-mode-question,.kt-drill-finish-title{font-size:23px;}
+    .kt-drill-mode-number{min-width:30px;height:30px;top:8px;left:8px;}
+    .kt-drill-mode-name{font-size:21px;}
+    .kt-drill-mode-symbol{font-size:28px;}
+    .kt-drill-mode-stage,.kt-drill-mode-help,.kt-drill-mode-key-help{font-size:15px;}
+    .kt-drill-finish{gap:10px;text-align:center;}
+    .kt-drill-finish-body,.kt-drill-finish-note,.kt-drill-next,.kt-drill-back{font-size:18px;}
+    .kt-drill-finish-row{gap:12px;}
+    .kt-drill-finish-mark{font-size:56px;}
+  }
+
+  @media (max-width:800px) and (max-height:760px) {
+    .kt-drill-screen{gap:5px;}
+    .kt-drill-stage{gap:5px;padding:6px 8px;}
+    .kt-drill-body,.kt-drill-feedback{gap:5px;}
+    .kt-drill-pair{flex-direction:row;gap:6px;flex-wrap:wrap;justify-content:center;}
+    .kt-drill-pair-label{font-size:13px;}
+    .kt-drill-answering{gap:6px;}
+    .kt-drill-ans{font-size:30px;line-height:1.1;}
+    .kt-drill-note,.kt-drill-explain{line-height:1.35;font-size:15px;}
+    .kt-drill-note{padding:3px 6px;}
+    .kt-drill-bar-wide{height:10px;margin-top:0;}
+    .kt-drill-pick-btn{min-height:52px;}
+    .kt-drill-mode-stage{padding:2px 8px;}
+    .kt-drill-mode-panel{gap:6px;}
+    .kt-drill-mode-options{margin-top:0;}
+    .kt-drill-mode-option{min-height:112px;gap:3px;}
   }
 
   @media (prefers-reduced-motion: reduce) {

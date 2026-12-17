@@ -109,7 +109,7 @@ this._answerCopyKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.
     if(String(value)===String(this.state.lastResult.q.answer)){this.answerCopyDone();return;}
     const c=this.answerCopyState();this.sfx('wrong');this.setState({answerCopy:{token:c.token,input:'',miss:c.miss+1}});
   }
-  answerCopyDone(){const lr=this.state.lastResult;if(!lr||lr.copied)return;this.sfx('correct');this.setState({lastResult:Object.assign({},lr,{copied:true})},()=>this.scheduleAutoAdvance());}
+  answerCopyDone(){const lr=this.state.lastResult;if(!lr||lr.copied)return;this.sfx('guided');this.setState({lastResult:Object.assign({},lr,{copied:true})},()=>this.scheduleAutoAdvance());}
   answerCopyAdvanceMs(){return 700;}
   clearAutoAdvance(){if(this._autoAdvanceTimer){clearTimeout(this._autoAdvanceTimer);this._autoAdvanceTimer=null;}}
   scheduleAutoAdvance(){

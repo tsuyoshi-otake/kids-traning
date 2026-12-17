@@ -44,7 +44,7 @@ class Component extends DCLogic {
   toggleTopic(k){this.sfx('tap');const s=this.state.settings;const topics={...s.topics,[k]:!s.topics[k]};if(Object.values(topics).filter(Boolean).length===0)return;this.setSettings({topics:topics});}
   countDelta(d){this.sfx('tap');const s=this.state.settings;const count=this.clamp(s.count+d,4,15);this.setSettings({count:count,pass:Math.min(s.pass,count)});}
   passDelta(d){this.sfx('tap');const s=this.state.settings;this.setSettings({pass:this.clamp(s.pass+d,1,s.count)});}
-  schoolGradeDelta(d){this.sfx('tap');const grade=this.clamp((Number(this.curP().grade)||1)+d,1,9);if(typeof window.__kidsTrainingApplySchoolGrade==='function')window.__kidsTrainingApplySchoolGrade(grade);this.setSettings({schoolGrade:grade});}
+  schoolGradeDelta(d){this.sfx('tap');const grade=this.normalizeSchoolGrade(this.effectiveGrade(this.curP())+d);if(typeof window.__kidsTrainingApplySchoolGrade==='function')window.__kidsTrainingApplySchoolGrade(grade);this.setSettings({schoolGrade:grade});}
   togglePreferSchoolGrade(){this.sfx('tap');const enabled=!(this.state.settings&&this.state.settings.preferSchoolGrade===true);this.setSettings({preferSchoolGrade:enabled});}
   componentDidUpdate(){try{const s=JSON.stringify(this.state.profiles);if(s!==this._lastSaved){localStorage.setItem('kt_profiles_v1',s);this._lastSaved=s;}}catch(e){}}
   toggleMute(){const m=!this.state.muted;this.setState({muted:m});try{localStorage.setItem('kt_muted_v1',m?'1':'0');}catch(e){}if(!m)setTimeout(()=>this.sfx('select'),0);}

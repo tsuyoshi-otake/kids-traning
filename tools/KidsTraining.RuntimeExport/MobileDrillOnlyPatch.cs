@@ -26,8 +26,7 @@ internal static class MobileDrillOnlyPatch
             "<div class=\"kt-hero-card\" style=\"background:#fff; border-color:#f0e2c8;\"");
         markup = ExtendClassAttribute(markup,
             "<div class=\"kt-hero-card kt-hero-weak\" style=\"background:#ffe6e0; border-color:#ff8a8a;\"");
-        markup = AddClassAttribute(markup,
-            "onclick=\"{{ goStart }}\" style=\"background:#ff8a3d; color:#fff; border:5px solid #e07d2a; border-radius:28px; padding:20px; text-align:center; font-size:38px; font-weight:900; cursor:pointer; box-shadow:0 8px 0 #d96a26;\"");
+        markup = ExtendClassAttribute(markup, "<div class=\"kt-session-start\"");
         markup = AddClassAttribute(markup,
             "<div style=\"margin-top:18px; background:#fff; border:4px solid #f0e2c8; border-radius:20px; padding:12px 16px; display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center;\"");
         markup = AddClassAttribute(markup,
@@ -174,10 +173,24 @@ internal static class MobileDrillOnlyPatch
     .kt-drill-head .kt-drill-streak{padding:3px 12px;font-size:15px;min-width:12.2em;}
     .kt-drill-head .kt-drill-streak[aria-hidden="true"]{display:block;visibility:hidden;}
     .kt-drill-mode-screen{padding:16px 16px 22px;}
-    .kt-drill-prompt{font-size:48px;}
-    .kt-drill-hissan{font-size:48px;}
+    .kt-drill-head .kt-drill-title{font-size:17px;}
+    .kt-drill-head .kt-drill-section,.kt-drill-head .kt-drill-stage-chip{padding:3px 6px;font-size:14px;}
+    .kt-drill-head .kt-drill-count{font-size:16px;}
+    .kt-drill-head .kt-drill-quit{padding:6px 10px;}
+    .kt-drill-mode-key-help{display:none;}
+    .kt-drill-hissan{font-size:clamp(34px,5vh,48px);}
     [data-screen-label="保護者ダッシュボード"],
     [data-screen-label="緊急解除"]{padding:16px 16px 22px;}
+  }
+  @media (max-width:700px) and (max-height:760px){
+    /* Keep the stage and a reserved streak slot on the second line so that
+       the full keypad remains visible below a worked subtraction. */
+    .kt-drill-screen{padding:8px 8px 12px;}
+    .kt-drill-head .kt-drill-badge,.kt-drill-head .kt-drill-title,.kt-drill-head .kt-drill-section{display:none;}
+    .kt-drill-head .kt-drill-stage-chip,.kt-drill-head .kt-drill-streak{margin-top:4px;padding:2px 7px;font-size:14px;}
+    .kt-drill-head .kt-drill-streak{min-width:0;margin-left:auto;}
+    .kt-drill-mode-screen{padding:8px 10px 12px;gap:6px;}
+    .kt-drill-hissan{font-size:32px;}
   }
 </style>
 """.TrimEnd('\r', '\n');

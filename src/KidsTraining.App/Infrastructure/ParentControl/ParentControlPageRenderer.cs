@@ -14,6 +14,11 @@ internal static class ParentControlPageRenderer
         var initialStatus = trainingActive ? "起動中" : "停止中";
         var inactiveDisabled = trainingActive ? string.Empty : " disabled";
         var settings = learningSettings ?? LearningSessionSettings.Default;
+        var gradeOptions = string.Join("\n            ", LearningSessionSettings.SchoolGrades.Select(grade =>
+        {
+            var selected = grade == settings.SchoolGrade ? " selected" : string.Empty;
+            return $"<option value=\"{grade}\"{selected}>{LearningSessionSettings.FormatSchoolGrade(grade)}</option>";
+        }));
 
         return $$"""
 <!doctype html>
@@ -74,6 +79,10 @@ internal static class ParentControlPageRenderer
     label { display: grid; gap: 6px; font-size: 14px; font-weight: 800; color: #4f5b70; }
     input { height: 44px; border: 2px solid #d9e2f5; border-radius: 8px; padding: 0 12px; font: inherit; font-size: 20px; letter-spacing: 0; }
     .save { background: #5d59b3; font-size: 17px; min-height: 48px; padding: 12px 16px; margin-top: 14px; }
+    .analysis { margin-top: 16px; line-height: 1.6; overflow-wrap: anywhere; }
+    .analysis h3 { color: #225f50; margin: 0 0 6px; font-size: 18px; }
+    .analysis p { margin: 0; }
+    .analysis article { background: #eff8f3; margin-top: 12px; padding: 12px 16px; border-radius: var(--radius); }
     .reset-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
     .reset-history { background: #8b5a21; font-size: 17px; min-height: 54px; padding: 12px 16px; }
     .reset-full { background: #b42318; font-size: 17px; min-height: 54px; padding: 12px 16px; }
@@ -125,13 +134,18 @@ internal static class ParentControlPageRenderer
       <div class="message" id="resetMessage" aria-live="polite"></div>
     </section>
     <section class="panel" aria-labelledby="exportHeading">
-      <h2 id="exportHeading">学習データをJSONで保存</h2>
-      <p class="settings-copy">問題内容・回答履歴・進行状態を、現在の保護者パスワードで確認してJSONに保存します。保存したファイルは今後の学習サポートや改善に利用できます。</p>
+      <h2 id="exportHeading">学習の振り返りとデータの保存</h2>
+      <p class="settings-copy">現在の保護者パスワードで学習データを取得します。自力で解けた割合や復習の手がかりを画面で見るか、問題・回答履歴・進行状態をJSONで保存できます。</p>
       <label for="exportPassword">現在のパスワード
         <input id="exportPassword" inputmode="numeric" autocomplete="current-password" maxlength="4" type="password" aria-describedby="exportMessage">
       </label>
+      <button class="save-settings" id="showAnalysis" type="button" aria-controls="analysisPanel">学年別の結果を見る</button>
       <button class="save" id="exportData" type="button">JSONをダウンロード</button>
       <div class="message" id="exportMessage" aria-live="polite"></div>
+      <div id="analysisPanel" class="analysis" hidden>
+        <div id="analysisResults"></div>
+        <button class="refresh" id="hideAnalysis" type="button" style="margin-top:14px;">結果を閉じる</button>
+      </div>
     </section>
     <section class="panel">
       <button class="refresh" id="refresh" type="button">状態を更新</button>
@@ -143,15 +157,7 @@ internal static class ParentControlPageRenderer
       <div class="learning-fields">
         <label for="schoolGrade">登録している学校学年
           <select id="schoolGrade" required aria-describedby="schoolGradeHelp settingsError">
-            <option value="1"{{(settings.SchoolGrade == 1 ? " selected" : string.Empty)}}>小学1年</option>
-            <option value="2"{{(settings.SchoolGrade == 2 ? " selected" : string.Empty)}}>小学2年</option>
-            <option value="3"{{(settings.SchoolGrade == 3 ? " selected" : string.Empty)}}>小学3年</option>
-            <option value="4"{{(settings.SchoolGrade == 4 ? " selected" : string.Empty)}}>小学4年</option>
-            <option value="5"{{(settings.SchoolGrade == 5 ? " selected" : string.Empty)}}>小学5年</option>
-            <option value="6"{{(settings.SchoolGrade == 6 ? " selected" : string.Empty)}}>小学6年</option>
-            <option value="7"{{(settings.SchoolGrade == 7 ? " selected" : string.Empty)}}>中学1年</option>
-            <option value="8"{{(settings.SchoolGrade == 8 ? " selected" : string.Empty)}}>中学2年</option>
-            <option value="9"{{(settings.SchoolGrade == 9 ? " selected" : string.Empty)}}>中学3年</option>
+            {{gradeOptions}}
           </select>
           <small class="field-help" id="schoolGradeHelp">表示・記録用です。出題の上限にはなりません。</small>
         </label>
@@ -210,6 +216,11 @@ internal static class ParentControlPageRenderer
     const exportPassword = document.getElementById('exportPassword');
     const exportMessage = document.getElementById('exportMessage');
     const exportButton = document.getElementById('exportData');
+    const analysisButton = document.getElementById('showAnalysis');
+    const analysisPanel = document.getElementById('analysisPanel');
+    const analysisResults = document.getElementById('analysisResults');
+    const historySummary = { {{ParentLearningAnalysis.Method}} };
+    let analysisRevision = 0;
     const resetHistoryButton = document.getElementById('resetHistory');
     const resetFullButton = document.getElementById('resetFull');
 
@@ -284,8 +295,8 @@ internal static class ParentControlPageRenderer
       if (!Number.isInteger(pass) || pass < 1 || pass > count) {
         return { error: '合格点は1点以上、出題数以下にしてください。', fieldId: 'passLine' };
       }
-      if (!Number.isInteger(grade) || grade < 1 || grade > 9) {
-        return { error: '学校学年は小学1年〜中学3年の範囲で選んでください。', fieldId: 'schoolGrade' };
+      if (!Number.isInteger(grade) || grade < {{LearningSessionSettings.MinimumSchoolGrade}} || grade > {{LearningSessionSettings.MaximumSchoolGrade}}) {
+        return { error: '学校学年は{{LearningSessionSettings.SchoolGradeRange}}の範囲で選んでください。', fieldId: 'schoolGrade' };
       }
       return { questionCount: count, passLine: pass, schoolGrade: grade, preferSchoolGrade: preferSchoolGrade.checked };
     }
@@ -333,9 +344,9 @@ internal static class ParentControlPageRenderer
       resetMessage.textContent = '';
     });
     exportPassword.addEventListener('input', () => {
+      closeAnalysis();
       cleanPin(exportPassword);
       exportPassword.setAttribute('aria-invalid', 'false');
-      exportMessage.textContent = '';
     });
 
     async function resetLearning(mode) {
@@ -364,6 +375,7 @@ internal static class ParentControlPageRenderer
         });
         resetMessage.textContent = data.message;
         resetPassword.value = '';
+        closeAnalysis();
       } catch (error) {
         resetPassword.setAttribute('aria-invalid', 'true');
         resetMessage.textContent = error.message || 'リセットできませんでした';
@@ -373,7 +385,35 @@ internal static class ParentControlPageRenderer
       }
     }
 
-    async function exportLearningData() {
+    function closeAnalysis() {
+      analysisRevision++;
+      analysisResults.replaceChildren();
+      analysisPanel.hidden = true;
+      exportMessage.textContent = '';
+    }
+
+    function renderAnalysis(summary) {
+      function append(parent, tag, value) {
+        const node = document.createElement(tag);
+        node.textContent = value;
+        parent.appendChild(node);
+      }
+      append(analysisResults, 'h3', summary.headline);
+      append(analysisResults, 'p', summary.detail);
+      for (const row of summary.rows) {
+        const article = document.createElement('article');
+        append(article, 'h3', row.title);
+        append(article, 'strong', row.reason);
+        append(article, 'p', row.action);
+        analysisResults.appendChild(article);
+      }
+      analysisPanel.hidden = false;
+    }
+
+    async function readLearningData(analysisOnly) {
+      if (exportButton.disabled) return;
+      closeAnalysis();
+      const revision = analysisRevision;
       cleanPin(exportPassword);
       if (exportPassword.value.length !== 4) {
         exportPassword.setAttribute('aria-invalid', 'true');
@@ -383,19 +423,36 @@ internal static class ParentControlPageRenderer
       }
 
       exportPassword.setAttribute('aria-invalid', 'false');
+      exportPassword.disabled = true;
       exportButton.disabled = true;
-      exportMessage.textContent = 'JSONを準備しています…';
+      analysisButton.disabled = true;
+      exportMessage.textContent = analysisOnly ? '集計しています…' : 'JSONを準備しています…';
+      const failure = analysisOnly ? '学習結果を取得できませんでした。' : 'JSONの保存に失敗しました。';
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 30000);
       try {
         const response = await fetch('/api/export', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ currentPassword: exportPassword.value })
+          body: JSON.stringify({ currentPassword: exportPassword.value }),
+          cache: 'no-store',
+          signal: controller.signal
         });
         if (!response.ok) {
           const data = await response.json().catch(() => ({}));
-          throw new Error(data.message || 'JSONの保存に失敗しました。');
+          if (revision === analysisRevision) exportPassword.setAttribute('aria-invalid', 'true');
+          throw new Error(data.message || failure);
+        }
+        exportPassword.value = '';
+        if (analysisOnly) {
+          const snapshot = await response.json();
+          if (revision !== analysisRevision) return;
+          renderAnalysis(historySummary.parentAnalysis(snapshot.history));
+          exportMessage.textContent = '学習結果を表示しました。';
+          return;
         }
         const blob = await response.blob();
+        if (revision !== analysisRevision) return;
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
@@ -404,13 +461,15 @@ internal static class ParentControlPageRenderer
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        exportPassword.value = '';
         exportMessage.textContent = 'JSONを保存しました。';
       } catch (error) {
-        exportPassword.setAttribute('aria-invalid', 'true');
-        exportMessage.textContent = error.message || 'JSONの保存に失敗しました。';
+        if (revision !== analysisRevision) return;
+        exportMessage.textContent = controller.signal.aborted ? '通信がタイムアウトしました。もう一度お試しください。' : error.message || failure;
       } finally {
+        clearTimeout(timeout);
+        exportPassword.disabled = false;
         exportButton.disabled = false;
+        analysisButton.disabled = false;
       }
     }
 
@@ -435,6 +494,7 @@ internal static class ParentControlPageRenderer
           body: JSON.stringify({ currentPassword: currentPassword.value, newPassword: newPassword.value })
         });
         passwordMessage.textContent = data.message;
+        closeAnalysis();
         currentPassword.value = '';
         newPassword.value = '';
         confirmPassword.value = '';
@@ -451,7 +511,16 @@ internal static class ParentControlPageRenderer
     saveLearningSettingsButton.addEventListener('click', saveLearningSettings);
     resetHistoryButton.addEventListener('click', () => resetLearning('history'));
     resetFullButton.addEventListener('click', () => resetLearning('full'));
-    exportButton.addEventListener('click', exportLearningData);
+    exportButton.addEventListener('click', () => readLearningData(false));
+    analysisButton.addEventListener('click', () => readLearningData(true));
+    document.getElementById('hideAnalysis').addEventListener('click', () => {
+      closeAnalysis();
+      analysisButton.focus();
+    });
+    window.addEventListener('pagehide', () => {
+      closeAnalysis();
+      exportPassword.value = '';
+    });
     // Changing the count keeps the pass line at the same share of the session, matching the
     // in-app +/- control. Without this a parent who drops 30 to 10 is told the saved pass line
     // is now invalid instead of simply getting a proportional one.

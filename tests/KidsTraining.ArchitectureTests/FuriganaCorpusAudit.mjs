@@ -7,8 +7,10 @@ export function createFuriganaCorpusAudit(app, units) {
   const texts = new Map();
   const capture = (value, origin) => {
     if (typeof value === 'string' && /[一-龯々]/.test(value)) {
-      if (!texts.has(value)) texts.set(value, { id: texts.size, text: value, sources: new Map() });
-      texts.get(value).sources.set(JSON.stringify(origin), origin);
+      const advanced = origin.grade >= 10;
+      const key = (advanced ? 'technical:' : 'full:') + value;
+      if (!texts.has(key)) texts.set(key, { id: texts.size, text: value, advanced, sources: new Map() });
+      texts.get(key).sources.set(JSON.stringify(origin), origin);
     } else if (Array.isArray(value)) value.forEach(item => capture(item, origin));
     else if (value && typeof value === 'object') for (const [key, item] of Object.entries(value)) capture(item, { ...origin, field: `${origin.field}.${key}` });
   };
@@ -31,8 +33,9 @@ export function createFuriganaCorpusAudit(app, units) {
   const visible = value => plain(value).replace(/−/g, '-');
   return { record, finish(observe, violated) {
     const readings = new Map(), unannotated = new Map();
-    for (const [text, textEntry] of texts) {
-      const rendered = app.withFurigana(text);
+    for (const textEntry of texts.values()) {
+      const { text, advanced } = textEntry;
+      const rendered = app.gradeText(advanced ? 10 : 1, text);
       observe('corpus furigana preserves visible text');
       // Fractions, minus signs and powers have their own intentional display
       // normalization. Compare against that renderer without ruby.
@@ -53,6 +56,14 @@ export function createFuriganaCorpusAudit(app, units) {
         return ' ';
       };
       const remaining = collect(rendered);
+      // High school uses selected glossary terms. Check that every occurrence
+      // of a supported term was annotated. Keep full coverage in grades 1–9.
+      if (advanced) {
+        const missed = remaining.match(app._advancedReadings.pattern);
+        observe('high-school glossary annotation is complete');
+        if (missed) violated('high-school glossary annotation is complete', missed.join(', '), text);
+        continue;
+      }
       // Bare/quoted assessment kanji intentionally need no automatic pronunciation.
       if (text.length > 1 && !/いみ：\d年生で 習う 漢字/.test(text)) {
         let prose = remaining.replace(/「[一-龯々]」/g, '');
@@ -75,8 +86,8 @@ export function createFuriganaCorpusAudit(app, units) {
     const report = { texts: texts.size, uniqueReadings: readings.size,
       textInventory: [...texts.values()].map(entry => ({ ...entry, sources: [...entry.sources.values()] })),
       readings: [...readings.values()].map(entry => ({ ...entry, contextIds: [...entry.contextIds] })), unannotated: [...unannotated.values()] };
-    observe('curriculum prose has no unannotated kanji outside assessment targets');
-    for (const entry of report.unannotated) violated('curriculum prose has no unannotated kanji outside assessment targets', entry.surface, entry.contexts[0]);
+    observe('grade 1–9 prose has no unannotated kanji outside assessment targets');
+    for (const entry of report.unannotated) violated('grade 1–9 prose has no unannotated kanji outside assessment targets', entry.surface, entry.contexts[0]);
     if (process.env.KIDS_TRAINING_FURIGANA_AUDIT_OUTPUT) writeFileSync(process.env.KIDS_TRAINING_FURIGANA_AUDIT_OUTPUT, JSON.stringify(report, null, 2));
     return `furigana corpus: ${report.texts} distinct texts, ${report.uniqueReadings} reading pairs, ${unannotated.size} unannotated groups for review`;
   } };

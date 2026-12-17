@@ -67,7 +67,9 @@ internal static partial class CurriculumPolicy
             .Select(static group => (IReadOnlyList<string>)group.OrderBy(static unit => unit.Order).Select(static unit => unit.Id).ToArray())
             .ToArray();
 
-    public static int NormalizeGrade(int grade) => Math.Clamp(grade, 1, 9);
+    public const int MaximumGrade = 12;
+
+    public static int NormalizeGrade(int grade) => Math.Clamp(grade, 1, MaximumGrade);
 
     public static IReadOnlyList<IReadOnlyList<string>> CurriculumLanes => SubjectLanes;
 
@@ -175,6 +177,7 @@ internal static partial class CurriculumPolicy
         AddMiddleCore(AddBank);
         AddMiddleActivities(AddBank);
         AddDataFigureQuestions(units);
+        AddHighSchool(AddBank);
         return units;
     }
 

@@ -41,8 +41,9 @@ internal static partial class LearningMarkupPatcher
     const line=(x1,y1,x2,y2,extra={})=>h('line',{x1,y1,x2,y2,stroke:'#75684f',strokeWidth:1,...extra});
     const rich=value=>this.withFurigana(String(value));
     const body=f.kind==='table'?(f.table||[]).slice(0,32).map((row,index)=>h('tr',{key:index},h('th',{scope:'row'},rich(f.rowLabels?.[index]||'')),...row.slice(0,32).map((value,col)=>h('td',{key:col},String(value))))):labels.map((label,index)=>h('tr',{key:index},h('th',{scope:'row'},rich(label)),h('td',{},String(values[index]))));
-    const headers=f.kind==='table'?[(f.rowHeading||'項目')+'／'+xLabel,...labels]:f.kind==='box'?['項目',xLabel]:[xLabel||'項目',yLabel];
-    const table=h('table',{},h('caption',{},rich(title+'・データ表'+(f.kind==='table'?'（'+yLabel+'）':''))),h('thead',{},h('tr',{},...headers.map((label,index)=>h('th',{key:index,scope:'col'},rich(label))))),h('tbody',{},...body));
+    const rowHeading=f.rowHeading||'項目',corner=xLabel&&xLabel!==rowHeading?rowHeading+'／'+xLabel:rowHeading;
+    const headers=f.kind==='table'?[corner,...labels]:f.kind==='box'?['項目',xLabel]:[xLabel||'項目',yLabel];
+    const table=h('table',{},h('caption',{},rich(f.kind==='table'?(yLabel||'データ表'):title+'・データ表')),h('thead',{},h('tr',{},...headers.map((label,index)=>h('th',{key:index,scope:'col'},rich(label))))),h('tbody',{},...body));
     if(f.kind==='table')return h('figure',{className:'kt-data-figure'},h('figcaption',{},rich(title)),table);
     let legend=null;
     if(f.kind==='pie'||f.kind==='band'){

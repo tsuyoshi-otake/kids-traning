@@ -38,7 +38,8 @@ internal static partial class LearningMarkupPatcher
     return null;
   }
   choiceRetryHint(q,answer,miss){
-    if(!q||!q.grade||q.grade>9||![1,2].includes(miss))return '';
+    if(!q||!q.grade||q.grade>12||![1,2].includes(miss))return '';
+    if(q.grade>=10)return this.highSchoolHint(q,answer,miss);
     if(q.grade<=6){
       const specific=this.distractorHint(q,answer,miss);
       if(specific)return specific;

@@ -25,7 +25,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "topicLabel:topicLabel, hasPracticePrompt:!!practicePrompt, practicePrompt:this.withFurigana(practicePrompt), topicChipStyle:",
-            "learningActivity:sc==='quiz'&&q?this.learningActivityView(q):null, questionRoleLabel:this.questionRoleLabel(q,sess), questionGradeLabel:q?this.questionGradeName(Number(q.grade)||this.effectiveGrade(p)):'', questionCategoryLabel:this.questionCategory(q,topicLabel), questionDifficultyLabel:q?(this.clamp(Number(q.difficulty)||1,1,5)+' / 5'):'',\n      topicLabel:topicLabel, hasPracticePrompt:!!practicePrompt, practicePrompt:this.withFurigana(practicePrompt), topicChipStyle:",
+            "learningActivity:sc==='quiz'&&q?this.learningActivityView(q):null, questionRoleLabel:this.questionRoleLabel(q,sess), questionGradeLabel:q?this.questionGradeName(Number(q.grade)||this.effectiveGrade(p)):'', questionCategoryLabel:this.questionCategory(q,topicLabel), questionDifficultyLabel:q?(this.clamp(Number(q.difficulty)||1,1,5)+' / 5'):'',\n      topicLabel:topicLabel, hasPracticePrompt:!!practicePrompt, practicePrompt:this.gradeText(q?.grade,practicePrompt), topicChipStyle:",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -41,7 +41,7 @@ internal static partial class LearningMarkupPatcher
             StringComparison.Ordinal);
 
         return ReplaceRequired(markup, "skillLevel(p){",
-            "questionCategory(q,fallback){if(!q||q.grade<4||q.grade>6)return fallback;const kind=q.diagram?.kind;if(kind==='cases')return '場合の数';if(kind==='percent')return '割合';if(kind==='speed')return '速さ';if(kind==='inverse')return '反比例';if(kind==='ratio')return '比';if(kind==='proportion')return '比例';return ({chart:'変化とデータ',shape:'図形',kazu:'数と計算',frac:'分数と式',kokugo:'漢字',bun:'国語',shakai:'社会',rika:'理科',eigo:'英語',sougou:'総合'})[q.topic]||fallback;}\n  questionGradeName(grade){return grade<=3?grade+'ねんせい':this.schoolGradeName(grade)+'相当';}\n  skillLevel(p){",
+            "questionCategory(q,fallback){if(q?.grade>=10)return q.unitLabel?.replace(/^高校[1-3]年 +/,'')||fallback;if(!q||q.grade<4||q.grade>6)return fallback;const kind=q.diagram?.kind;if(kind==='cases')return '場合の数';if(kind==='percent')return '割合';if(kind==='speed')return '速さ';if(kind==='inverse')return '反比例';if(kind==='ratio')return '比';if(kind==='proportion')return '比例';return ({chart:'変化とデータ',shape:'図形',kazu:'数と計算',frac:'分数と式',kokugo:'漢字',bun:'国語',shakai:'社会',rika:'理科',eigo:'英語',sougou:'総合'})[q.topic]||fallback;}\n  questionGradeName(grade){return grade<=3?grade+'ねんせい':this.schoolGradeName(grade)+'相当';}\n  skillLevel(p){",
             StringComparison.Ordinal);
     }
 }

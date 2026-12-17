@@ -7,6 +7,7 @@ internal static partial class LearningMarkupPatcher
     private static string BuildFuriganaVocabularyScript() => """
   furiganaVocabulary(){return `
 リトマス紙=リトマスし
+傾いて=かたむいて 部長=ぶちょう 余韻=よいん 二音=におん 句末=くまつ 電気的=でんきてき 肯定文=こうていぶん
 発表前=はっぴょうまえ 見やす=みやす 見立て=みたて
 見込ま=みこま 導入前後=どうにゅうぜんご 何年前=なんねんまえ 一番目=いちばんめ 追っ=おっ 一部分=いちぶぶん 進行形=しんこうけい
 データ表=データひょう

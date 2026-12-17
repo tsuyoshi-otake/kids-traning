@@ -48,7 +48,7 @@ export function auditPracticeReview(Component, observe, violated, corpus) {
   });
 
   check('authored retry guidance is staged, read-only and covered by the reading audit',app=>{
-    for(let grade=4;grade<=9;grade++){
+    for(let grade=4;grade<=12;grade++){
       const p=learner(app,grade);
       for(const u of app.curriculumCatalog().filter(u=>u.grade===grade&&u.questions.length)){
         for(const item of u.questions){
@@ -73,7 +73,7 @@ export function auditPracticeReview(Component, observe, violated, corpus) {
   // A controlled comparison changes only the pending review queue. For each
   // authored item with a peer, hold stage, last question and exposure constant.
   // Isolated examples are counted separately, never as successes.
-  for(let grade=4;grade<=9;grade++)check('grade '+grade+' selects a different item for the missed skill',app=>{
+  for(let grade=4;grade<=12;grade++)check('grade '+grade+' selects a different item for the missed skill',app=>{
     const p=learner(app,grade);
     let eligible=0,matched=0,rotation=0,total=0;
     for(const unit of app.curriculumCatalog().filter(u=>u.grade===grade&&u.questions.length)){
@@ -138,7 +138,7 @@ export function auditPracticeReview(Component, observe, violated, corpus) {
     observe('grade '+grade+' fresh punctuation practice '+matched+'/90 vs random first draw '+control,matched);
   });
 
-  for(let grade=1;grade<=9;grade++)check('grade '+grade+' resumes a due skill and confirms it the next day',app=>{
+  for(let grade=1;grade<=12;grade++)check('grade '+grade+' resumes a due skill and confirms it the next day',app=>{
     const p=learner(app,grade);
     const u=app.curriculumCatalog().find(unit=>unit.grade===grade&&(grade<=3?unit.topicId==='bun':unit.questions.length));
     const id=u.id,stat=p.unitStats[id],stage=app.unitStages(u)[0];

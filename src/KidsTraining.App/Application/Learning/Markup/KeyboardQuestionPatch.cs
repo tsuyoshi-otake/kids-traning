@@ -58,8 +58,16 @@ internal static partial class LearningMarkupPatcher
     private static string BuildKeyboardMethodsScript()
     {
         return """
-pickKeyboard(p){const stage=this.topicStage(p,'keyboard'),make=(answer,kana,alternatives=[])=>({topic:'keyboard',mode:'type',kana:kana,prompt:kana||answer,answer:answer,acceptedAnswers:[answer].concat(alternatives),explanation:kana?'「'+kana+'」は ローマじで「'+answer+'」。':'「'+answer+'」の キーを おそう。'}),word=pool=>()=>{const item=pool[this.rand(0,pool.length-1)];return make(item[0],item[1],item.slice(2));},letters='abcdefghijklmnopqrstuvwxyz';const buckets=[
-    [()=>make(letters.charAt(this.rand(0,letters.length-1)),'')],
+pickKeyboard(p){const stage=this.topicStage(p,'keyboard'),make=(answer,kana,alternatives=[])=>({topic:'keyboard',mode:'type',kana:kana,prompt:kana||answer,answer:answer,acceptedAnswers:[answer].concat(alternatives),explanation:kana?'「'+kana+'」は ローマじで「'+answer+'」。':'「'+answer+'」の キーを おそう。'}),word=pool=>()=>{
+    const focused=this.practiceCandidates(p,pool,item=>({topic:'keyboard',kana:item[1]}));
+    const eligible=focused.length?focused:pool,item=eligible[this.rand(0,eligible.length-1)];
+    return make(item[0],item[1],item.slice(2));
+  },letters='abcdefghijklmnopqrstuvwxyz';const buckets=[
+    [()=>{
+      const focused=p._practiceFocus&&this.practiceCandidates(p,[...letters],prompt=>({topic:'keyboard',prompt}));
+      const eligible=focused?.length?focused:letters;
+      return make(eligible[this.rand(0,eligible.length-1)],'');
+    }],
     [word([['te','て'],['me','め'],['ha','は'],['hi','ひ'],['ki','き'],['ka','か'],['yu','ゆ'],['ho','ほ'],['wa','わ'],['mi','み'],['su','す'],['to','と'],['ta','た'],['ni','に'],['ne','ね'],['ya','や'],['ko','こ'],['na','な'],['shi','し','si'],['chi','ち','ti'],['tsu','つ','tu'],['fu','ふ','hu']])],
     [word([['inu','いぬ'],['kao','かお'],['aka','あか'],['ike','いけ'],['uta','うた'],['ame','あめ'],['umi','うみ'],['eki','えき'],['oka','おか'],['uma','うま'],['kai','かい'],['ari','あり'],['ito','いと'],['asa','あさ'],['isu','いす']])],
     [word([['neko','ねこ'],['sora','そら'],['yama','やま'],['kasa','かさ'],['kani','かに'],['kame','かめ'],['momo','もも'],['mimi','みみ'],['hana','はな'],['tori','とり'],['kuma','くま'],['buta','ぶた'],['tako','たこ'],['yuki','ゆき'],['kaze','かぜ'],['niwa','にわ'],['hako','はこ'],['mado','まど'],['yubi','ゆび']])],

@@ -4,9 +4,11 @@ internal static partial class LearningMarkupPatcher
 {
     private const string ShapeActivityScript = """
   shapeActivity(q,step){
-    if(!q||q.topic!=='shape'||![1,2,3].includes(q.grade))return null;
-    const kind=q.figureKind,first=q.grade===1;
-    const polygons=['triangle','square','rectangle','rightTriangle','quadrilateral','equilateral','isosceles'];
+    if(!q||q.topic!=='shape'||![1,2,3,4].includes(q.grade))return null;
+    const upper=['parallel','trapezoid','rhombus'];
+    const kind=q.grade===4?q.diagram?.kind:q.figureKind,first=q.grade===1;
+    if(q.grade===4&&!upper.includes(kind))return null;
+    const polygons=['triangle','square','rectangle','rightTriangle','quadrilateral','equilateral','isosceles',...upper];
     if(!polygons.includes(kind)&&!['join','circle','center','compass','angle','rightAngle'].includes(kind))return null;
 
     const h=React.createElement,ink='#285273',teal='#007c74',orange='#ce5512',mint='#c7f2e6',gold='#ffda89';
@@ -35,18 +37,18 @@ internal static partial class LearningMarkupPatcher
         style:{display:'block',width:'100%',height:'auto'}},...marks)
     });
 
-    // step = orientation * 16 + activity phase. Turning the figure preserves the
+    // step = orientation * 64 + activity phase. Turning the figure preserves the
     // selected side, vertex, comparison or fold. Only the geometry rotates.
-    const rotatable=['square','rectangle','rightTriangle','triangle'].includes(kind);
+    const rotatable=polygons.includes(kind);
     const turns=[-20,0,20,90],initial=turns.includes(q.turnDegrees)?q.turnDegrees:0;
-    const orientation=rotatable?Math.floor(step/16)%turns.length:0;
-    const phaseStep=rotatable?step%16:step;
+    const orientation=rotatable?Math.floor(step/64)%turns.length:0;
+    const phaseStep=rotatable?step%64:step;
     const degrees=rotatable?turns[(turns.indexOf(initial)+orientation)%turns.length]:0;
     const cos=Math.cos(degrees*Math.PI/180),sin=Math.sin(degrees*Math.PI/180);
     const controls=actions=>{
       if(!rotatable)return actions;
-      const buttons=actions.map(action=>({...action,step:orientation*16+action.step}));
-      buttons.push({label:'まわす',step:(orientation+1)%turns.length*16+phaseStep});
+      const buttons=actions.map(action=>({...action,step:orientation*64+action.step}));
+      buttons.push({label:'まわす',step:(orientation+1)%turns.length*64+phaseStep});
       if(orientation)buttons.push({label:'むきを もどす',step:phaseStep});
       return buttons;
     };
@@ -168,22 +170,31 @@ internal static partial class LearningMarkupPatcher
     const triangle=kind==='triangle'||kind==='rightTriangle';
     const scale=measured?fit(width,height,290,136):fit(width,height,312,triangle?156:178);
     const dx=width*scale/2,dy=height*scale/2;
-    const points={
-      triangle:[[220-17*scale,120-dy],[220-dx,120+dy],[220+dx,120+dy]],
-      quadrilateral:[[161,34],[347,74],[286,196],[96,196]],
-      rightTriangle:[[220-dx,120-dy],[220-dx,120+dy],[220+dx,120+dy]],
-      equilateral:[[220,33],[320,33+100*Math.sqrt(3)],[120,33+100*Math.sqrt(3)]],
-      isosceles:[[220,32],[284,201],[156,201]]
-    }[kind]||[[220-dx,120-dy],[220+dx,120-dy],[220+dx,120+dy],[220-dx,120+dy]];
+    const outline={
+      quadrilateral:[[-59,-81],[127,-41],[66,81],[-124,81]],
+      equilateral:[[0,-50*Math.sqrt(3)],[100,50*Math.sqrt(3)],[-100,50*Math.sqrt(3)]],
+      isosceles:[[0,-84.5],[64,84.5],[-64,84.5]],
+      parallel:[[-56,-56],[117,-56],[56,56],[-117,56]],
+      trapezoid:[[-56,-56],[61,-56],[56,56],[-117,56]],
+      rhombus:[[0,-73],[115,0],[0,73],[-115,0]]
+    }[kind];
+    const outlineScale=outline?fit(2*Math.max(...outline.map(p=>Math.abs(p[0]))),2*Math.max(...outline.map(p=>Math.abs(p[1]))),302,150):1;
+    const points=outline?outline.map(([x,y])=>[220+x*outlineScale,120+y*outlineScale]):
+      kind==='triangle'?[[220-17*scale,120-dy],[220-dx,120+dy],[220+dx,120+dy]]:
+      kind==='rightTriangle'?[[220-dx,120-dy],[220-dx,120+dy],[220+dx,120+dy]]:
+      [[220-dx,120-dy],[220+dx,120-dy],[220+dx,120+dy],[220-dx,120+dy]];
     const n=points.length,rect=kind==='rectangle'||kind==='square';
     const sides=phaseStep>n&&phaseStep<=2*n,vertices=phaseStep>0&&phaseStep<=n;
     const visited=sides?phaseStep-n:vertices?phaseStep:0;
     const comparing=rect&&phaseStep===2*n+1,checking=rotatable&&phaseStep===2*n+2;
-    const paper=phaseStep>=2*n+3&&phaseStep<=3*n+2?phaseStep-2*n-3:-1;
+    const pick=this.polygonSelection(points,phaseStep,orientation,degrees,q.grade);
+    const paper=phaseStep>=2*n+3&&phaseStep<=3*n+2?phaseStep-2*n-3:first?-1:pick.vertex;
+    const hasRight=rect||kind==='rightTriangle';
     polygon(points);
     points.forEach((a,i)=>{
       const b=points[(i+1)%n],active=i===visited-1;
       if(sides&&i<visited)line(a,b,active?orange:teal,active?9:7);
+      if(i===pick.edge||i===pick.other)line(a,b,i===pick.edge?orange:teal,10);
       if(comparing){
         const pair=kind==='rectangle'&&i%2===1;
         line(a,b,pair?orange:teal,7);
@@ -211,7 +222,7 @@ internal static partial class LearningMarkupPatcher
       dot(point,6,orange,'white');
     }
     if(!checking&&!comparing&&paper<0)points.forEach((p,i)=>{
-      const active=vertices&&i===visited-1;
+      const active=(vertices&&i===visited-1)||pick.vertex===i;
       if(active)dot(p,16,gold);
       dot(p,active?10:sides?5:7,active?orange:vertices&&i<visited?teal:ink,'white');
     });
@@ -226,14 +237,16 @@ internal static partial class LearningMarkupPatcher
       lengthLabel([220+(x-220)*cos-(y-120)*sin+nx*offset,120+(x-220)*sin+(y-120)*cos+ny*offset],i%2?height:width);
     });
     const vertexName=first?'かど':'ちょう点';
-    let guide=first?'かどは どこかな？ へんは どこかな？':'まっすぐな せんが「へん」。へんが つながる 点が「ちょう点」だよ。';
-    if(paper>=0)guide='黄色い 紙の すみが、両方の へんに ぴったり 合うと 直角だよ。つぎの かども ためそう。';
+    let guide=first?'かどの てんや、へんの せんを おして みよう。':'まっすぐな せんが「へん」。へんが つながる 点が「ちょう点」。おして みよう。';
+    if(pick.guide)guide=pick.guide;
+    else if(paper>=0)guide='黄色い 紙の すみが、両方の へんに ぴったり 合うと 直角だよ。つぎの かども ためそう。';
     else if(comparing)guide='同じ しるしは 同じ 長さ。となりの へんと むかいの へんを くらべよう。';
-    else if(checking)guide=kind==='triangle'?'しるしが つかないね。どの かども 紙の すみと ずれることを たしかめよう。':'紙の すみと ぴったり あう かどに、小さな しかくの しるしが つくよ。';
+    else if(checking)guide=!hasRight?'しるしが つかないね。どの かども 紙の すみと ずれることを たしかめよう。':'紙の すみと ぴったり あう かどに、小さな しかくの しるしが つくよ。';
     else if(vertices)guide='オレンジの 点が '+vertexName+'。ひとつずつ かぞえよう。';
     else if(sides)guide=measured?'ひとまわり するまで、とおった へんの 長さを たそう。':'点と 点を つなぐ オレンジの せんが へんだよ。';
-    else if(measured)guide='へんを たどって、まわりの 長さを しらべよう。';
-    else if(kind==='equilateral'||kind==='isosceles')guide='同じ しるしの へんを さがそう。長さを くらべてみよう。';
+    else if(measured)guide='へんを おして 長さを くらべよう。ひとまわりで どれだけかな？';
+    else if(kind==='equilateral'||kind==='isosceles')guide='同じ しるしの へんを 2つ おして、長さを くらべよう。';
+    else if(q.grade===4)guide='向かい合う辺を2つおして、長さと平行なところをしらべよう。';
     const actions=[
       {label:vertexName+'を たどる',step:vertices?visited%n+1:1,selected:vertices},
       {label:'へんを たどる',step:n+(sides?visited%n:0)+1,selected:sides}
@@ -242,9 +255,10 @@ internal static partial class LearningMarkupPatcher
     if(!first&&!measured&&rotatable)actions.push({label:paper<0?'紙の すみを あてる':'つぎの かど',step:2*n+3+(paper+1)%n,selected:paper>=0});
     if(!first&&rotatable)actions.push({label:'直角を さがす',step:2*n+2,selected:checking});
     const description=paper>=0?(paper+1)+'番目のかどに紙のすみを重ねた。'+(rect||kind==='rightTriangle'&&paper===1?'両方のへんに合う。':'片方だけが合う。'):comparing?(kind==='square'?'すべての へんに 1本の しるし。':'1本と 2本の しるしが こうごに ついた へん。'):
-      checking?(kind==='triangle'?'どの かどにも しるしが ない。':rect?'すべての かどに 四角の しるし。':'1つの かどに 四角の しるし。'):
+      checking?(!hasRight?'どの かどにも しるしが ない。':rect?'すべての かどに 四角の しるし。':'1つの かどに 四角の しるし。'):
       visited?(sides?'へん':vertexName)+'を '+visited+'つ たどったよ。':'まっすぐな せんで かこまれた かたち。';
-    return result(measured?'まわりを たどろう':'かたちを しらべよう',guide,description,controls(actions));
+    return {...result(measured?'まわりを たどろう':'かたちを しらべよう',guide,description,controls(actions)),
+      targets:pick.targets,comparison:pick.comparison};
   }
 """;
 }

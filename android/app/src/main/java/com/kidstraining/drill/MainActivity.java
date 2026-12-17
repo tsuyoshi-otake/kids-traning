@@ -7,9 +7,13 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
+import android.util.Log;
 import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -18,6 +22,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import java.util.Locale;
+import java.util.Set;
 
 public class MainActivity extends Activity {
     static final String PREFS_NAME = "kt_settings";
@@ -28,7 +33,7 @@ public class MainActivity extends Activity {
     // The drill flow is a single-page app: Android back should step out of the
     // current drill screen the same way the on-screen やめる/もどる buttons do.
     private static final String BACK_STEP_SCRIPT =
-        "(function(){var b=document.querySelector('.kt-drill-quit');if(b){b.click();return true;}"
+        "(function(){if(document.querySelector('.kt-save-error'))return true;var b=document.querySelector('.kt-drill-quit');if(b){b.click();return true;}"
         + "b=document.querySelector('.kt-drill-mode-back');if(b){b.click();return true;}"
         + "b=document.querySelector('.kt-drill-back');if(b){b.click();return true;}"
         + "b=document.querySelector('.kt-mobile-back');if(b){b.click();return true;}"
@@ -36,11 +41,15 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private SharedPreferences prefs;
-    // Japanese text-to-speech for the drill's correct answers (issue #105). The bridge reads it
-    // from the JavaScript thread, so both fields are volatile; ttsReady stays false until the
-    // engine has a Japanese voice, and the page then simply shows the answer without reading it.
-    private volatile TextToSpeech tts;
-    private volatile boolean ttsReady;
+    // Choose the rate on every request, including the next normal reading.
+    // Both clients share one active reading.
+    private final Handler speechHandler = new Handler(Looper.getMainLooper());
+    private final Object speechLock = new Object();
+    private final SpeechChannel japanese = new SpeechChannel(Locale.JAPAN);
+    private final SpeechChannel english = new SpeechChannel(Locale.US);
+    private SpeechChannel speaking;
+    private String pageSpeechId;
+    private long speechSequence;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -57,7 +66,8 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient());
         webView.addJavascriptInterface(new AndroidBridge(), "KtAndroid");
         setContentView(webView);
-        startSpeech();
+        japanese.start();
+        english.start();
 
         if (prefs.getBoolean(PREF_AUTO_LAUNCH, false)) {
             startAutoLaunchService();
@@ -69,42 +79,142 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void startSpeech() {
-        tts = new TextToSpeech(this, status -> {
-            TextToSpeech engine = tts;
-            if (status != TextToSpeech.SUCCESS || engine == null) {
-                return;
+    private final class SpeechChannel {
+        private final Locale preferred;
+        private TextToSpeech engine;
+        private boolean ready;
+
+        SpeechChannel(Locale preferred) {
+            this.preferred = preferred;
+        }
+
+        void start() {
+            try {
+                // Even a synchronous initialization callback must see the assigned client.
+                engine = new TextToSpeech(MainActivity.this,
+                    status -> speechHandler.post(() -> initialize(status)));
+            } catch (RuntimeException unavailable) {
+                engine = null;
             }
-            engine.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                @Override
-                public void onStart(String utteranceId) {
-                }
+        }
 
-                @Override
-                public void onDone(String utteranceId) {
-                    notifySpeechEnd(utteranceId);
+        private void initialize(int status) {
+            synchronized (speechLock) {
+                if (status != TextToSpeech.SUCCESS || engine == null) return;
+                try {
+                    if (this == japanese) {
+                        // Keep the existing Japanese engine's language selection policy.
+                        if (engine.setLanguage(preferred) < TextToSpeech.LANG_AVAILABLE) return;
+                    } else {
+                        Voice voice = installedVoice();
+                        if (voice == null || engine.setVoice(voice) != TextToSpeech.SUCCESS) return;
+                    }
+                    ready = engine.setOnUtteranceProgressListener(speechListener) == TextToSpeech.SUCCESS;
+                } catch (RuntimeException unavailable) {
+                    ready = false;
                 }
+            }
+        }
 
-                @Override
-                public void onError(String utteranceId) {
-                    notifySpeechEnd(utteranceId);
+        private Voice installedVoice() {
+            Set<Voice> voices = engine.getVoices();
+            if (voices == null) return null;
+            Voice current = engine.getVoice();
+            Voice best = null;
+            int bestRank = -1;
+            for (Voice voice : voices) {
+                if (voice == null || voice.getLocale() == null || voice.isNetworkConnectionRequired()
+                        || !preferred.getLanguage().equals(voice.getLocale().getLanguage())
+                        || voice.getFeatures() == null
+                        || voice.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) {
+                    continue;
                 }
-            });
-            int result = engine.setLanguage(Locale.JAPAN);
-            ttsReady = result != TextToSpeech.LANG_MISSING_DATA && result != TextToSpeech.LANG_NOT_SUPPORTED;
+                int rank = preferred.getCountry().equals(voice.getLocale().getCountry()) ? 2 : 0;
+                if (voice.equals(current)) rank++;
+                if (best == null || rank > bestRank || (rank == bestRank && voice.getQuality() > best.getQuality())) {
+                    best = voice;
+                    bestRank = rank;
+                }
+            }
+            return best;
+        }
+
+        void shutdown() {
+            ready = false;
+            TextToSpeech client = engine;
+            engine = null;
+            if (client == null) return;
+            try {
+                client.shutdown();
+            } catch (RuntimeException unavailable) {
+                Log.w("KidsTraining", "TTS client could not shut down cleanly");
+            }
+        }
+    }
+
+    private final UtteranceProgressListener speechListener = new UtteranceProgressListener() {
+        @Override public void onStart(String id) { }
+        @Override public void onDone(String id) { finishSpeech(id, true); }
+        @Override public void onError(String id) { finishSpeech(id, false); }
+        @Override public void onError(String id, int code) { finishSpeech(id, false); }
+        @Override public void onStop(String id, boolean interrupted) { finishSpeech(id, false); }
+    };
+
+    private boolean readAloud(SpeechChannel channel, String text, String id, boolean slow) {
+        String pageId = digitsOnly(id);
+        if (text == null || text.trim().isEmpty() || pageId.isEmpty()) return false;
+        synchronized (speechLock) {
+            if (!channel.ready || channel.engine == null) return false;
+            try {
+                if (!stopReading()) return false;
+                float normal = channel == english ? 0.85f : 0.95f;
+                if (channel.engine.setSpeechRate(slow ? 0.6f : normal) != TextToSpeech.SUCCESS) {
+                    return false;
+                }
+                String nativeId = Long.toString(++speechSequence);
+                if (channel.engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, nativeId) != TextToSpeech.SUCCESS) {
+                    return false;
+                }
+                speaking = channel;
+                pageSpeechId = pageId;
+                return true;
+            } catch (RuntimeException unavailable) {
+                return false;
+            }
+        }
+    }
+
+    // Android can report cancellation late, after the page has started another reading.
+    private void finishSpeech(String nativeId, boolean success) {
+        speechHandler.post(() -> {
+            synchronized (speechLock) {
+                if (speaking == null || !Long.toString(speechSequence).equals(nativeId)) return;
+                speaking = null;
+                notifySpeechEnd(pageSpeechId, success);
+            }
         });
     }
 
-    /** Tells the page that the reading it started with KtAndroid.speak has finished. */
-    private void notifySpeechEnd(String utteranceId) {
-        String id = digitsOnly(utteranceId);
-        if (id.isEmpty()) {
-            return;
+    private boolean stopReading() {
+        synchronized (speechLock) {
+            if (speaking == null) return true;
+            TextToSpeech client = speaking.engine;
+            speaking = null;
+            try {
+                return client.stop() == TextToSpeech.SUCCESS;
+            } catch (RuntimeException unavailable) {
+                return false;
+            } finally {
+                notifySpeechEnd(pageSpeechId, false);
+            }
         }
+    }
+
+    private void notifySpeechEnd(String id, boolean success) {
         runOnUiThread(() -> {
             if (webView != null) {
                 webView.evaluateJavascript(
-                    "window.__ktDrillSpeechEnd&&window.__ktDrillSpeechEnd('" + id + "')", null);
+                    "window.__ktDrillSpeechEnd&&window.__ktDrillSpeechEnd('" + id + "'," + success + ")", null);
             }
         });
     }
@@ -193,25 +303,26 @@ public class MainActivity extends Activity {
         }
 
         /**
-         * Reads text aloud in Japanese and returns whether it started. When it ends, the
-         * page's window.__ktDrillSpeechEnd(id) runs with the same digits-only id.
+         * The return value means queued. The callback reports whether playback completed.
          */
         @JavascriptInterface
         public boolean speak(String text, String id) {
-            TextToSpeech engine = tts;
-            String utteranceId = digitsOnly(id);
-            if (!ttsReady || engine == null || text == null || text.isEmpty() || utteranceId.isEmpty()) {
-                return false;
-            }
-            return engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId) == TextToSpeech.SUCCESS;
+            return readAloud(japanese, text, id, false);
+        }
+
+        @JavascriptInterface
+        public boolean speakJapanese(String text, String id, boolean slow) {
+            return readAloud(japanese, text, id, slow);
+        }
+
+        @JavascriptInterface
+        public boolean speakEnglish(String text, String id, boolean slow) {
+            return readAloud(english, text, id, slow);
         }
 
         @JavascriptInterface
         public void stopSpeaking() {
-            TextToSpeech engine = tts;
-            if (engine != null) {
-                engine.stop();
-            }
+            stopReading();
         }
     }
 
@@ -245,14 +356,14 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        TextToSpeech engine = tts;
-        tts = null;
-        ttsReady = false;
-        if (engine != null) {
-            engine.stop();
-            engine.shutdown();
+        WebView closingView = webView;
+        webView = null;
+        synchronized (speechLock) {
+            stopReading();
+            japanese.shutdown();
+            english.shutdown();
         }
-        webView.destroy();
+        closingView.destroy();
         super.onDestroy();
     }
 

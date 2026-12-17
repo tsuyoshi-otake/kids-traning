@@ -14,6 +14,13 @@ internal sealed class JsonParentSettingsStore : IParentPinStore, IParentLearning
     };
 
     private readonly object gate = new();
+    private readonly string? customPath;
+    private string SettingsPath => customPath ?? AppPaths.ParentSettingsPath;
+
+    public JsonParentSettingsStore(string? storagePath = null)
+    {
+        customPath = storagePath is null ? null : Path.GetFullPath(storagePath);
+    }
 
     public ParentPin Read()
     {
@@ -103,9 +110,9 @@ internal sealed class JsonParentSettingsStore : IParentPinStore, IParentLearning
         }
     }
 
-    private static StoredSettings ReadStoredOrDefault()
+    private StoredSettings ReadStoredOrDefault()
     {
-        if (!File.Exists(AppPaths.ParentSettingsPath))
+        if (!File.Exists(SettingsPath))
         {
             return StoredSettings.Default;
         }
@@ -113,7 +120,7 @@ internal sealed class JsonParentSettingsStore : IParentPinStore, IParentLearning
         try
         {
             return JsonSerializer.Deserialize<StoredSettings>(
-                    File.ReadAllText(AppPaths.ParentSettingsPath),
+                    File.ReadAllText(SettingsPath),
                     JsonOptions) ??
                 StoredSettings.Default;
         }
@@ -124,13 +131,21 @@ internal sealed class JsonParentSettingsStore : IParentPinStore, IParentLearning
         }
     }
 
-    private static void WriteStored(StoredSettings settings)
+    private void WriteStored(StoredSettings settings)
     {
-        AppPaths.EnsureRuntimeDirectories();
+        if (customPath is null)
+        {
+            AppPaths.EnsureRuntimeDirectories();
+        }
+        else
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(customPath)!);
+        }
+
         var json = JsonSerializer.Serialize(settings, JsonOptions);
-        var tempPath = AppPaths.ParentSettingsPath + ".tmp";
+        var tempPath = SettingsPath + ".tmp";
         File.WriteAllText(tempPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        File.Move(tempPath, AppPaths.ParentSettingsPath, overwrite: true);
+        File.Move(tempPath, SettingsPath, overwrite: true);
     }
 
     private sealed record StoredSettings(

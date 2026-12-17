@@ -61,6 +61,7 @@ internal static partial class LearningMarkupPatcher
   targetShortfall(s){if(this.targetGoalMet(s))return 0;return Math.max(1,this.targetNeeded(s)-(Number(s&&s.targetIndependent)||0));}
   topicLabelOf(key){
     const unit=this.curriculumUnit(key),topic=this.topics[unit?unit.topicId:key];
+    if(unit?.grade>=10)return unit.label.replace(/^高校[1-3]年 +/,'');
     return topic&&topic.label?topic.label:'きょうの めあて';
   }
   questionRoleLabel(q,s){
@@ -75,6 +76,7 @@ internal static partial class LearningMarkupPatcher
   plannedTargetQuota(){return Math.max(this.targetGoalMinimum(),Math.floor(this.total()*.25));}
   missionTargetText(p){
     const first=this.nextCurriculumTopic(p),needed=Math.ceil(this.plannedTargetQuota()*this.targetGoalRatio());
+    if(this.curriculumUnit(first)?.grade>=10)return '「'+this.topicLabelOf(first)+'」で、初回正解を'+needed+'問目指そう。';
     return '「'+this.topicLabelOf(first)+'」が めあて。'+needed+'もん、1かいめで せいかいしよう';
   }
   scoreShortfall(s){return Math.max(0,this.passLine()-(Number(s&&s.correct)||0));}

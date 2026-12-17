@@ -10,7 +10,13 @@ internal sealed record LearningSessionSettings(
     public const int MaximumQuestionCount = 50;
     public const int MinimumPassLine = 1;
     public const int MinimumSchoolGrade = 1;
-    public const int MaximumSchoolGrade = 9;
+    public const int MaximumSchoolGrade = 12;
+
+    public static IEnumerable<int> SchoolGrades =>
+        Enumerable.Range(MinimumSchoolGrade, MaximumSchoolGrade - MinimumSchoolGrade + 1);
+
+    public static string SchoolGradeRange =>
+        $"{FormatSchoolGrade(MinimumSchoolGrade)}〜{FormatSchoolGrade(MaximumSchoolGrade)}";
 
     // 23/30 keeps the pass ratio near the long-standing 15/20 (75%) default.
     public static LearningSessionSettings Default { get; } = new(30, 23, 1, false);
@@ -30,6 +36,11 @@ internal sealed record LearningSessionSettings(
     public static string FormatSchoolGrade(int schoolGrade)
     {
         var grade = Math.Clamp(schoolGrade, MinimumSchoolGrade, MaximumSchoolGrade);
-        return grade <= 6 ? $"小学{grade}年" : $"中学{grade - 6}年";
+        return grade switch
+        {
+            <= 6 => $"小学{grade}年",
+            <= 9 => $"中学{grade - 6}年",
+            _ => $"高校{grade - 9}年",
+        };
     }
 }

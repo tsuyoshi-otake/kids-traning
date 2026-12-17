@@ -4,13 +4,14 @@ internal static partial class LearningMarkupPatcher
 {
     // Both views draw from the numbers and geometry stored on the question.
     // Only the worked example adds the construction, result or counted interval.
-    private const string LearningDiagramScript = """
+    private const string LearningDiagramScript = HighMathIllustrationScript + "\n" + """
   workedDiagram(q){
     if(q.isClock)return this.clockDiagram(q,true);
     if(q.interval)return this.intervalDiagram(q.interval);
     if(q.figureKind)return this.shapeDiagram(q,true);
     if(q.diagram)return this.upperMathDiagram(q,true);
-    if(q.figure&&q.grade>=4&&q.grade<=6)return this.dataFigureView(q.figure);
+    if(q.figure&&q.grade>=4)return this.dataFigureView(q.figure);
+    if(q.grade>=10)return this.highMathIllustration(q);
     return null;
   }
 

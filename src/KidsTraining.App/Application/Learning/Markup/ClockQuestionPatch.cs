@@ -17,7 +17,7 @@ internal static partial class LearningMarkupPatcher
       '12 から ながい はりまで、5ふんずつ かぞえると '+count+'。';
     return hour+reading+'だから '+a+'。';
   }
-  pickTimeUnits(g){const eh=this.rand(1,10),em=[5,10,15,20][this.rand(0,3)],ed=[10,20,30][this.rand(0,2)];const elapsed=[eh+'時'+em+'分 の '+ed+'分後は？',eh+'時'+(em+ed)+'分',[eh+'時'+em+'分',(eh+1)+'時'+em+'分',eh+'時'+(em+ed-5)+'分'],em+'分に '+ed+'分を たすと '+(em+ed)+'分。'];
+  pickTimeUnits(g,p){const eh=this.rand(1,10),em=[5,10,15,20][this.rand(0,3)],ed=[10,20,30][this.rand(0,2)];const elapsed=[eh+'時'+em+'分 の '+ed+'分後は？',eh+'時'+(em+ed)+'分',[eh+'時'+em+'分',(eh+1)+'時'+em+'分',eh+'時'+(em+ed-5)+'分'],em+'分に '+ed+'分を たすと '+(em+ed)+'分。'];
     // No.7-8: なん分まえ・経過時間・午前と午後。
     const bh=this.rand(1,10),bm=[25,30,40,50][this.rand(0,3)],bd=[10,15,20][this.rand(0,2)];
     const before=[bh+'時'+bm+'分 の '+bd+'分前は？',bh+'時'+(bm-bd)+'分',[bh+'時'+bm+'分',(bh+1)+'時'+(bm-bd)+'分',bh+'時'+(bm-bd+5)+'分'],'まえに もどるから、'+bm+'−'+bd+'='+(bm-bd)+'分。だから '+bh+'時'+(bm-bd)+'分。','minutes-before'];
@@ -49,12 +49,23 @@ internal static partial class LearningMarkupPatcher
     ['ごぜん は 何時間？','12時間',['10時間','24時間','6時間'],'ごぜんは 12時間、ごごも 12時間。'],
     elapsed,
     ...(g>=2?[before,hoursElapsed,minsElapsed,crossHour,convert,hourShift]:[])
-  ];const it=L[this.rand(0,L.length-1)];return{topic:'clock',mode:'choices',subtype:it[4],interval:it[5],prompt:it[0],answer:it[1],choices:this.pick4(it[1],it[2]),explanation:it[3]};}
+  ];
+  const matches=this.practiceCandidates(p,L,row=>({topic:'clock',prompt:row[0],subtype:row[4],interval:row[5]}));
+  if(p?._practiceFocus&&!matches.length)return null;
+  const eligible=matches.length?matches:L,it=eligible[this.rand(0,eligible.length-1)];
+  return{topic:'clock',mode:'choices',subtype:it[4],interval:it[5],prompt:it[0],answer:it[1],choices:this.pick4(it[1],it[2]),explanation:it[3]};}
   pickWeekday(stage){const days=['月曜日','火曜日','水曜日','木曜日','金曜日','土曜日','日曜日'],short=['月','火','水','木','金','土','日'],base=this.rand(0,6),direction=stage===2&&Math.random()<.5?-1:1,steps=stage<=2?1:(stage<=4?this.rand(2,3):[4,5,6,8,9,10][this.rand(0,5)]),answerIndex=(base+direction*steps%7+7)%7,answer=days[answerIndex],pool=days.filter(x=>x!==answer);let prompt,explanation;if(stage<=1){prompt=days[base]+' の つぎの ようびは？';explanation=days[base]+' の つぎは '+answer+'。';}else if(stage===2&&direction<0){prompt=days[base]+' の まえの ようびは？';explanation=days[base]+' の まえは '+answer+'。';}else{prompt=days[base]+' の '+steps+'日'+(direction<0?'まえ':'あと')+'は 何曜日？';explanation=days[base]+' から '+steps+'日 すすもう。'+Array.from({length:steps+1},(_,i)=>short[(base+i)%7]).join('→')+'。だから '+answer+'。';}return{topic:'clock',mode:'choices',subtype:'weekday',prompt:prompt,answer:answer,choices:this.pick4(answer,pool),explanation:explanation};}
   pickClock(p){
     const g=this.effectiveGrade(p),stage=this.topicStage(p,'clock');
-    if(Math.random()<(stage>=3?.3:.2))return this.pickWeekday(stage);
     const timeChance=stage>=5?.7:stage===4?.35:g>=3&&stage===3?.2:0;
+    if(p._practiceFocus){
+      if(this.practiceCode({topic:'clock',subtype:'weekday'})===p._practiceFocus)return this.pickWeekday(stage);
+      if(g>=2&&timeChance){
+        const focused=this.pickTimeUnits(g,p);
+        if(focused)return focused;
+      }
+    }
+    if(Math.random()<(stage>=3?.3:.2))return this.pickWeekday(stage);
     if(g>=2&&timeChance&&Math.random()<timeChance)return this.pickTimeUnits(g);
     const hourStr=x=>((x-1+12)%12+1)+'じ';
     const kinds=stage<=1?(g===1?['hour']:['hour','half']):stage===2?['hour','half','half']:
@@ -218,7 +229,7 @@ internal static partial class LearningMarkupPatcher
     Q.push(()=>{const k=this.rand(1,9);return mc('1kg'+(k*100)+'g は 何g？',(1000+k*100)+'g',[(100+k*100)+'g',(k*100)+'g',(1000+k*10)+'g'],'1kg = 1000g。あわせて '+(1000+k*100)+'g。');});
     Q.push(()=>{const x=this.rand(2,7)*100,y=1000-x;return mc(x+'g + '+y+'g は 何kg？','1kg',['2kg','10kg','100g'],x+'g + '+y+'g = 1000g = 1kg。');});
     }
-    return Q[this.rand(0,Q.length-1)]();}
+    return this.practiceVariant(p,Q);}
   pickKazu(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'kazu');const mc=(pr,ans,pool,ex)=>({topic:'kazu',mode:'choices',prompt:pr,answer:''+ans,choices:this.pick4(''+ans,pool.map(String)),explanation:ex});const cmp=(a,b)=>{const lo=Math.min(a,b),hi=Math.max(a,b),span=Math.max(4,hi-lo),vals=[a,b];let guard=0;while(vals.length<4&&guard++<50){const v=this.rand(Math.max(0,lo-span),hi+span);if(vals.indexOf(v)<0)vals.push(v);}let extra=hi+1;while(vals.length<4){if(vals.indexOf(extra)<0)vals.push(extra);extra++;}const shown=this.shuffle(vals.slice()),ans=Math.max.apply(null,vals);return{topic:'kazu',mode:'choices',prompt:'いちばん 大きい かずは？ '+shown.join('・'),answer:''+ans,choices:shown.map(String),explanation:'くらべると '+ans+' が いちばん 大きい。'};},count=(n,pr)=>({topic:'kazu',mode:'choices',isCount:true,count:n,prompt:pr||'まるは いくつ？',answer:''+n,choices:this.pick4(''+n,[n+1,Math.max(0,n-1),n+2].map(String)),explanation:'1つずつ かぞえると '+n+'こ。'});if(g<=1){const buckets=[
     [()=>count(this.rand(1,10)),()=>{const n=this.rand(4,8),pos=this.rand(1,n),dir=Math.random()<0.5?'ひだり':'みぎ';const pool=[pos-1,pos+1,n-pos+1,pos+2,pos-2,n,1].filter(v=>v>=1&&v<=n&&v!==pos).map(v=>v+'ばんめ');return{topic:'kazu',mode:'choices',isOrder:true,oc:n,op:pos,od:dir,prompt:'オレンジの ますは '+dir+'から なんばんめ？',answer:pos+'ばんめ',choices:this.pick4(pos+'ばんめ',pool),explanation:dir+'から かぞえて '+pos+'ばんめ。'};},()=>{const start=this.rand(0,5),answer=start+2;return{...mc(start+'、'+(start+1)+'、□、'+(start+3)+'　□は？',answer,[answer-1,answer+1,answer+2],'1ずつ ふえる ならび。□は '+answer+'。'),subtype:'number-sequence'};}],
     [()=>{const total=this.rand(3,10),a=this.rand(1,total-1),b=total-a;return mc(total+'は '+a+'と いくつ？',b,[a,total,b+1,Math.max(0,b-1),total+1],a+'と '+b+'で '+total+'。');},()=>{const a=this.rand(1,8),b=this.rand(1,10-a);return count(a+b,a+'こと '+b+'こを あわせると？');},()=>{const a=this.rand(1,8),b=this.rand(1,10-a),total=a+b;return{...mc(a+'と '+b+'で いくつ？',total,[Math.abs(a-b),total+1,Math.max(0,total-1)],a+'と '+b+'を あわせて '+total+'。'),subtype:'number-compose'};}],
@@ -399,7 +410,7 @@ internal static partial class LearningMarkupPatcher
     if((g===2&&stage<=3)||(g>=3&&stage>=2)){
       Q.push(()=>sq('紙を おり、おり目を ぴったり かさねて もう 1かい おると、できる かどを なんと いう？','直角',['へん','直線','三角形'],'おり目と おり目が 作る かどは 直角。三角じょうぎの 直角と かさなるよ。','rightAngle'));
     }
-    return Q[this.rand(0,Q.length-1)]();}
+    return this.practiceVariant(p,Q);}
   pickDiv(p){const stage=this.topicStage(p,'div'),exact=(d,q0)=>{const n=d*q0;return{topic:'div',mode:'choices',op:'div',d:d,q0:q0,n:n,prompt:n+' ÷ '+d,answer:''+q0,choices:this.pick4(''+q0,[q0+1,Math.max(1,q0-1),q0+2,q0+3,d,d+1].map(String)),explanation:d+'×'+q0+'='+n+' だから '+n+'÷'+d+'='+q0+'。'};},share=()=>{const people=this.rand(2,5),each=this.rand(2,6),n=people*each;return{topic:'div',mode:'choices',op:'div',d:people,q0:each,n:n,prompt:n+'この あめを '+people+'人に おなじかずずつ わけると、1人ぶんは？',answer:''+each,choices:this.pick4(''+each,[each+1,Math.max(1,each-1),people,n].map(String)),explanation:'1人に '+each+'こずつ わけると '+each+'×'+people+'='+n+'。だから '+n+'÷'+people+'='+each+' で、1人ぶんは '+each+'こ。'};},group=()=>{const groups=this.rand(2,5),each=this.rand(2,6),n=groups*each;return{topic:'div',mode:'choices',op:'div',d:each,q0:groups,byGroup:true,n:n,prompt:n+'この あめを '+each+'こずつ ふくろに いれると、何ふくろ？',answer:''+groups,choices:this.pick4(''+groups,[groups+1,Math.max(1,groups-1),each,n].map(String)),explanation:'1ふくろ '+each+'こ。'+each+'×'+groups+'='+n+' だから、'+n+'÷'+each+'='+groups+'。'+groups+'ふくろに なるよ。'};};const buckets=[
     [share,group],
     [()=>exact([2,3,4][this.rand(0,2)],this.rand(1,5)),()=>{const people=this.rand(2,5),each=this.rand(2,6),n=people*each,split=Math.random()<.5,ans=split?'1人ぶんの こすう':'わけられる 人数';return{topic:'div',mode:'choices',prompt:(split?(n+'この あめを '+people+'人に おなじかずずつ わけます。'):(n+'この あめを 1人に '+each+'こずつ わけます。'))+'もとめるのは どれ？',answer:ans,choices:this.pick4(ans,['1人ぶんの こすう','わけられる 人数','ぜんぶの こすう','のこりの こすう'].filter(x=>x!==ans)),explanation:split?('人数で わけるから '+n+'÷'+people+'。1人ぶんの こすうが わかるよ。'):('1人ぶんの こすうで わけるから '+n+'÷'+each+'。なん人に わけられるかが わかるよ。')};}],
@@ -576,7 +587,7 @@ internal static partial class LearningMarkupPatcher
     if(this.topicComplete(p,'div'))Q.push(()=>{const d=this.rand(2,9),q0=this.rand(2,9);return{topic:'story',mode:'num',prompt:(d*q0)+it[1]+'の '+it[0]+'を '+d+'人で 同じ数ずつ 分けると 1人分は なん'+it[1]+'？',answer:''+q0,explanation:'分ける ときは わりざん。'+(d*q0)+'÷'+d+'='+q0+'。'};});
     }
     if(stage>=5)Q.push(()=>{const a=this.rand(8,18),b=this.rand(3,9),c=this.rand(2,Math.min(8,a+b-1)),ans=a+b-c;return{topic:'story',mode:'num',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' もらって、'+c+it[1]+' つかった。のこりは？',answer:''+ans,explanation:a+'+'+b+'='+(a+b)+'、'+(a+b)+'−'+c+'='+ans+'。'};});
-    return Q[this.rand(0,Q.length-1)]();}
+    return this.practiceVariant(p,Q);}
 """ + BuildSupplementalMathScript();
     }
 

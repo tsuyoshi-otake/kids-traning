@@ -177,7 +177,10 @@ if ($traySource -notmatch "ParentControlServer" -or $traySource -notmatch "保�
 if ($parentSource -notmatch "TcpListener" -or $parentSource -notmatch "IPAddress.Any" -or $parentSource -notmatch "DefaultPort = 44567" -or $parentSource -notmatch "IsAllowedRemoteAddress" -or $parentSource -notmatch "Kids Training 保護者画面" -or $parentSource -notmatch "/api/start" -or $parentSource -notmatch "/api/return" -or $parentSource -notmatch "/api/password" -or $parentSource -notmatch "パスワードを変更") {
     throw "Parent control server must listen on LAN and expose start/return/password controls"
 }
-if ($parentSettingsSource -notmatch "parentPassword" -or $parentSettingsSource -notmatch "ParentPasswordService" -or $parentSettingsSource -notmatch "ParentPin.TryCreate" -or $parentSettingsSource -notmatch "File.Move\(tempPath, AppPaths.ParentSettingsPath, overwrite: true\)") {
+if ($parentSettingsSource -notmatch "parentPassword" -or $parentSettingsSource -notmatch "ParentPasswordService" -or $parentSettingsSource -notmatch "ParentPin.TryCreate" -or
+    $parentSettingsSource -notmatch 'SettingsPath => customPath \?\? AppPaths\.ParentSettingsPath;' -or
+    $parentSettingsSource -notmatch 'var tempPath = SettingsPath \+ "\.tmp";' -or
+    $parentSettingsSource -notmatch 'File\.Move\(tempPath, SettingsPath, overwrite: true\)') {
     throw "Parent settings must persist a configurable 4-digit parent password"
 }
 if ($programSource -notmatch "ParentControlServer.BuildParentPage" -or $programSource -notmatch "192.168.1.10" -or $programSource -notmatch "8.8.8.8" -or $programSource -notmatch "ParentPin.TryCreate") {

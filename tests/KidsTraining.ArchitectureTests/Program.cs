@@ -52,6 +52,7 @@ internal static class Program
         Run("Parent learning resets reach explicit terminal states", TestLearningResetServiceTerminals);
         Run("Update checks reach explicit terminal states", TestUpdateServiceTerminals);
         Run("Parent control server awaits actions and shuts down cleanly", TestParentControlServerLifecycle);
+        Run("High-school grades survive host settings and history", HighSchoolHostTests.Run);
         Run("Learning history snapshots round-trip and clear", LearningHistoryStoreTests.RoundTripAndClear);
         Run("Learning history rejects credentials and ambiguous JSON", LearningHistoryStoreTests.RejectUnsafeSnapshots);
         Run("Learning history enforces record and UTF-8 byte limits", LearningHistoryStoreTests.EnforceLimits);
@@ -244,14 +245,14 @@ internal static class Program
             Math.Abs(LearningDefaults.BeginnerMastery - 0.05) < double.Epsilon,
             "beginner mastery is not represented as a structured domain value");
         Assert(CurriculumPolicy.NormalizeGrade(0) == 1, "grades below the implemented range were not clamped");
-        Assert(CurriculumPolicy.NormalizeGrade(10) == 9, "grades above the implemented range were not clamped");
+        Assert(CurriculumPolicy.NormalizeGrade(13) == 12 && CurriculumPolicy.MaximumGrade == LearningSessionSettings.MaximumSchoolGrade, "grades above the implemented range were not clamped");
 
         var units = CurriculumPolicy.AllUnits;
         Assert(units.Count > 0, "the curriculum catalog is empty");
         Assert(units.Select(static unit => unit.Id).Distinct(StringComparer.Ordinal).Count() == units.Count, "curriculum unit IDs are not unique");
         Assert(
-            Enumerable.Range(1, 9).All(grade => units.Any(unit => unit.Grade == grade)),
-            "one or more grades from elementary 1 through junior-high 3 have no curriculum units");
+            Enumerable.Range(1, 12).All(grade => units.Any(unit => unit.Grade == grade)),
+            "one or more grades from elementary 1 through high-school 3 have no curriculum units");
         Assert(
             units.All(static unit =>
                 !string.IsNullOrWhiteSpace(unit.SubjectId) &&
@@ -264,7 +265,7 @@ internal static class Program
             units.Where(static unit => unit.GeneratorKey == "curriculum-bank").All(static unit => unit.Questions.Count > 0),
             "a curriculum-bank unit has no questions");
         Assert(
-            units.All(static unit => unit.Grade is >= 1 and <= 9 && unit.Order > 0),
+            units.All(static unit => unit.Grade is >= 1 and <= 12 && unit.Order > 0),
             "a curriculum unit has an invalid grade or order");
 
         var ids = units.Select(static unit => unit.Id).ToHashSet(StringComparer.Ordinal);
@@ -299,8 +300,8 @@ internal static class Program
             "the grade 4-6 core curriculum is incomplete");
         Assert(
             new[] { "math", "japanese", "science", "social", "english", "technology", "integrated" }
-                .All(subject => Enumerable.Range(7, 3).All(grade => units.Any(unit => unit.Grade == grade && unit.SubjectId == subject))),
-            "the junior-high grade 1-3 curriculum is incomplete");
+                .All(subject => Enumerable.Range(7, 6).All(grade => units.Any(unit => unit.Grade == grade && unit.SubjectId == subject))),
+            "the junior and senior high school curriculum is incomplete");
         Assert(
             !CurriculumPolicy.AllTopics.Contains("ongaku", StringComparer.Ordinal) &&
             !CurriculumPolicy.AllTopics.Contains("taiiku", StringComparer.Ordinal) &&
@@ -308,7 +309,7 @@ internal static class Program
             "an explicitly excluded subject entered the curriculum");
         var removedTopics = new[] { "kateika", "doutoku", "tokubetsu", "seikatsu", "jouhou", "thinking" };
         Assert(removedTopics.All(topic => !CurriculumPolicy.AllTopics.Contains(topic) &&
-            Enumerable.Range(1, 9).All(grade => !CurriculumPolicy.IsAvailable(grade, topic))) &&
+            Enumerable.Range(1, 12).All(grade => !CurriculumPolicy.IsAvailable(grade, topic))) &&
             units.All(unit => !removedTopics.Contains(unit.TopicId)), "retired topics remain selectable or gate progression");
         var alignment = File.ReadAllText(Path.Combine(repositoryRoot, "docs", "curriculum-alignment.md"));
         Assert(
@@ -423,12 +424,13 @@ internal static class Program
         var heroRowAt = html.IndexOf("<div class=\"kt-hero-row\">", StringComparison.Ordinal);
         var weakCardAt = html.IndexOf("いまの にがて", StringComparison.Ordinal);
         var entryAt = html.IndexOf("class=\"kt-hero-card kt-drill-card\"", StringComparison.Ordinal);
-        var heroRowEndAt = html.IndexOf("<!-- start button -->", StringComparison.Ordinal);
+        var startAt = html.IndexOf("class=\"kt-session-start\"", StringComparison.Ordinal);
+        var heroRowEndAt = html.IndexOf("<!-- end hero row -->", StringComparison.Ordinal);
         Assert(
-            heroRowAt >= 0 && weakCardAt > heroRowAt && entryAt > weakCardAt && heroRowEndAt > entryAt,
-            "the drill courses are not offered beside the weakness card inside the start screen card row");
+            heroRowAt >= 0 && weakCardAt > heroRowAt && startAt > weakCardAt && entryAt > startAt && heroRowEndAt > entryAt,
+            "the daily session must be reachable before the drill grid inside the start screen card row");
         Assert(
-            html.Contains("<sc-for list=\"{{ drillCards }}\" as=\"d\" hint-placeholder-count=\"8\">", StringComparison.Ordinal) &&
+            html.Contains("<sc-for list=\"{{ drillCards }}\" as=\"d\" hint-placeholder-count=\"19\">", StringComparison.Ordinal) &&
             html.Contains("onStart:()=>this.selectDrillCourse(c.id)", StringComparison.Ordinal),
             "the start screen does not list every drill course as its own selectable card");
         Assert(
@@ -462,7 +464,7 @@ internal static class Program
             html.Contains("<sc-if value=\"{{ isDrillStage }}\" hint-placeholder-val=\"{{ false }}\">", StringComparison.Ordinal) &&
             html.Contains("isDrillStage:sc==='drill-stage'", StringComparison.Ordinal) &&
             html.Contains("this.setState({screen:'drill-stage',drillAsk:'',drillCourseChoice:id,drillStageChoice:0});", StringComparison.Ordinal) &&
-            html.Contains("this.setState({screen:'drill-mode',drillStageChoice:s});", StringComparison.Ordinal) &&
+            html.Contains("this.setState({screen:'drill-mode',drillStageChoice:s,drillPracticeChoice:false});", StringComparison.Ordinal) &&
             html.Contains("drillStageSize(){return 25;}", StringComparison.Ordinal) &&
             html.Contains("drillStageOpen(record,stage){const rows=record&&Array.isArray(record.stages)?record.stages:[];for(let s=0;s<stage;s++)if(!(rows[s]&&rows[s].runs>0))return false;return true;}", StringComparison.Ordinal) &&
             html.Contains("<div class=\"kt-drill-stage-options\" aria-label=\"ステージ\" data-many=\"{{ drillStageView.many }}\">", StringComparison.Ordinal) &&
@@ -508,7 +510,9 @@ internal static class Program
             html.Contains("this._drillKeyHandler", StringComparison.Ordinal) &&
             html.Contains("kanji?'reading':'input'", StringComparison.Ordinal) &&
             html.Contains("kanji?'writing':'choice'", StringComparison.Ordinal) &&
-            html.Contains("this.drillSubmit();};document.addEventListener('keydown',this._drillKeyHandler);", StringComparison.Ordinal),
+            html.Contains("if(this.drillLetterKeys(e,dq))return;", StringComparison.Ordinal) &&
+            html.Contains("e.preventDefault();this.drillSubmit();", StringComparison.Ordinal) &&
+            html.Contains("document.addEventListener('keydown',this._drillKeyHandler);", StringComparison.Ordinal),
             "the drill screen does not accept physical keyboard input");
         Assert(
             html.Contains("drillNumericChoices(d,q)", StringComparison.Ordinal) &&
@@ -577,7 +581,7 @@ internal static class Program
             "the drill does not report its runs and first-pass misses to the run log");
         Assert(
             entryAt > html.IndexOf("<div class=\"kt-drill-grid\">", StringComparison.Ordinal) &&
-            entryAt < html.IndexOf("<!-- start button -->", StringComparison.Ordinal) &&
+            entryAt < html.IndexOf("<!-- end hero row -->", StringComparison.Ordinal) &&
             html.Contains("<sc-if value=\"{{ isDrillLog }}\" hint-placeholder-val=\"{{ false }}\">", StringComparison.Ordinal) &&
             html.Contains("isDrillLog:sc==='drill-log'", StringComparison.Ordinal),
             "the record screen is not reachable from under the drill courses on the start screen");
@@ -605,15 +609,16 @@ internal static class Program
         // (Issue #111). The profile and parent screens keep the corner button.
         string Screen(string label)
         {
-            var at = html.IndexOf($"data-screen-label=\"{label}\"", StringComparison.Ordinal);
+            // Match an HTML attribute, excluding e.g. [data-screen-label="出題"] in CSS.
+            var at = html.IndexOf($" data-screen-label=\"{label}\"", StringComparison.Ordinal);
             Assert(at >= 0, $"the {label} screen is missing");
-            var next = html.IndexOf("data-screen-label=\"", at + 1, StringComparison.Ordinal);
+            var next = html.IndexOf(" data-screen-label=\"", at + 1, StringComparison.Ordinal);
             return html[at..(next < 0 ? html.Length : next)];
         }
 
         int Count(string text, string value) => text.Split(value).Length - 1;
 
-        foreach (var label in new[] { "開始", "初回チェック", "出題", "ステージ", "こたえかた", "とっくん", "きろく" })
+        foreach (var label in new[] { "開始", "初回チェック", "出題", "ステージ", "こたえかた", "とっくん", "きろく", "単元別とっくん", "はじめの じゅぎょう" })
         {
             Assert(Count(Screen(label), headerToggle) == 1, $"the {label} screen does not carry exactly one sound toggle in its header");
         }
@@ -796,7 +801,7 @@ internal static class Program
         Assert(html.Contains("configured[unit.topicId]!==false", StringComparison.Ordinal), "new curriculum topics are disabled for migrated settings");
         Assert(
             html.Contains("reviewCount=due.length?Math.min(due.length", StringComparison.Ordinal) &&
-            html.Contains("const due=s.reviewTopics.filter(k=>this.topicDue(p,k))", StringComparison.Ordinal) &&
+            html.Contains("const due=s.reviewTopics.filter(k=>this.practiceDue(p,k))", StringComparison.Ordinal) &&
             html.Contains("const topic=this.pickDuePractice(p,due)", StringComparison.Ordinal) &&
             html.Contains("return this.weightedPickExact(p,pool)", StringComparison.Ordinal) &&
             html.Contains("s.reviewTopics.splice(index,1)", StringComparison.Ordinal),
@@ -829,7 +834,7 @@ internal static class Program
             html.Contains("{{ retryAdvice }}", StringComparison.Ordinal) &&
             !html.Contains("ごうかくまで あと <b>{{ retryRemaining }}", StringComparison.Ordinal),
             "the retry screen still shows the score gap only, hiding the real unmet condition");
-        Assert(html.Contains("const gradeOpts=[1,2,3,4,5,6,7,8,9].map", StringComparison.Ordinal), "UI does not expose all supported school grades");
+        Assert(html.Contains("const gradeOpts=Array.from({length:12},(_,i)=>i+1).map", StringComparison.Ordinal), "UI does not expose all supported school grades");
         Assert(!html.Contains("if(done('add'))staged.push", StringComparison.Ordinal), "cross-subject prerequisite chain remains");
         Assert(html.Contains("1000万を 10こ", StringComparison.Ordinal) && html.Contains("chartScale:scale,chartUnit:unit", StringComparison.Ordinal), "key grade 3 number/chart content is missing");
         Assert(html.Contains("pickWeekday(stage)", StringComparison.Ordinal) && html.Contains("subtype:'weekday'", StringComparison.Ordinal) && html.Contains("月曜日", StringComparison.Ordinal) && html.Contains("日曜日", StringComparison.Ordinal), "weekday names, order, or calendar offsets are missing");
@@ -1597,7 +1602,7 @@ internal static class Program
         Assert(!service.Update(9, 9, 1, false).Success, "question counts below 10 were accepted");
         Assert(!service.Update(51, 15, 1, false).Success, "question counts above 50 were accepted");
         Assert(!service.Update(30, 31, 1, false).Success, "a pass line above the question count was accepted");
-        Assert(!service.Update(20, 15, 0, false).Success && !service.Update(20, 15, 10, false).Success, "an out-of-range school grade was accepted");
+        Assert(!service.Update(20, 15, 0, false).Success && !service.Update(20, 15, 13, false).Success, "an out-of-range school grade was accepted");
         Assert(!service.Update(20, 15, 1, null).Success, "a missing school-grade preference was accepted");
         Assert(service.GetCurrentSettings() == LearningSessionSettings.Default, "invalid input changed saved learning settings");
 
@@ -1605,11 +1610,15 @@ internal static class Program
         Assert(minimum.Success && minimum.Settings == new LearningSessionSettings(10, 8, 1, false), "minimum learning settings were rejected");
 
         var saved = service.Update(30, 24, 9, true);
-        Assert(saved.Success && saved.Settings == new LearningSessionSettings(30, 24, 9, true), "maximum learning settings were rejected");
+        Assert(saved.Success && saved.Settings == new LearningSessionSettings(30, 24, 9, true), "valid middle-school learning settings were rejected");
         Assert(store.ReadLearningSettings() == saved.Settings, "valid learning settings were not persisted");
 
         var page = ParentControlPageRenderer.Build([], false, saved.Settings);
         Assert(page.Contains("id=\"exportPassword\"", StringComparison.Ordinal) && page.Contains("fetch('/api/export'", StringComparison.Ordinal) && page.Contains("kids-training-learning-history.json", StringComparison.Ordinal), "parent page does not expose the protected learning-history JSON export");
+        Assert(page.Contains("id=\"showAnalysis\"", StringComparison.Ordinal) &&
+            page.Contains("parentAnalysis(history)", StringComparison.Ordinal) &&
+            page.Contains("renderAnalysis(historySummary.parentAnalysis(snapshot.history))", StringComparison.Ordinal),
+            "the PIN-protected LAN page must render the shared parent analysis");
         Assert(page.Contains("min=\"10\" max=\"50\"", StringComparison.Ordinal) && page.Contains("10〜50問", StringComparison.Ordinal), "parent page does not expose the 10-to-50 fixed question range");
         Assert(page.Contains("count < 10 || count > 50", StringComparison.Ordinal), "parent page client-side validation does not accept the full 10-to-50 range");
         Assert(!page.Contains("count > 30", StringComparison.Ordinal), "parent page client-side validation still caps the question count at 30");
@@ -1752,7 +1761,7 @@ internal static class Program
             {
                 settingsCalls++;
                 capturedPreference = preferSchoolGrade;
-                var valid = schoolGrade is >= 1 and <= 9;
+                var valid = schoolGrade is >= LearningSessionSettings.MinimumSchoolGrade and <= LearningSessionSettings.MaximumSchoolGrade;
                 return Task.FromResult(
                     new LearningSessionSettingsUpdateResult(
                         valid,
@@ -1824,7 +1833,7 @@ internal static class Program
                 .GetResult();
             var exportBody = exportResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult();
             using var settingsContent = new StringContent(
-                """{"questionCount":20,"passLine":15,"schoolGrade":9,"preferSchoolGrade":true}""",
+                """{"questionCount":20,"passLine":15,"schoolGrade":12,"preferSchoolGrade":true}""",
                 Encoding.UTF8,
                 "application/json");
             using var settingsResponse = client
@@ -1840,7 +1849,7 @@ internal static class Program
                 .GetAwaiter()
                 .GetResult();
             using var outOfRangeSettingsContent = new StringContent(
-                """{"questionCount":20,"passLine":15,"schoolGrade":10,"preferSchoolGrade":true}""",
+                """{"questionCount":20,"passLine":15,"schoolGrade":13,"preferSchoolGrade":true}""",
                 Encoding.UTF8,
                 "application/json");
             using var outOfRangeSettingsResponse = client

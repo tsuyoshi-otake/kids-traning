@@ -125,7 +125,7 @@ internal static partial class LearningMarkupPatcher
 
         markup = ReplaceRequired(markup,
             "genFor(k){return k==='add'?this.genAdd():k==='sub'?this.genSub():k==='hissan'?this.genHissan():k==='mul'?this.pickMul():k==='clock'?this.pickClock():this.pickKokugo();}",
-            "curriculumBankPool(unit,stage){const actual=this.canonicalUnitStage(unit,stage),pool=[];for(const item of unit.questions||[])if((Number(item.stage)||1)===actual)pool.push(item);return pool;}\n  pickCurriculumBank(unit,stage,itemOverride){const pool=this.curriculumBankPool(unit,stage);if(!pool.length)throw new Error('No curriculum questions for '+unit.id);const item=itemOverride||pool[this.rand(0,pool.length-1)],q=this.activityChoice(unit.topicId,item.prompt,item.answer,item.distractors,item.explanation,item.activityPrompt);if(item.skill)q.skill=item.skill;q.writtenArithmetic=!!item.writtenArithmetic;q.readingTarget=item.readingTarget||null;q.figure=item.figure||null;if(item.diagram)q.diagram=item.diagram;if(unit.topicId==='eigo'&&unit.grade<=6)q.speakChoices=q.choices.every(c=>/[a-z]/i.test(c)&&!/[^ -~]/.test(c));if(item.display){const authored=[item.answer].concat(item.distractors||[]),presented=[item.display.answer].concat(item.display.choices||[]),displayChoices=q.choices.map(choice=>{const index=authored.findIndex(value=>String(value)===String(choice));return index>=0?presented[index]:null;});q.display={...item.display,choices:displayChoices};}return q;}\n  genFor(k,p,stageOverride,bankItem,focus){const id=this.resolveUnitId(p,k),unit=this.curriculumUnit(id);if(!unit)throw new Error('Unknown curriculum unit '+k);const requested=Number(stageOverride),stage=this.canonicalUnitStage(unit,Number.isFinite(requested)?requested:this.reviewStage(p,id)),sp=this.profileAtStage(p,id,stage),g=unit.generatorKey;if(focus)sp._practiceFocus=focus;const q=g==='curriculum-bank'?this.pickCurriculumBank(unit,stage,bankItem):g==='add'?this.genAdd(sp):g==='sub'?this.genSub(sp):g==='hissan'?this.genHissan(sp):g==='mul'?this.pickMul(sp):g==='clock'?this.pickClock(sp):g==='measure'?this.pickMeasure(sp):g==='kazu'?this.pickKazu(sp):g==='shape'?this.pickShape(sp):g==='div'?this.pickDiv(sp):g==='frac'?this.pickFrac(sp):g==='chart'?this.pickChart(sp):g==='story'?this.pickStory(sp):g==='money'?this.pickMoney(sp):g==='groups'?this.pickGroups(sp):g==='order'?this.pickOrder(sp):g==='soroban'?this.pickSoroban(sp):g==='shakai'?this.pickShakai(sp):g==='rika'?this.pickRika(sp):g==='sougou'?this.pickSougou(sp):g==='kokugo'?this.pickKokugo(sp):g==='bun'?this.pickBun(sp):g==='goi'?this.pickGoi(sp):g==='dokkai'?this.pickDokkai(sp):g==='eigo'?this.pickEigo(sp):g==='keyboard'?this.pickKeyboard(sp):this.pickMoji(sp);q.difficulty=stage;q.grade=unit.grade;q.unitGrade=unit.grade;q.unitId=unit.id;q.topic=unit.topicId;q.unitLabel=unit.label;q.assessmentMode=unit.assessmentMode;return q;}",
+            "curriculumBankPool(unit,stage){const actual=this.canonicalUnitStage(unit,stage),pool=[];for(const item of unit.questions||[])if((Number(item.stage)||1)===actual)pool.push(item);return pool;}\n  pickCurriculumBank(unit,stage,itemOverride){const pool=this.curriculumBankPool(unit,stage);if(!pool.length)throw new Error('No curriculum questions for '+unit.id);const item=itemOverride||pool[this.rand(0,pool.length-1)],q=this.activityChoice(unit.topicId,item.prompt,item.answer,item.distractors,item.explanation,item.activityPrompt);if(item.skill)q.skill=item.skill;q.writtenArithmetic=!!item.writtenArithmetic;q.readingTarget=item.readingTarget||null;q.figure=item.figure||null;if(item.diagram)q.diagram=item.diagram;if(unit.topicId==='eigo'&&(unit.grade<=6||unit.grade>=10))q.speakChoices=q.choices.every(c=>/[a-z]/i.test(c)&&!/[^ -~]/.test(c));if(item.display){const authored=[item.answer].concat(item.distractors||[]),presented=[item.display.answer].concat(item.display.choices||[]),displayChoices=q.choices.map(choice=>{const index=authored.findIndex(value=>String(value)===String(choice));return index>=0?presented[index]:null;});q.display={...item.display,choices:displayChoices};}return q;}\n  genFor(k,p,stageOverride,bankItem,focus){const id=this.resolveUnitId(p,k),unit=this.curriculumUnit(id);if(!unit)throw new Error('Unknown curriculum unit '+k);const requested=Number(stageOverride),stage=this.canonicalUnitStage(unit,Number.isFinite(requested)?requested:this.reviewStage(p,id)),sp=this.profileAtStage(p,id,stage),g=unit.generatorKey;if(focus)sp._practiceFocus=focus;const q=g==='curriculum-bank'?this.pickCurriculumBank(unit,stage,bankItem):g==='add'?this.genAdd(sp):g==='sub'?this.genSub(sp):g==='hissan'?this.genHissan(sp):g==='mul'?this.pickMul(sp):g==='clock'?this.pickClock(sp):g==='measure'?this.pickMeasure(sp):g==='kazu'?this.pickKazu(sp):g==='shape'?this.pickShape(sp):g==='div'?this.pickDiv(sp):g==='frac'?this.pickFrac(sp):g==='chart'?this.pickChart(sp):g==='story'?this.pickStory(sp):g==='money'?this.pickMoney(sp):g==='groups'?this.pickGroups(sp):g==='order'?this.pickOrder(sp):g==='soroban'?this.pickSoroban(sp):g==='shakai'?this.pickShakai(sp):g==='rika'?this.pickRika(sp):g==='sougou'?this.pickSougou(sp):g==='kokugo'?this.pickKokugo(sp):g==='bun'?this.pickBun(sp):g==='goi'?this.pickGoi(sp):g==='dokkai'?this.pickDokkai(sp):g==='eigo'?this.pickEigo(sp):g==='keyboard'?this.pickKeyboard(sp):this.pickMoji(sp);q.difficulty=stage;q.grade=unit.grade;q.unitGrade=unit.grade;q.unitId=unit.id;q.topic=unit.topicId;q.unitLabel=unit.label;q.assessmentMode=unit.assessmentMode;return q;}",
             StringComparison.Ordinal);
         markup = ReplaceBlock(
             markup,
@@ -196,8 +196,8 @@ internal static partial class LearningMarkupPatcher
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(markup,
-            "const gradeOpts=[1,2,3,4,5,6].map(g=>",
-            "const gradeOpts=[1,2,3,4,5,6,7,8,9].map(g=>",
+            "const gradeOpts=[1,2,3,4,5,6].map(g=>({label:g+'年',",
+            "const gradeOpts=Array.from({length:" + CurriculumPolicy.MaximumGrade + "},(_,i)=>i+1).map(g=>({label:this.schoolGradeName(g),",
             StringComparison.Ordinal);
 
         markup = PatchEducationalPersistence(markup);
@@ -241,6 +241,10 @@ internal static partial class LearningMarkupPatcher
         markup = PatchLearningLabelWording(markup);
         markup = PatchSoundTogglePlacement(markup);
         markup = PatchLearningActivities(markup);
+        markup = PatchParentAnalysis(markup);
+        markup = PatchIntroLesson(markup);
+        markup = PatchUnitPractice(markup);
+        markup = PatchLearningSound(markup);
 
         return markup;
     }
@@ -253,9 +257,13 @@ buildCalib(){
       grade>=2?['add','sub','hissan','mul','kokugo','moji']:['add','sub','clock','kokugo','moji','kazu'];
     // Placement tests the selected grade independently of the ordinary progression gate.
     // Upper elementary banks combine the early arithmetic topics into one unit.
-    const units=core.map(t=>this.curriculumUnitsForTopic(t).find(u=>u.grade===grade)?.id||t);
+    // Secondary courses share topic IDs, so select one real unit per
+    // assessed subject and record the evidence against its stable ID.
+    const units=grade>=7?['math','japanese','english','science','social','technology'].map(subject=>
+      this.curriculumCatalog().find(u=>u.grade===grade&&u.subjectId===subject).id):
+      core.map(t=>this.curriculumUnitsForTopic(t).find(u=>u.grade===grade)?.id||t);
     const banks=new Map();
-    if(upper)for(const id of units){
+    if(grade>=4)for(const id of units){
       const unit=this.curriculumUnit(id);
       if(unit.generatorKey==='curriculum-bank')banks.set(id,this.shuffle(this.curriculumBankPool(unit,1)));
     }
@@ -311,13 +319,15 @@ questionIdentity(q){const omit=new Set(['choices','explanation','display','sessi
   questionCandidateScore(s,recent,key){const count=Number(s.questionCounts[key])||0,index=recent.indexOf(this.questionFingerprint(key));return count*100+(key===s.lastQuestionKey?50:0)+(index<0?0:index+1);}
   rememberQuestion(p,q,key){const id=q.unitId||this.resolveUnitId(p,q.topic),stat=this.topicStat(p,id),fingerprint=this.questionFingerprint(key),recent=(Array.isArray(stat.recentQuestionFingerprints)?stat.recentQuestionFingerprints:[]).filter(item=>item!==fingerprint);recent.push(fingerprint);stat.recentQuestionFingerprints=recent.slice(-24);}
   refreshSessionTarget(p,s){const current=s.activeTargetTopic;if(current&&!this.topicComplete(p,current))return current;const next=this.nextCurriculumTopic(p);if(next&&next!==current)s.targetTopics.push(next);s.activeTargetTopic=next||current;return s.activeTargetTopic;}
-  sessionTopic(p,s,role){const target=this.refreshSessionTarget(p,s);if(role==='review'){const due=s.reviewTopics.filter(k=>this.topicDue(p,k));if(due.length){const topic=this.pickDuePractice(p,due),index=s.reviewTopics.indexOf(topic);if(index>=0)s.reviewTopics.splice(index,1);return topic;}}if(role==='target'||role==='exit'||role==='review')return target;const allowed=this.allowedTopics(p),practice=allowed.filter(k=>!this.topicComplete(p,k)),mixed=practice.filter(k=>k!==target),pool=mixed.length?mixed:(practice.length?practice:allowed),remaining=s.rolePlan.slice(s.questions.length).filter(r=>r==='mixed').length,current=s.mixedClusterTopic,canContinue=pool.includes(current)&&(Number(s.mixedClusterLeft)||0)>0;if(canContinue){s.mixedClusterLeft=(Number(s.mixedClusterLeft)||0)-1;return this.weightedPick(p,[current]);}const used=Array.isArray(s.mixedClusterUsed)?s.mixedClusterUsed:[],fresh=pool.filter(k=>used.indexOf(k)<0),pickPool=fresh.length?fresh:(current?pool.filter(k=>k!==current):pool),topic=this.weightedPick(p,pickPool.length?pickPool:pool);let size=Math.min(5,Math.max(1,remaining));if(remaining-size===1&&size>3)size--;s.mixedClusterTopic=topic;s.mixedClusterLeft=size-1;s.mixedClusterUsed=fresh.length?used.concat([topic]):used;return topic;}
+  sessionTopic(p,s,role){const target=this.refreshSessionTarget(p,s);if(role==='review'){const due=s.reviewTopics.filter(k=>this.practiceDue(p,k));if(due.length){const topic=this.pickDuePractice(p,due),index=s.reviewTopics.indexOf(topic);if(index>=0)s.reviewTopics.splice(index,1);return topic;}}if(role==='target'||role==='exit'||role==='review')return target;const allowed=this.allowedTopics(p),practice=allowed.filter(k=>!this.topicComplete(p,k)),mixed=practice.filter(k=>k!==target),pool=mixed.length?mixed:(practice.length?practice:allowed),remaining=s.rolePlan.slice(s.questions.length).filter(r=>r==='mixed').length,current=s.mixedClusterTopic,canContinue=pool.includes(current)&&(Number(s.mixedClusterLeft)||0)>0;if(canContinue){s.mixedClusterLeft=(Number(s.mixedClusterLeft)||0)-1;return this.weightedPick(p,[current]);}const used=Array.isArray(s.mixedClusterUsed)?s.mixedClusterUsed:[],fresh=pool.filter(k=>used.indexOf(k)<0),pickPool=fresh.length?fresh:(current?pool.filter(k=>k!==current):pool),topic=this.weightedPick(p,pickPool.length?pickPool:pool);let size=Math.min(5,Math.max(1,remaining));if(remaining-size===1&&size>3)size--;s.mixedClusterTopic=topic;s.mixedClusterLeft=size-1;s.mixedClusterUsed=fresh.length?used.concat([topic]):used;return topic;}
   sessionStage(p,s,topic,role){
     const id=this.resolveUnitId(p,topic),level=this.topicStage(p,id);
     const support=Math.trunc(Math.max(0,Math.min(2,Number(s.supportTopics[id])||Number(this.topicStat(p,id).supportDepth)||0)));
     // Both adjustments start at the earned level. A recent miss also makes review due.
     const steps=this.unitStages(id),supported=steps[Math.max(0,steps.indexOf(level)-support)];
-    if(role==='review'&&!support&&!this.topicStat(p,id).retentionStartedAt){
+    // A due retention review always stays at the terminal stage. Other
+    // spaced checks can revisit earlier skills without touching the star.
+    if(role==='review'&&!support&&!(this.topicStat(p,id).retentionStartedAt&&this.topicDue(p,id))){
       const focus=this.practicePlan(this.topicStat(p,id))[0];
       if(focus&&focus.stage<=level)return this.canonicalUnitStage(id,focus.stage);
     }
@@ -390,7 +400,7 @@ componentDidMount(){
     let storedSettings=null;
     try{const raw=localStorage.getItem('kt_settings_v1');if(raw)storedSettings=JSON.parse(raw);}catch(e){}
     const def=this.defaultSettings(),sourceSettings=storedSettings&&typeof storedSettings==='object'?storedSettings:{};
-    const schoolGrade=this.clamp(numberOrDefault(host.schoolGrade,numberOrDefault(sourceSettings.schoolGrade,1)),1,9);
+    const schoolGrade=this.normalizeSchoolGrade(numberOrDefault(host.schoolGrade,numberOrDefault(sourceSettings.schoolGrade,1)));
     const preferSchoolGrade=typeof host.preferSchoolGrade==='boolean'?host.preferSchoolGrade:sourceSettings.preferSchoolGrade===true;
     const isDefaultishMastery=mastery=>masteryKeys.every(key=>{const value=Number(mastery&&mastery[key]);return !Number.isFinite(value)||Math.abs(value-.5)<.001||Math.abs(value-beginnerMastery[key])<.001;});
     const hasMeaningfulProgress=profile=>numberOrDefault(profile.stars,0)>0||numberOrDefault(profile.streak,0)>0||numberOrDefault(profile.xp,0)>0||!isDefaultishMastery(profile.mastery);
@@ -406,7 +416,7 @@ componentDidMount(){
     const pass=this.clamp(numberOrDefault(host.passLine,numberOrDefault(sourceSettings.pass,def.pass)),1,count);
     const settings={...def,...sourceSettings,topics:Object.fromEntries(Object.keys(def.topics).map(key=>[key,storedTopics[key]!==false])),count:count,pass:pass,schoolGrade:schoolGrade,preferSchoolGrade:preferSchoolGrade};
     try{localStorage.setItem('kt_settings_v1',JSON.stringify(settings));}catch(e){}
-    window.__kidsTrainingApplySchoolGrade=value=>{const grade=Number(value);if(!Number.isInteger(grade)||grade<1||grade>9)return false;const nextProfiles=this.state.profiles.map((profile,index)=>index===0?{...profile,grade:grade}:profile),nextSettings={...this.state.settings,schoolGrade:grade};try{localStorage.setItem('kt_profiles_v1',JSON.stringify(nextProfiles));localStorage.setItem('kt_settings_v1',JSON.stringify(nextSettings));}catch(e){}this.setState({profiles:nextProfiles,settings:nextSettings});return true;};
+    window.__kidsTrainingApplySchoolGrade=value=>{const grade=Number(value);if(grade!==this.normalizeSchoolGrade(grade))return false;const nextProfiles=this.state.profiles.map((profile,index)=>index===0?{...profile,grade:grade}:profile),nextSettings={...this.state.settings,schoolGrade:grade};try{localStorage.setItem('kt_profiles_v1',JSON.stringify(nextProfiles));localStorage.setItem('kt_settings_v1',JSON.stringify(nextSettings));}catch(e){}this.setState({profiles:nextProfiles,settings:nextSettings});return true;};
     let muted=this.state.muted;try{const value=localStorage.getItem('kt_muted_v1');if(value!=null)muted=value==='1';}catch(e){}
     this.setState({profiles:profiles,settings:settings,muted:muted});
 }

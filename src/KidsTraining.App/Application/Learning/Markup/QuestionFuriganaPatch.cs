@@ -7,7 +7,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "\n  renderVals(){",
-            BuildFuriganaVocabularyScript() + "\n" + BuildQuestionFuriganaScript() + "\n" + BuildLearningNotationScript() + "\n  renderVals(){",
+            HighSchoolLearningScript + "\n" + BuildFuriganaVocabularyScript() + "\n" + BuildQuestionFuriganaScript() + "\n" + BuildLearningNotationScript() + "\n  renderVals(){",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -106,7 +106,7 @@ internal static partial class LearningMarkupPatcher
     ['一万','いちまん'],['九時','くじ'],['六時','ろくじ'],['大人','おとな'],['子供','こども'],['全部','ぜんぶ'],
     ['切手','きって'],['封筒','ふうとう'],
     ['医者','いしゃ'],['運動','うんどう'],['英語','えいご'],['荷物','にもつ'],['角','かく'],['時間','じかん'],
-  ].concat(this.kanjiCurriculumEntries().filter(entry=>entry.word&&entry.word!==entry.k).map(entry=>[entry.word,entry.r]),this.furiganaInflections(),this.furiganaVocabulary());}
+  ].concat(this.kanjiCurriculumEntries().filter(entry=>entry.word&&entry.word!==entry.k).map(entry=>[entry.word,entry.r]),this.furiganaInflections(),this.furiganaVocabulary(),this.drillJapaneseReadings());}
   furiganaTrie(){if(this._furiganaTrie)return this._furiganaTrie;const root=Object.create(null);for(const entry of this.furiganaEntries()){let node=root;for(const ch of entry[0]){if(!node[ch])node[ch]=Object.create(null);node=node[ch];}node.$=entry;}this._furiganaTrie=root;return root;}
   // Counters need the whole number (四時 is よじ, 一本 is いっぽん).
   // Limit the match length and cache vocabulary once; annotation work stays linear in text length.
@@ -185,6 +185,7 @@ internal static partial class LearningMarkupPatcher
     return this.questionRich(q,'explanation',explanation);
   }
   questionRich(q,field,fallback){
+    if(q?.grade>=10)return this.gradeText(q.grade,fallback);
     if(q?.topic==='bun'&&!q.display&&(q.punctuation||q.subtype==='particle-blank')){
       if(field==='prompt'&&fallback===q.prompt)return this.punctuationPrompt(q);
       if(q.punctuation&&field==='answer')return this.punctuationText(fallback);
@@ -197,6 +198,7 @@ internal static partial class LearningMarkupPatcher
     const display=q&&q.display,value=display&&typeof display==='object'&&!Array.isArray(display)?display[field]:(field==='prompt'?display:undefined),assessment=this.assessmentFurigana(q),protectedWords=field==='prompt'&&assessment?[assessment.surface]:[],reading=assessment&&(field==='answer'||field==='explanation')?{...assessment,allowBare:field==='answer'}:null;return typeof value==='string'&&value.trim()?this.withRichText(value,false,protectedWords,reading):this.withFurigana(fallback,false,protectedWords,reading);}
   kanjiTargetChoices(q){return !!q&&q.topic==='kokugo'&&(q.subtype==='kanji-choice'||q.subtype==='kanji-picture');}
   questionChoiceRich(q,index,fallback,skipFurigana){
+    if(q?.grade>=10)return this.gradeText(q.grade,fallback);
     if(q?.punctuation&&!q.display)return this.punctuationText(fallback);
     const display=q&&q.display,choices=display&&typeof display==='object'&&!Array.isArray(display)?display.choices:undefined,value=Array.isArray(choices)?choices[index]:undefined;return typeof value==='string'&&value.trim()?this.withRichInline(value,skipFurigana):this.withFurigana(fallback,skipFurigana);}
   withFurigana(value,skip,protectedWords=[],assessmentReading=null){if(value===null||value===undefined)return '';if(skip||Array.isArray(value)||React.isValidElement(value))return value;const text=String(value);if(!/[一-龯々]/.test(text))return this.withLearningNotation(text);const protectedAt=new Map();for(const word of protectedWords){if(!word)continue;for(let at=text.indexOf(word);at>=0;at=text.indexOf(word,at+word.length)){if(!protectedAt.has(at)||protectedAt.get(at).length<word.length)protectedAt.set(at,word);}}const trie=this.furiganaTrie(),out=[],kanji=ch=>!!ch&&/[一-龯々]/.test(ch);let plain='',i=0;const flush=()=>{if(plain){out.push(this.withLearningNotation(plain));plain='';}};

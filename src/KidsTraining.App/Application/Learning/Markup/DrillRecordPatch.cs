@@ -50,8 +50,8 @@ internal static partial class LearningMarkupPatcher
         // The entry sits in the hero row under the drill courses, so the drill-only APK shows it too.
         markup = ReplaceRequired(
             markup,
-            "\n          </div>\n        </div>\n      </div>\n      <!-- start button -->",
-            "\n" + BuildDrillRecordEntryTemplate() + "\n          </div>\n        </div>\n      </div>\n      <!-- start button -->",
+            "            <!-- drill record -->",
+            BuildDrillRecordEntryTemplate(),
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -71,7 +71,7 @@ internal static partial class LearningMarkupPatcher
   // The log is {runs:[oldest..newest], open:{courseId:[question indexes missed in the run going on]}}.
   // Anything malformed is dropped on read, so a broken log never stops the drill or the screen.
   readDrillLog(){
-    let raw=null;try{raw=JSON.parse(localStorage.getItem(this.drillLogKey())||'null');}catch(e){raw=null;}
+    const raw=this.readDrillJson(this.drillLogKey());
     const src=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{},open={};
     const runs=(Array.isArray(src.runs)?src.runs:[]).map(r=>this.drillLogRun(r)).filter(Boolean).slice(-this.drillLogLimit());
     const srcOpen=src.open&&typeof src.open==='object'?src.open:{};
@@ -83,10 +83,10 @@ internal static partial class LearningMarkupPatcher
     const at=String(r.at||''),time=Date.parse(at),course=String(r.course||'');
     if(!at||!Number.isFinite(time)||!course)return null;
     const int=(v,max)=>{const n=Math.floor(Number(v));return Number.isFinite(n)?this.clamp(n,0,max):0;},text=(v,max)=>String(v==null?'':v).slice(0,max);
-    const total=int(r.total,1000),missed=(Array.isArray(r.missed)?r.missed:[]).filter(m=>m&&typeof m==='object').slice(0,100).map(m=>({q:text(m.q,40),a:text(m.a,20)}));
-    return {at:at,course:course,title:text(r.title,40),stage:int(r.stage,99),name:text(r.name,40),mode:text(r.mode,10),perfect:Math.min(int(r.perfect,1000),total),total:total,mistakes:int(r.mistakes,10000),missed:missed};
+    const total=int(r.total,1000),missed=(Array.isArray(r.missed)?r.missed:[]).filter(m=>m&&typeof m==='object').slice(0,100).map(m=>({q:text(m.q,180),a:text(m.a,120)}));
+    return {at:at,course:course,title:text(r.title,40),stage:int(r.stage,99),name:text(r.name,40),mode:text(r.mode,10),evidence:this.drillEvidence(r.evidence,total),perfect:Math.min(int(r.perfect,1000),total),total:total,mistakes:int(r.mistakes,10000),missed:missed};
   }
-  writeDrillLog(log){try{localStorage.setItem(this.drillLogKey(),JSON.stringify(log));}catch(e){}}
+  writeDrillLog(log){this.stageDrillWrite(this.drillLogKey(),log);}
   // A fresh run of a stage forgets the misses an abandoned run of it left behind.
   clearDrillRunMisses(id,from,to){
     const log=this.readDrillLog(),list=log.open[id];if(!list)return;
@@ -105,7 +105,7 @@ internal static partial class LearningMarkupPatcher
     const left=open.filter(i=>!inRun(i));if(left.length)log.open[d.id]=left;else delete log.open[d.id];
     const stage=Math.floor(Number(d.stage))||0;
     log.runs.push(this.drillLogRun({
-      at:new Date().toISOString(),course:d.id,title:course.title,stage:stage,name:this.drillStageName(course,stage),mode:d.answerMode,
+      at:new Date().toISOString(),course:d.id,title:course.title,stage:stage,name:this.drillStageName(course,stage),mode:Object.keys(d.evidence||{}).filter(k=>k!=='audio'&&k!=='text').length>1?'mixed':d.answerMode,evidence:d.evidence,
       perfect:d.perfect,total:(to-from)-skip.filter(inRun).length,mistakes:d.mistakes,
       missed:missed.filter(i=>bank[i]).map(i=>({q:String(bank[i].text),a:String(bank[i].ans)}))
     }));
@@ -122,7 +122,7 @@ internal static partial class LearningMarkupPatcher
   }
   // A missed question as the child can read it back: 4 × 6 ＝ 24, 10 − □ ＝ 3（□＝7）, or 山 → やま.
   drillLogMissLine(m){return m.q.indexOf('□')>=0?m.q+'（□＝'+m.a+'）':/[＋−×÷]/.test(m.q)?m.q+' ＝ '+m.a:m.q+' → '+m.a;}
-  drillLogModeName(mode){return {input:'すうじを 入力',choice:'えらんで こたえる',reading:'よみを えらぶ',writing:'かんじを えらぶ'}[mode]||'';}
+  drillLogModeName(mode){return {input:'すうじを 入力',choice:'えらんで こたえる',reading:'よみを えらぶ',writing:'かんじを えらぶ',two:'2つから えらぶ',three:'3つから えらぶ',guide:'おてほん あり',solo:'じぶんで'}[mode]||'';}
   // Learning-session answers by local day, newest first; a day lists what was not answered alone.
   learningLogDays(){
     const days=[],byKey={};
@@ -157,9 +157,9 @@ internal static partial class LearningMarkupPatcher
         const c=this.drillCourse(r.course)||{},full=r.total>0&&r.perfect===r.total;
         return {
           date:this.drillLogDate(r.at,true),badge:c.badge||'とっくん',badgeStyle:'background:'+(c.color||'#ff8a3d')+';',
-          title:(r.title||c.title||'')+' ステージ '+(r.stage+1),sub:[r.name,this.drillLogModeName(r.mode)].filter(Boolean).join('・'),
-          score:(full?'💯 ':'')+r.perfect+' / '+r.total,
-          missedText:missedLine(r.missed.map(m=>this.drillLogMissLine(m))),missedStyle:r.missed.length?'':'display:none;',
+          title:(r.title||c.title||'')+' ステージ '+(r.stage+1),sub:[r.name,this.drillEvidenceLabel(r.evidence,r.total,r.mode)].filter(Boolean).join('・'),
+          score:(r.evidence.text||r.evidence.guide?'あわせて ':full?'💯 ':'')+r.perfect+' / '+r.total,
+          missedText:missedLine(r.missed.map(m=>c.format==='japanese'?m.q+' → '+m.a:this.drillLogMissLine(m))),missedStyle:r.missed.length?'':'display:none;',
           style:'border-color:'+(c.edge||'#f0e2c8')+';'
         };
       });

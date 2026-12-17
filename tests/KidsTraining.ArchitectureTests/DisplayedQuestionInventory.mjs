@@ -93,7 +93,7 @@ export function collectInventory({ runtimePath, outputDirectory, samplesPerStage
     return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
   };
 
-  const grades = new Map(Array.from({ length: 9 }, (_, i) => [i + 1, {
+  const grades = new Map(Array.from({ length: 12 }, (_, i) => [i + 1, {
     grade: i + 1,
     completeness: { catalogQuestions: 'exhaustive', authoredQuestions: 'exhaustive', generatedQuestions: 'sampled', calibrationQuestions: 'sampled', kanji: 'exhaustive', drillBanks: 'exhaustive' },
     catalogQuestions: [], authoredQuestions: [], generatedSamples: [], calibrationQuestions: [], kanji: [], drillBanks: [],
@@ -168,11 +168,13 @@ export function collectInventory({ runtimePath, outputDirectory, samplesPerStage
         const kanji = course.id === 'k1' || course.id === 'k2';
         const questions = bank.map((q, index) => {
           const modes = {};
-          for (const answerMode of (kanji ? ['reading', 'writing'] : ['input', 'choice'])) {
+          const answerModes = course.format ? app.drillLanguageModes(course).map(mode => mode[3])
+            : kanji ? ['reading', 'writing'] : ['input', 'choice'];
+          for (const answerMode of answerModes) {
             const d = { id: course.id, answerMode, choiceOrder: app.drillChoiceOrder(2, (Number(q.no) || 1) * 2654435761) };
             const presented = app.drillPresentedQuestion(d, q);
             const choices = app.drillChoices(d, presented);
-            modes[answerMode] = { question: presented, choices, displayMode: choices.length ? 'choices' : 'input' };
+            modes[answerMode] = { question: presented, choices, displayMode: choices.length ? 'choices' : course.format || 'input' };
           }
           return { index, canonicalQuestion: q, modes };
         });
