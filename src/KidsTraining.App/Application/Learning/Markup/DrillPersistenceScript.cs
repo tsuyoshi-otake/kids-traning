@@ -61,7 +61,8 @@ internal static partial class LearningMarkupPatcher
     const screen=this.state.screen;
     this._drillSaveRetry=()=>this.setState({screen:screen},retry);
     this.stopDrillSpeech();
-    this.setState({screen:'drill-save',drillSaveError:read?'よみこめなかったよ。':partial?'きろくの いちぶだけ ほぞんしたよ。':'ほぞん できなかったよ。',drillDiscard:false});
+    this.setState({screen:'drill-save',drillSound:this.state.drillSound==='playing'?'':this.state.drillSound,
+      drillSaveError:read?'よみこめなかったよ。':partial?'きろくの いちぶだけ ほぞんしたよ。':'ほぞん できなかったよ。',drillDiscard:false});
   }
   retryDrillSave(){
     const retry=this._drillSaveRetry;if(!retry)return;

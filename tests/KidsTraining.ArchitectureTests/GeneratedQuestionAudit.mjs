@@ -31,6 +31,16 @@ import { auditLearningSound } from './LearningSoundAudit.mjs';
 import { auditRegularEncouragement } from './RegularEncouragementAudit.mjs';
 import { auditHighMathIllustration } from './HighMathIllustrationAudit.mjs';
 import { auditHighSchool } from './HighSchoolAudit.mjs';
+import { auditEarlyMathRegression } from './EarlyMathRegressionAudit.mjs';
+import { auditEarlyLanguageRegression } from './EarlyLanguageRegressionAudit.mjs';
+import { auditUpperPrimaryRegression } from './UpperPrimaryRegressionAudit.mjs';
+import { auditJuniorRegression } from './JuniorRegressionAudit.mjs';
+import { auditSessionRecovery } from './SessionRecoveryAudit.mjs';
+import { auditEarlyMathApplications } from './EarlyMathApplicationsAudit.mjs';
+import { auditEarlyReadingApplications } from './EarlyReadingApplicationsAudit.mjs';
+import { auditHighSchoolPresentation } from './HighSchoolPresentationAudit.mjs';
+import { auditFoundation } from './FoundationAudit.mjs';
+import { auditApplications } from './ApplicationsAudit.mjs';
 import { auditDrillLanguages } from './DrillLanguageAudit.mjs';
 import { auditElementaryLearning } from './ElementaryLearningAudit.mjs';
 import { auditLearningActivities } from './LearningActivityAudit.mjs';
@@ -3693,7 +3703,9 @@ auditDrillLanguages(app.constructor, drillStorage, observe, violated);
 for (const check of [
   auditDrillEvidence, auditKanaDrill, auditExtraEnglish, auditExtraJapanese, auditIntroLesson,
   auditGeometryExtension, auditSpacedPractice, auditParentAnalysis, auditUnitPractice,
-  auditDrillReflection, auditEnglishCoach, auditNumberCoach, auditLearningSound, auditRegularEncouragement, auditHighMathIllustration, auditHighSchool
+  auditDrillReflection, auditEnglishCoach, auditNumberCoach, auditLearningSound, auditRegularEncouragement, auditHighMathIllustration, auditHighSchool,
+  auditEarlyMathRegression, auditEarlyLanguageRegression, auditUpperPrimaryRegression, auditJuniorRegression, auditSessionRecovery,
+  auditEarlyMathApplications, auditEarlyReadingApplications, auditHighSchoolPresentation, auditFoundation, auditApplications
 ]) {
   const instance = new app.constructor();
   instance.props = instance.props || {};

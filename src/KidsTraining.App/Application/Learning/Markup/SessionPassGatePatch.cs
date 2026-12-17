@@ -19,7 +19,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "retryRemaining:this.formatScore(Math.max(0,this.passLine()-(Number(sess.correct)||0))),",
-            "retryRemaining:this.formatScore(Math.max(0,this.passLine()-(Number(sess.correct)||0))), retryGoalText:this.retryGoalText(sess), retryAdvice:this.retryAdviceText(sess), missionTargetText:sc==='start'?this.missionTargetText(p):'',",
+            "retryRemaining:this.formatScore(this.scoreShortfall(sess)), retryGoalText:this.retryGoalText(sess), retryAdvice:this.retryAdviceText(sess), missionTargetText:sc==='start'?this.missionTargetText(p):'',",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -79,7 +79,7 @@ internal static partial class LearningMarkupPatcher
     if(this.curriculumUnit(first)?.grade>=10)return '「'+this.topicLabelOf(first)+'」で、初回正解を'+needed+'問目指そう。';
     return '「'+this.topicLabelOf(first)+'」が めあて。'+needed+'もん、1かいめで せいかいしよう';
   }
-  scoreShortfall(s){return Math.max(0,this.passLine()-(Number(s&&s.correct)||0));}
+  scoreShortfall(s){return Math.max(0,(s?.passLine??this.passLine())-(Number(s?.correct)||0));}
   sessionPassOutcome(p,s){const globalPass=this.scoreShortfall(s)===0,targetPass=this.targetGoalMet(s),blocked=Number(p&&p.passBlockedStreak)||0,grace=globalPass&&!targetPass&&blocked+1>=this.passGraceLimit(),pass=globalPass&&(targetPass||grace);if(p)p.passBlockedStreak=(globalPass&&!targetPass&&!grace)?blocked+1:0;return{pass:pass,globalPass:globalPass,targetPass:targetPass,grace:grace};}
   retryGoalText(s){if(!s||!s.rolePlan)return '';if(this.scoreShortfall(s)>0)return 'ごうかくまで あと '+this.formatScore(this.scoreShortfall(s))+'てん';return 'てんすうは ごうかく！ 「'+this.sessionTargetLabel(s)+'」が あと '+this.targetShortfall(s)+'もん';}
   retryAdviceText(s){if(!s||!s.rolePlan||this.scoreShortfall(s)>0)return 'まちがえた もんだいを ふくしゅうして もういちど！';return '「'+this.sessionTargetLabel(s)+'」を れんしゅうしよう。めあては 1かいめの せいかいだよ';}

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 
 export function auditParentAnalysis(app) {
+  auditParentUnitMastery(app.constructor);
   const probe = new app.constructor();
   probe.props ||= {};
   const timestamp = '2026-12-01T12:00:00Z';
@@ -76,4 +77,40 @@ export function auditParentAnalysis(app) {
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     else delete globalThis.localStorage;
   }
+}
+
+function auditParentUnitMastery(Component) {
+  const app = new Component();
+  app.props ||= {};
+  app.state.muted = true;
+  app.recordLearningHistory = () => {};
+  for (let grade = 1; grade <= 12; grade++) {
+    app.state.settings = { ...app.defaultSettings(), schoolGrade: grade, preferSchoolGrade: true };
+    const learner = app.ensureLearningProfile({ name: 'テスト', grade, mastery: {} });
+    app.setState({ profiles: [learner], profileIdx: 0, screen: 'parent' });
+    const rows = app.renderVals().masteryRows;
+    const units = app.curriculumCatalog().filter(unit => unit.grade === grade);
+    assert.deepEqual(rows.map(row => row.unitId), units.map(unit => unit.id));
+    assert.ok(rows.every(row => row.pctStr === '—'), 'an unattempted unit looks measured');
+  }
+
+  // Both units have the same topic ID. A result from the second unit must not
+  // change the first or continue to appear when selecting a different grade.
+  const learner = app.curP();
+  const [first, second] = app.curriculumUnitsForTopic('eigo').filter(unit => unit.grade === 12);
+  const q = { topic: second.topicId, unitId: second.id, unitGrade: second.grade, difficulty: 1, prompt: 'A', answer: 'B' };
+  for (let i = 0; i < 5; i++) app.recordEvidence(learner, q, 'independent', 1);
+  const row = id => app.renderVals().masteryRows.find(item => item.unitId === id);
+  assert.equal(row(first.id).pctStr, '—');
+  const measured = Math.round(learner.unitStats[second.id].confidence * 100) + '%';
+  assert.equal(row(second.id).pctStr, measured);
+  const settings = app.state.settings;
+  app.setState({ settings: { ...settings, topics: { ...settings.topics, eigo: false } } });
+  assert.equal(row(second.id).status, '対象外');
+  app.setState({ settings: { ...settings, preferSchoolGrade: false } });
+  assert.equal(row(second.id), undefined);
+  const restored = app.ensureLearningProfile(JSON.parse(JSON.stringify(learner)));
+  app.setState({ settings, profiles: [restored] });
+  assert.equal(row(first.id).pctStr, '—');
+  assert.equal(row(second.id).pctStr, measured);
 }

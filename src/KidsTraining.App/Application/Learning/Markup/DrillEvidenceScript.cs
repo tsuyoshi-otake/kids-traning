@@ -51,6 +51,14 @@ internal static partial class LearningMarkupPatcher
     const d=this.state.drill;
     if(!d||d.done||d.echo||d.sawText||!this.drillQuestion()?.audioOnly)return;
     this.setState({drill:{...d,sawText:true}});
+    // Seeing the printed prompt is evidence even before a first attempt. Save
+    // only that bit, keeping a resumed question's original hint and mode.
+    if(d.practice||d.counted)return;
+    this.persistDrill(()=>{
+      const progress=this.readDrillProgress();
+      progress[d.id].stages[d.stage].sawText=true;
+      this.writeDrillProgress(progress);
+    });
   }
 """;
 }

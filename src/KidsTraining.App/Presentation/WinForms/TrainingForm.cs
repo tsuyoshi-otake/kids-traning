@@ -233,15 +233,16 @@ internal sealed class TrainingForm : Form
               const raw = localStorage.getItem(key);
               const current = raw ? JSON.parse(raw) : {};
               const next = { ...current, count: __QUESTION_COUNT__, pass: __PASS_LINE__, schoolGrade: __SCHOOL_GRADE__, preferSchoolGrade: __PREFER_SCHOOL_GRADE__ };
-              localStorage.setItem(key, JSON.stringify(next));
+              if (typeof window.__kidsTrainingApplySchoolGrade === 'function') {
+                if (!window.__kidsTrainingApplySchoolGrade(__SCHOOL_GRADE__, next)) return false;
+              } else {
+                localStorage.setItem(key, JSON.stringify(next));
+              }
               if (window.__kidsTrainingHost) {
                 window.__kidsTrainingHost.questionCount = __QUESTION_COUNT__;
                 window.__kidsTrainingHost.passLine = __PASS_LINE__;
                 window.__kidsTrainingHost.schoolGrade = __SCHOOL_GRADE__;
                 window.__kidsTrainingHost.preferSchoolGrade = __PREFER_SCHOOL_GRADE__;
-              }
-              if (typeof window.__kidsTrainingApplySchoolGrade === 'function') {
-                window.__kidsTrainingApplySchoolGrade(__SCHOOL_GRADE__);
               }
               return true;
             } catch {

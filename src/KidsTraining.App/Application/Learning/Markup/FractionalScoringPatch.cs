@@ -22,7 +22,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "total:total, passLine:this.passLine(),",
-            "total:total, passLine:this.passLine(), hasAttemptNotice:questionMistakes>0, attemptNotice, attemptNoticeRich:attemptNotice?this.gradeText(q?.grade,attemptNotice):null,",
+            "total:total, passLine:sess.passLine??this.passLine(), hasAttemptNotice:questionMistakes>0, attemptNotice, attemptNoticeRich:attemptNotice?this.gradeText(q?.grade,attemptNotice):null,",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(

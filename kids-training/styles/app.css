@@ -1,8 +1,50 @@
 
   body { margin:0; }
+  .kt-parent-dashboard {
+    position: relative;
+    min-height: 100vh;
+    padding: clamp(14px, 3vw, 34px) clamp(10px, 3vw, 56px);
+    overflow-wrap: anywhere;
+  }
+  .kt-parent-dashboard > div:first-child { flex-wrap: wrap; gap: 14px; }
+  .kt-parent-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 24px;
+    margin-top: 24px;
+    align-items: start;
+  }
+  .kt-parent-unit {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(54px, 1fr) auto auto;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .kt-parent-settings {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr));
+    justify-items: start;
+    margin-top: 20px;
+    gap: 18px;
+  }
+  .kt-parent-settings > div { width: 100%; min-width: 0; }
+  @media (max-width: 1060px) {
+    .kt-parent-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  }
+  @media (max-width: 620px) {
+    .kt-parent-dashboard > div:first-child { padding-top: 42px; }
+    .kt-parent-unit { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; }
+    .kt-parent-unit > span:first-child { grid-column: 1 / -1; }
+  }
   * { box-sizing:border-box; }
   @keyframes floaty { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
   @keyframes popIn { 0%{transform:scale(0);opacity:0} 60%{transform:scale(1.18)} 100%{transform:scale(1);opacity:1} }
   @keyframes pop { 0%{transform:scale(.7);opacity:0} 100%{transform:scale(1);opacity:1} }
   @keyframes rise { 0%{transform:translateY(14px);opacity:0} 100%{transform:translateY(0);opacity:1} }
+  .kt-foundation { width:var(--kt-feedback-measure); max-width:100%; margin-top:12px; font-size:clamp(16px,2vw,21px); line-height:1.8; color:#154e52; overflow-wrap:anywhere; }
+  .kt-foundation > div { padding:12px 16px; background:#eef9f7; border-radius:14px; }
+  .kt-foundation button { width:100%; min-height:48px; padding:8px 12px; border:2px solid #42817c; border-radius:12px; background:white; font:inherit; font-weight:700; color:inherit; cursor:pointer; }
+  .kt-foundation button:focus-visible { outline:3px solid #0062b9; outline-offset:2px; }
+  .kt-foundation-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:10px; margin-top:8px; }
   @keyframes wiggle { 0%,100%{transform:rotate(-4deg)} 50%{transform:rotate(4deg)} }

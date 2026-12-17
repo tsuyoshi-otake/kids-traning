@@ -56,6 +56,10 @@ internal static partial class LearningMarkupPatcher
         if(tangent.length)path(tangent.map(map),red);
         dot(point);
         text(point[0],152,at,red);
+        if(skill==='closed-interval-max'){
+          if(point[0]-xPos(left)>32)text(xPos(left),152,left);
+          if(xPos(right)-point[0]>32)text(xPos(right),152,right);
+        }
       }else{
         text(29,152,left);text(291,152,right);
       }
@@ -75,10 +79,31 @@ internal static partial class LearningMarkupPatcher
       const a=m[0]/4;
       return graph(-1,2*a+1,x=>2*(x-a)**2+1-2*a*a,a,1-2*a*a,'接線  y = '+answer,0);
     }
-    if(skill==='closed-interval-max'&&(m=read(/^0≦x≦(\d+)でy=\(x-1\)²\+2の最大値は？$/))){
-      const [b]=m,f=x=>(x-1)**2+2;
-      if(b<=2)return null;
-      return graph(0,b,f,b,f(b),'右端で最大  y = '+answer,null);
+    if(skill==='closed-interval-max'){
+      // Only a vertex inside the stated interval competes with the endpoints.
+      const maximum=(right,f,vertex,name,unit)=>{
+        const candidates=[0,right];
+        if(vertex>0&&vertex<right)candidates.push(vertex);
+        const at=candidates.reduce((best,x)=>f(x)>f(best)?x:best);
+        const where=at===0?'左端':at===right?'右端':'頂点';
+        return graph(0,right,f,at,f(at),where+'で最大  '+name+' = '+answer+unit,null);
+      };
+      if((m=read(/^0≦x≦(\d+)でy=\(x-1\)²\+2の最大値は？$/))){
+        return m[0]>2?maximum(m[0],x=>(x-1)**2+2,1,'y',''):null;
+      }
+      if((m=read(/^噴水の高さをh\(x\) m、水平距離をx mとすると、h\(x\)＝－\(x－(\d+)\)²＋(\d+) と近似できる。0≦x≦(\d+)の区間だけを見ると、最大の高さは何m？$/))){
+        const [a,c,b]=m;
+        return maximum(b,x=>c-(x-a)**2,a,'h(x)','m');
+      }
+      if((m=read(/^正午からx時間後の保管庫の温度をT\(x\)℃とする。T\(x\)＝\(x－(\d+)\)²＋(\d+) のとき、正午から午後(\d+)時までの最高温度は何℃？$/))){
+        const [a,c,b]=m;
+        return b<12?maximum(b,x=>(x-a)**2+c,a,'T(x)','℃'):null;
+      }
+      if((m=read(/^冊子の価格を基準からx百円上げるとき、予想利益をP\(x\)千円とする。P\(x\)＝－(\d+)x²＋(\d+)x＋(\d+) で0≦x≦(\d+)のとき、利益は最大で何千円？$/))){
+        const [a,b,c,right]=m;
+        return maximum(right,x=>-a*x*x+b*x+c,b/(2*a),'P(x)','千円');
+      }
+      return null;
     }
     if(skill==='restricted-minimum'&&(m=read(/^0≦x≦2でy=\(x-(\d+)\)²-1の最小値は？$/))){
       const [a]=m,f=x=>(x-a)**2-1;

@@ -6,6 +6,7 @@ internal static partial class LearningMarkupPatcher
 {
     private static string PatchParentAnalysis(string markup)
     {
+        markup = PatchParentUnitMastery(markup);
         const string history = "  learningHistoryKey(){return 'kt_learning_history_v1';}";
         markup = ReplaceRequired(markup, history, ParentLearningAnalysis.Method + "\n" + history, StringComparison.Ordinal);
         markup = ReplaceRequired(markup,
@@ -13,7 +14,7 @@ internal static partial class LearningMarkupPatcher
             "masteryRows:masteryRows, parentAnalysis:sc==='parent'?this.parentAnalysis(this.readLearningHistory()):null,",
             StringComparison.Ordinal);
 
-        const string panels = "      <div style=\"display:flex; gap:24px; margin-top:24px; align-items:flex-start;\">";
+        const string panels = "      <div class=\"kt-parent-layout\">";
         const string section = """
       <section aria-label="自力正解と復習の手がかり" style="margin-top:22px; background:#fff; border:4px solid #f0e2c8; border-radius:24px; padding:18px 24px; line-height:1.6; overflow-wrap:anywhere;">
         <div style="font-weight:900; font-size:21px; color:#225f50;">{{ parentAnalysis.headline }}</div>
@@ -30,5 +31,43 @@ internal static partial class LearningMarkupPatcher
       </section>
 """;
         return ReplaceRequired(markup, panels, section + "\n" + panels, StringComparison.Ordinal);
+    }
+
+    // A topic (e.g. English) can span several years and even several units in
+    // the same year. The topic-level compatibility score only reflects the most
+    // recent answer. Use one unit ID for the score, status and label together.
+    private static string PatchParentUnitMastery(string markup)
+    {
+        markup = ReplaceRequired(markup,
+            "const masteryRows=Object.keys(T).map(k=>{const m=Number(p.mastery[k])||0.05;const pct=Math.round(m*100);const masteryLevel=this.topicLearningStage(p,k);const weak=masteryLevel<=2;",
+            """
+const introducedUnits=sc==='parent'?new Set(progression.allowedTopics):null;
+    const masteryRows=(sc==='parent'?this.curriculumCatalog().filter(u=>u.grade===progression.activeGrade):[]).map(unit=>{
+      const id=unit.id,k=unit.topicId,stat=this.topicStat(p,id);
+      const measured=stat.attempts>0||!!stat.retentionStartedAt||!!stat.masteredAt;
+      const pct=measured?Math.round(this.clamp(Number(stat.confidence)||0,0,1)*100):0;
+      const masteryLevel=this.topicLearningStage(p,id);
+""",
+            StringComparison.Ordinal);
+        markup = ReplaceRequired(markup,
+            "introduced=progression.introducedTopicIds.has(k);const achieved=this.topicMastered(p,k),complete=this.topicComplete(p,k),ready=this.topicReady(p,k),due=this.topicDue(p,k),retaining=complete&&!achieved,retentionStep=this.topicStat(p,k).retentionStep||0;",
+            """
+introduced=progression.introducedTopicIds.has(k)&&introducedUnits.has(id);
+      const achieved=this.topicMastered(p,id),complete=this.topicComplete(p,id),ready=this.topicReady(p,id),due=this.topicDue(p,id);
+      const retaining=complete&&!achieved,retentionStep=stat.retentionStep||0;
+""",
+            StringComparison.Ordinal);
+        markup = ReplaceRequired(markup,
+            "return{label:T[k].label,pct:pct,pctStr:pct+'%',status:status,",
+            "return{unitId:id,label:unit.label,pct:pct,pctStr:measured?pct+'%':'—',status:status,",
+            StringComparison.Ordinal);
+        markup = ReplaceRequired(markup,
+            "領域べつ 習熟度（自動判定 ・ 出題に反映）",
+            "学習中の学年の単元別習熟度（— は未測定）",
+            StringComparison.Ordinal);
+        return ReplaceRequired(markup,
+            "習熟度＝<b>正答率 × 回答時間 × 直近傾向</b>でスコア化。<br>にがてな領域の出題確率を上げ、得意な領域は間引きます（得意も少し混ぜて離脱防止）。",
+            "習熟度は<b>自力正解や見直しなどの結果</b>から単元ごとに更新します。<br>復習の時期やつまずきに合わせて、出題する単元を選びます。",
+            StringComparison.Ordinal);
     }
 }

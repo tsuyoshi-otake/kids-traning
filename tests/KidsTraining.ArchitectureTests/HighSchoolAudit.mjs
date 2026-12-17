@@ -25,11 +25,44 @@ function verifyReading(app, q) {
   }
 }
 
+// Shared words such as 加速度 and mol occur in problems that require different laws.
+const scienceHintTopics = {
+  'uniform-acceleration': /時間/,
+  'net-force': /合力/,
+  'molar-mass': /質量/,
+  'molar-concentration': /溶液/,
+  'reaction-enthalpy': /熱量/,
+  'reaction-rate': /濃度/,
+};
+
+function verifyMathChoices(q, first) {
+  if (q.skill === 'combine-radicals') assert.match(first, /根号/);
+  if (q.skill === 'rationalize-conjugate') {
+    assert.match(q.prompt, /aとbがともに整数/);
+    const [top, radicand, subtrahend] = q.prompt.match(/\d+/g).map(Number);
+    assert.equal(Number(q.answer), top * subtrahend / (radicand - subtrahend ** 2), q.prompt);
+    assert.match(first, /分母/);
+  }
+  if (q.skill === 'disprove-implication') {
+    const [premise, conclusion] = q.prompt.match(/\d+/g).map(Number);
+    const valid = q.choices.filter(x => Number(x) ** 2 >= premise && Number(x) < conclusion);
+    assert.deepEqual(valid, [q.answer], q.prompt);
+  }
+  if (q.choices.some(choice => /^-?\d+\/\d+$/.test(choice))) {
+    const values = q.choices.map(choice => {
+      assert.match(choice, /^-?\d+(?:\/[1-9]\d*)?$/, q.prompt);
+      const [num, den = 1] = choice.split('/').map(Number);
+      return num / den;
+    });
+    assert.equal(new Set(values).size, values.length, q.prompt);
+  }
+}
+
 function verifyBank(app) {
   const high = app.curriculumCatalog().filter(unit => unit.grade >= 10);
   const prompts = new Set();
   let tables = 0, spoken = 0;
-  for (const [grade, units, count] of [[10, 16, 560], [11, 17, 590], [12, 17, 590]]) {
+  for (const [grade, units, count] of [[10, 16, 590], [11, 17, 620], [12, 17, 620]]) {
     const rows = high.filter(u => u.grade === grade);
     assert.equal(rows.length, units);
     assert.equal(rows.reduce((sum, u) => sum + u.questions.length, 0), count);
@@ -58,14 +91,34 @@ function verifyBank(app) {
       }
       const wrong = q.choices.find(c => c !== q.answer);
       const first = app.highSchoolHint(q, wrong, 1);
-      assert.ok(first.trim() && first !== app.highSchoolHint(q, wrong, 2), q.prompt);
-      if (q.skill === 'combine-radicals') assert.match(first, /根号/);
+      const second = app.highSchoolHint(q, wrong, 2);
+      assert.ok(first.trim() && second.trim() && first !== second, q.prompt);
+      if (unit.subjectId === 'math') verifyMathChoices(q, first);
+      if (unit.subjectId === 'science') {
+        const topic = scienceHintTopics[q.skill.replace(/-(forward|inverse)$/, '')];
+        if (topic) {
+          assert.match(first, topic, q.prompt);
+          assert.match(second, topic, q.prompt);
+        }
+      }
+      if (q.answer === 'Most students in this class agreed.') {
+        const [total, agreed] = q.prompt.match(/\d+/g)?.map(Number) ?? [];
+        assert.ok(agreed > total / 2 && agreed < total, q.prompt);
+        assert.match(q.explanation, /過半数/);
+      }
+      if (q.skill === 'read-qualification') assert.match(second, /範囲/, q.prompt);
+      if (q.skill === 'historical-spelling') assert.match(first, /仮名遣い/, q.prompt);
+      if (q.skill === 'kanbun-negative-scope') assert.match(first, /否定/, q.prompt);
+      if (q.skill === 'kanbun-order') assert.match(first, /書き下し/, q.prompt);
+      if (q.skill === 'population-balance' && q.prompt.includes('増減')) assert.match(second, /自然増減.*社会増減/, q.prompt);
+      if (q.skill === 'binary-values') assert.match(second, /位の重み/, q.prompt);
+      if (q.skill === 'weighted-comparison') assert.match(second, /全体の人数/, q.prompt);
     }
     for (const [key, set] of answers) assert.ok(set.size >= 3, unit.id + ' ' + key);
   }
-  assert.equal(prompts.size, 1740);
+  assert.equal(prompts.size, 1830);
   assert.equal(tables, 24);
-  assert.equal(spoken, 180);
+  assert.equal(spoken, 189);
   assert.match(JSON.stringify(app.gradeText(12, '漸化式')), /ぜんかしき/);
 }
 

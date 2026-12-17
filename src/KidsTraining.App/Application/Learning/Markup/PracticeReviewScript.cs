@@ -116,6 +116,13 @@ internal static partial class LearningMarkupPatcher
     if(q.topic==='keyboard'||q.mode==='type')return 'input';
     if(outcome==='revealed')return 'concept';
     const text=String(q.prompt||''),response=String(meta?.userAnswer??'').trim();
+    // Choices carry units. Confusing the rate with the requested count
+    // (e.g. 25人 for 25% of 80人) calls for identifying the whole first.
+    if(q.skill==='percent-part'&&outcome==='incorrect'){
+      const amount=response.match(/^(\d+(?:\.\d+)?)(?:人|円|ページ|個|本|枚|冊|点|m|g)?$/)?.[1];
+      if(amount&&response!==String(q.answer)&&text.match(/\d+(?:\.\d+)?/g)?.includes(amount))return 'conditions';
+      return 'calculation';
+    }
     const copiedNumber=outcome==='incorrect'&&response!==String(q.answer)&&
       (text.match(/\d+(?:\.\d+)?/g)||[]).includes(response);
     if(q.topic==='dokkai'||q.isChart||q.isTable||
@@ -143,7 +150,8 @@ internal static partial class LearningMarkupPatcher
     return stat.practiceReviews.slice(0,6).filter(r=>this.validPracticeRef(r)&&[0,1].includes(r.hits)&&
       Number.isSafeInteger(r.after)&&r.after>=0&&r.after<=(Number(stat.attempts)||0)+2&&
       Number.isInteger(r.misses)&&r.misses>0&&r.misses<=3)
-      .map(({skill,item,stage,hits,after,misses,at})=>({skill,item,stage,hits,after,misses,at}));
+      .map(({skill,item,stage,hits,after,misses,at,varied})=>({skill,item,stage,hits,after,misses,at,
+        ...(varied===true&&misses>=2&&!hits?{varied:true}:{})}));
   }
   spacedQueue(stat){
     if(!Array.isArray(stat?.spacedReviews))return [];
@@ -200,8 +208,10 @@ internal static partial class LearningMarkupPatcher
     if(!solved){
       if(index>=0)queue.splice(index,1);
       // A miss on a scaffold must not lower the level required for recovery.
+      // Two failures on the same prompt alone do not establish a pattern.
+      const varied=skill&&previous?.skill===skill&&!previous.hits&&(previous.item!==item||previous.varied);
       queue.unshift({skill,item,stage:Math.max(stage,previous?.stage||0),hits:0,
-        after:attempt,misses:Math.min(3,(previous?.misses||0)+1),at:now});
+        after:attempt,misses:Math.min(3,(previous?.misses||0)+1),at:now,...(varied?{varied:true}:{})});
     }else if(previous&&stage>=previous.stage&&this.practiceReady(previous,attempt-1,now)){
       queue.splice(index,1);
       // One independent answer earns a later check, not instant mastery.

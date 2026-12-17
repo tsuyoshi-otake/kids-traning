@@ -7,7 +7,8 @@ internal static partial class LearningMarkupPatcher
   // answer is the only speech that may advance a question.
   drillAutoVoice(){
     const d=this.state.drill;
-    if(!d||d.done||d.echo||this.state.muted)return;
+    if(!d||d.done||d.echo)return;
+    if(this.state.muted){this.drillSawText();return;}
     const q=this.drillQuestion();
     if(q&&q.speech)this.drillPlayPrompt(false);
   }

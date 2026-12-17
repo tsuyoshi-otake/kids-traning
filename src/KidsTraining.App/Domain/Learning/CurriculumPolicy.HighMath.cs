@@ -55,7 +55,7 @@ internal static partial class CurriculumPolicy
 
                 HighNumber(2, "combine-radicals", $"√{2*n*n}+√8をa√2の形にすると、aは？", n+2,
                     $"√{2*n*n}=√({n}²×2)={n}√2。√8=2√2だからa={n}+2={n+2}。", n, n*n+4, 2*n),
-                HighNumber(2, "rationalize-conjugate", $"{n+2}÷(√{n*n+1}-{n})をa+b√{n*n+1}と表す。整数aは？", (n+2)*n,
+                HighNumber(2, "rationalize-conjugate", $"{n+2}÷(√{n*n+1}-{n})をa+b√{n*n+1}と表す。aとbがともに整数のとき、aは？", (n+2)*n,
                     $"分子と分母に√{n*n+1}+{n}をかけると分母は{n*n+1}-{n*n}=1。根号を含まない項は{n+2}×{n}={n*(n+2)}。", n+2, -n*(n+2), n),
 
                 HighNumber(3, "absolute-interval", $"絶対値の不等式 |x-3|<{n} を満たす整数xは何個？", 2*n-1,

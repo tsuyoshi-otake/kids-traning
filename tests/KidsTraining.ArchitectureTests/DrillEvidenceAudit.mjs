@@ -100,6 +100,86 @@ export function auditDrillEvidence(app) {
     ]);
     a.exitDrill();
 
+    // A WebView can be closed after reading a muted/failed prompt, before
+    // attempting it. Starting audio in the next process cannot undo that.
+    for (const action of ['muted', 'failed', 'midway', 'after-miss']) {
+      storage.clear();
+      const first = fresh();
+      first.state.muted = action === 'muted';
+      first.startDrill('listen', false, 'three', 0);
+      if (action === 'midway') {
+        solve(first);
+        first.toggleMute();
+      } else if (action === 'failed') {
+        window.__ktDrillSpeechEnd(calls.at(-1)[2], false);
+      } else if (action === 'after-miss') {
+        first.drillChoose(first.drillQuestion().choices[0]);
+        first.toggleMute();
+      }
+      const hint = first.state.drill.hint;
+      assert.equal(first.renderVals().drillView.prompt, first.drillQuestion().text);
+      first.exitDrill();
+      const resumed = fresh();
+      resumed.state.muted = false;
+      resumed.startDrill('listen', false, 'two', 0);
+      assert.equal(resumed.state.drill.hint, hint);
+      assert.equal(resumed.renderVals().drillView.prompt, '🎧');
+      solve(resumed);
+      assert.deepEqual(resumed.state.drill.evidence.text, [1, action === 'after-miss' ? 0 : 1]);
+      assert.equal(resumed.state.drill.evidence.audio?.[0] ?? 0, action === 'midway' ? 1 : 0);
+      assert.ok(!resumed.readDrillProgress().listen.stages[0].sawText);
+      resumed.exitDrill();
+    }
+
+    // In the phonics course only the last two stages use audio-only prompts.
+    // Saving an exposure must be retryable without scoring the question.
+    storage.clear();
+    const sounds = fresh();
+    const record = sounds.drillDefaultRecord(sounds.drillCourse('sounds'));
+    record.stages[0].runs = record.stages[1].runs = 1;
+    storage.set(progress, JSON.stringify({ sounds: record }));
+    sounds.state.muted = false;
+    sounds.startDrill('sounds', false, 'three', 2);
+    failWrite = progress;
+    window.__ktDrillSpeechEnd(calls.at(-1)[2], false);
+    assert.equal(sounds.state.screen, 'drill-save');
+    failWrite = '';
+    sounds.retryDrillSave();
+    sounds.retryDrillSave();
+    const checkpoint = sounds.readDrillProgress().sounds.stages[2];
+    assert.equal(checkpoint.sawText, true);
+    assert.equal(checkpoint.idx, 0);
+    assert.equal(checkpoint.mistakes, 0);
+    assert.equal(sounds.readDrillLog().runs.length, 0);
+    sounds.exitDrill();
+    sounds.startDrill('sounds', false, 'three', 2);
+    assert.equal(sounds.state.drill.sawText, true);
+    sounds.exitDrill();
+    sounds.startDrill('sounds', true, 'three', 2);
+    assert.equal(sounds.state.drill.sawText, false);
+    solve(sounds);
+    assert.deepEqual(sounds.state.drill.evidence.audio, [1, 1]);
+    sounds.exitDrill();
+
+    storage.clear();
+    const interrupted = fresh();
+    interrupted.state.muted = false;
+    interrupted.startDrill('listen', false, 'three', 0);
+    assert.equal(interrupted.renderVals().drillView.voice.playing, 'true');
+    const oldToken = calls.at(-1)[2];
+    failWrite = progress;
+    interrupted.drillChoose(interrupted.drillQuestion().choices[0]);
+    assert.equal(interrupted.state.screen, 'drill-save');
+    failWrite = '';
+    interrupted.retryDrillSave();
+    assert.equal(interrupted.renderVals().drillView.voice.playing, 'false');
+    interrupted.renderVals().drillView.voice.onSlow();
+    window.__ktDrillSpeechEnd(oldToken, false);
+    assert.equal(interrupted.renderVals().drillView.voice.playing, 'true');
+    window.__ktDrillSpeechEnd(calls.at(-1)[2], true);
+    assert.equal(interrupted.renderVals().drillView.voice.playing, 'false');
+    interrupted.exitDrill();
+
     for (const key of [progress, log]) {
       storage.clear();
       const b = fresh();
@@ -122,13 +202,15 @@ export function auditDrillEvidence(app) {
       assert.equal(fresh().readDrillLog().runs.length,1);
       assert.deepEqual(b.readDrillLog().runs[0].evidence.text,[25,25]);
     }
-    const c = fresh(), saved = [...storage];
+    const c = fresh(), beforeRead = [...storage];
     failRead = progress;
     c.startDrill('listen',false,'two',0);
     assert.equal(c.state.screen,'drill-save');
+    assert.deepEqual([...storage],beforeRead);
     failRead = '';
     c.retryDrillSave();
     assert.equal(c.state.drill.run,1);
+    const saved = [...storage];
     failWrite = progress;
     c.drillChoose('wrong');
     assert.equal(c.state.screen,'drill-save');

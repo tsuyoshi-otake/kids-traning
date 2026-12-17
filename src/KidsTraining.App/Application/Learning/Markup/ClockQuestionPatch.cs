@@ -85,18 +85,25 @@ internal static partial class LearningMarkupPatcher
     return{topic:'clock',mode:'choices',isClock:true,h:h,m:m,ask:ask,prompt:prompt,answer:a,choices:this.pick4(a,pool),explanation:this.clockExplain(h,m,ask,a)};}
   // 3本を くらべる。ときどき ぜんぶ同じにして「どれも おなじ」も 正解になるようにし、
   // 2たくの あてずっぽう（せいかい率50%）を なくす。
-  measureCompare(){const kinds=[['length','いちばん ながいのは どれ？','ながい','ます','こぶん'],['volume','いちばん たくさん はいるのは どれ？','たくさん はいる','コップ','はいぶん'],['area','いちばん ひろいのは どれ？','ひろい','ます','こぶん']];const kk=kinds[this.rand(0,2)];const same=this.rand(1,5)===1;let n1=this.rand(3,9),n2=this.rand(3,9),n3=this.rand(3,9);if(same){n2=n1;n3=n1;}else{while(n2===n1)n2=this.rand(3,9);while(n3===n1||n3===n2)n3=this.rand(3,9);}
-    const names=['あか','あお','きいろ'],vals=[n1,n2,n3],top=Math.max(n1,n2,n3),win=same?'どれも おなじ':names[vals.indexOf(top)];return{topic:'measure',mode:'choices',isMeasure:true,mkind:kk[0],m1:n1,m2:n2,m3:n3,prompt:kk[1],answer:win,choices:this.shuffle(['あか','あお','きいろ','どれも おなじ']),explanation:names.map((nm,i)=>nm+'は '+kk[3]+' '+vals[i]+kk[4]).join('、')+'。'+(same?'どれも おなじだね。':(win+'が いちばん '+kk[2]+'。'))};}
+  measureCompare(){
+    const [kind,word]=[['length','ながい'],['volume','たくさん はいる'],['area','ひろい']][this.rand(0,2)];
+    const names=['あか','あお','きいろ'],same=this.rand(1,5)===1;
+    const vals=same?Array(3).fill(this.rand(3,9)):this.shuffle([3,4,5,6,7,8,9]).slice(0,3);
+    const win=same?'どれも おなじ':names[vals.indexOf(Math.max(...vals))];
+    const amount=n=>kind!=='volume'?'ます '+n+'こぶん':
+      'コップ '+n+(n===3?'ばいぶん':n===6||n===8?'ぱいぶん':'はいぶん');
+    return {topic:'measure',mode:'choices',isMeasure:true,mkind:kind,m1:vals[0],m2:vals[1],m3:vals[2],
+      prompt:'いちばん '+word+'のは どれ？',answer:win,choices:this.shuffle([...names,'どれも おなじ']),
+      explanation:names.map((nm,i)=>nm+'は '+amount(vals[i])).join('、')+'。'+(same?'どれも おなじだね。':win+'が いちばん '+word+'。')};
+  }
   pickMeasure(p){
     const g=this.effectiveGrade(p),stage=this.topicStage(p,'measure');
     if(g===1){
       const q=this.measureCompare(),kind=q.mkind;
       q.subtype='compare-'+kind;
-      if(stage===1||q.m1===q.m2)return q;
       const names=['あか','あお','きいろ'],counts=[q.m1,q.m2,q.m3];
       const [least,middle,most]=[0,1,2].sort((i,j)=>counts[i]-counts[j]);
-      const form=this.rand(0,stage===2?1:stage===3?2:3);
-      if(form===0)return q;
+      const form=stage===1||q.m1===q.m2?0:this.rand(0,stage===2?1:stage===3?2:3);
       if(form===1){
         const word={length:'みじかい',volume:'はいる かさが すくない',area:'せまい'}[kind];
         q.prompt='いちばん '+word+'のは どれ？';
@@ -107,7 +114,7 @@ internal static partial class LearningMarkupPatcher
         q.prompt='2ばんめに '+word+'のは どれ？';
         q.answer=names[middle];
         q.explanation='ますの おおい じゅんに '+[most,middle,least].map(i=>names[i]+'が '+counts[i]+'ます').join('、')+'。まんなかは '+q.answer+'だね。';
-      }else{
+      }else if(form===3){
         const gap=counts[most]-counts[least];
         q.subtype='compare-gap';
         q.prompt=names[least]+'を '+names[most]+'と おなじに するには、あと なんます いる？';
@@ -199,7 +206,12 @@ internal static partial class LearningMarkupPatcher
     Q.push(()=>{const l=this.rand(1,8),d=this.rand(1,9),t=l*10+d,q=mc(t+'dL は 何L何dL？',l+'L'+d+'dL',[(l+1)+'L'+d+'dL',l+'L',t+'L'],'10dL で 1L。'+t+'dL = '+l+'L'+d+'dL。');q.subtype='dl-ldl';return q;});
     // No.31: L・dL の たしざん・ひきざん。
     Q.push(()=>{const a=this.rand(2,9),b=this.rand(11-a,9),t=a+b,q=mc(a+'dL + '+b+'dL は？','1L'+(t-10)+'dL',[ldl(t+1),ldl(t+10),ldl(t-1)],'10dL で 1L。'+t+'dL = 1L'+(t-10)+'dL。');q.subtype='dl-add';return q;});
-    Q.push(()=>{const d=this.rand(1,9),q=mc('1L - '+d+'dL は？',(10-d)+'dL',[(11-d)+'dL',((11-d)*100)+'mL','1L'+d+'dL'],'1L = 10dL。10−'+d+'='+(10-d)+'dL。');q.subtype='dl-sub';return q;});
+    Q.push(()=>{
+      const d=this.rand(1,9),left=10-d;
+      // Counting one extra dL, converting dL as tens of mL, and adding instead of subtracting.
+      return {...mc('1L - '+d+'dL は？',left+'dL',[(left+1)+'dL',left*10+'mL','1L'+d+'dL'],
+        '1L = 10dL。10−'+d+'='+left+'dL。1dLは 100mLだから、'+left+'dLは '+left*100+'mLだよ。'),subtype:'dl-sub'};
+    });
     // No.31: L・dL の まじった たしざん・ひきざん（4L2dL + 1L3dL、2L5dL + 5dL = 3L、9L5dL - 7L2dL、1L3dL - 3dL = 1L、5L6dL - 1L）。
     const ldl=t=>t<10?t+'dL':t%10===0?(t/10)+'L':Math.floor(t/10)+'L'+(t%10)+'dL';
     Q.push(()=>{const aL=this.rand(1,7),aD=this.rand(1,9),bL=Math.random()<.5?this.rand(1,7-aL):0,bD=Math.random()<.4?10-aD:this.rand(1,9),a=aL*10+aD,b=bL*10+bD,t=a+b,q=mc(ldl(a)+' + '+ldl(b)+' は？',ldl(t),[ldl(t+10),ldl(t>=21?t-10:t+20),ldl(t+1),ldl(t-1),bL?ldl(aL*10+aD+bD):ldl(t+2)],'dL に なおすと '+a+'dL + '+b+'dL = '+t+'dL = '+ldl(t)+'。');q.subtype='ldl-mixed';return q;});
@@ -466,129 +478,142 @@ internal static partial class LearningMarkupPatcher
       [a+'＋'+b,a+'−'+near,a+'−'+(b-1)];
     return this.pick4(correct,wrong);
   }
-  pickStory(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'story');const items=[['りんご','こ'],['えんぴつ','本'],['シール','まい'],['おはじき','こ'],['どんぐり','こ'],['カード','まい'],['ノート','さつ'],['あめ','こ'],['花','本'],['ボール','こ'],['クッキー','まい'],['色紙','まい']];const it=items[this.rand(0,items.length-1)];const Q=[];
-    const story=(subtype,prompt,answer,explanation)=>({topic:'story',mode:'num',subtype,prompt,answer:String(answer),explanation});
+  pickStory(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'story');const items=[['りんご','こ'],['えんぴつ','本'],['シール','まい'],['おはじき','こ'],['どんぐり','こ'],['カード','まい'],['ノート','さつ'],['あめ','こ'],['花','本'],['ボール','こ'],['クッキー','まい'],['色紙','まい']];const it=items[this.rand(0,items.length-1)];
+    const story=(prompt,answer,explanation)=>({topic:'story',mode:'num',prompt,answer:String(answer),explanation});
+    // A stage can offer more story formats than the session's search budget.
+    // Match the skill before drawing numbers, without running any rejected builder.
+    const formats=[],matching=[];
+    const offer=(tag,generate)=>{
+      const build=()=>Object.assign(generate(),tag);
+      formats.push(build);
+      if(p._practiceFocus&&this.practiceCode({topic:'story',...tag})===p._practiceFocus)matching.push(build);
+    };
     if(g===1){
-      Q.push(()=>{
+      offer({subtype:'story-join'},()=>{
         const a=this.rand(2,7),b=this.rand(1,10-a);
-        return story('story-join','おさらに あかい あめが '+a+'こ、しろい あめが '+b+'こ。あわせて なんこ？',a+b,
+        return story('おさらに あかい あめが '+a+'こ、しろい あめが '+b+'こ。あわせて なんこ？',a+b,
           'あかと しろを いっしょに かぞえよう。'+a+' + '+b+' = '+(a+b)+'。');
       });
-      if(stage>=2)Q.push(()=>{
+      if(stage>=2)offer({subtype:'story-shortage'},()=>{
         const a=this.rand(3,9);
-        return story('story-shortage','はこに ボールが 10こ はいります。いま '+a+'こ。いっぱいまで あと なんこ？',10-a,
+        return story('はこに ボールが 10こ はいります。いま '+a+'こ。いっぱいまで あと なんこ？',10-a,
           '10この ばしょから、もう はいった '+a+'この ぶんを ひくよ。10 − '+a+' = '+(10-a)+'。');
       });
-      if(stage>=3)Q.push(()=>{
+      if(stage>=3)offer({subtype:'story-shortage'},()=>{
         const a=this.rand(7,15),b=this.rand(2,a-2);
-        return story('story-shortage','こどもが '+a+'にん。いすは '+b+'こ。みんなが すわるには、いすが あと なんこ いる？',a-b,
+        return story('こどもが '+a+'にん。いすは '+b+'こ。みんなが すわるには、いすが あと なんこ いる？',a-b,
           'ひとりに いすを 1こずつ あわせよう。いすが ないのは '+a+' − '+b+' = '+(a-b)+'にん。');
       });
-      if(stage>=4)Q.push(()=>{
+      if(stage>=4)offer({subtype:'story-in-line'},()=>{
         const a=this.rand(1,7),b=this.rand(1,7);
-        return story('story-in-line','わたしの まえに '+a+'にん、うしろに '+b+'にん います。わたしも いれて ぜんぶで なんにん？',a+b+1,
+        return story('わたしの まえに '+a+'にん、うしろに '+b+'にん います。わたしも いれて ぜんぶで なんにん？',a+b+1,
           'まえと うしろで '+a+' + '+b+' = '+(a+b)+'。わたしの ぶんも たして '+(a+b)+' + 1 = '+(a+b+1)+'。');
       });
-      if(stage>=5)Q.push(()=>{
+      if(stage>=5)offer({subtype:'story-two-changes'},()=>{
         const a=this.rand(8,14),b=this.rand(2,6),c=this.rand(1,6);
-        return story('story-two-changes','きに とりが '+a+'わ。'+b+'わ とんで いき、'+c+'わ きました。いま なんわ？',a-b+c,
+        return story('きに とりが '+a+'わ。'+b+'わ とんで いき、'+c+'わ きました。いま なんわ？',a-b+c,
           'とんで いくと '+a+' − '+b+' = '+(a-b)+'。きた ぶんを たして '+(a-b)+' + '+c+' = '+(a-b+c)+'。');
       });
     }
     if(g===2){
-      Q.push(()=>{
+      offer({subtype:'story-shortage'},()=>{
         const people=this.rand(21,38),missing=this.rand(3,9);
-        return story('story-shortage','クラスは '+people+'人。カードを 1人に 1まい くばります。'+(people-missing)+'まい あるとき、あと 何まい いる？',missing,
+        return story('クラスは '+people+'人。カードを 1人に 1まい くばります。'+(people-missing)+'まい あるとき、あと 何まい いる？',missing,
           'いるのは '+people+'まい。ある ぶんを ひいて、'+people+' − '+(people-missing)+' = '+missing+'。');
       });
-      if(stage>=2)Q.push(()=>{
+      if(stage>=2)offer({subtype:'story-change-money'},()=>{
         const a=this.rand(2,7)*10,b=this.rand(1,9-a/10)*10;
-        return story('story-change-money','100円で '+a+'円の えんぴつと '+b+'円の けしゴムを かうと、おつりは 何円？',100-a-b,
+        return story('100円で '+a+'円の えんぴつと '+b+'円の けしゴムを かうと、おつりは 何円？',100-a-b,
           'まず 代金を まとめて '+a+' + '+b+' = '+(a+b)+'円。おつりは 100 − '+(a+b)+' = '+(100-a-b)+'円。');
       });
-      if(stage>=3)Q.push(()=>{
+      if(stage>=3)offer({subtype:'story-inverse-compare'},()=>{
         const a=this.rand(15,35),b=this.rand(3,12);
-        return story('story-inverse-compare','赤い 花は '+a+'本です。赤い 花は 白い 花より '+b+'本 多いです。白い 花は 何本？',a-b,
+        return story('赤い 花は '+a+'本です。赤い 花は 白い 花より '+b+'本 多いです。白い 花は 何本？',a-b,
           '白い 花は 赤い 花より '+b+'本 少ないよ。'+a+' − '+b+' = '+(a-b)+'。');
       });
-      if(stage>=4)Q.push(()=>{
+      if(stage>=4)offer({subtype:'story-in-line'},()=>{
         const a=this.rand(8,18),b=this.rand(5,16);
-        return story('story-in-line','れつの 前から '+a+'ばんめ、うしろから '+b+'ばんめに います。ぜんぶで 何人 ならんで いる？',a+b-1,
+        return story('れつの 前から '+a+'ばんめ、うしろから '+b+'ばんめに います。ぜんぶで 何人 ならんで いる？',a+b-1,
           '前と うしろから たすと '+a+' + '+b+' = '+(a+b)+'。じぶんを 2回 かぞえたので 1人 ひくよ。'+(a+b)+' − 1 = '+(a+b-1)+'。');
       });
-      if(stage>=5)Q.push(()=>{
+      if(stage>=5)offer({subtype:'story-reverse-changes'},()=>{
         const end=this.rand(18,33),off=this.rand(5,12),on=this.rand(2,9);
-        return story('story-reverse-changes','バスから '+off+'人 おり、'+on+'人 のって、いま '+end+'人です。はじめは 何人？',end-on+off,
+        return story('バスから '+off+'人 おり、'+on+'人 のって、いま '+end+'人です。はじめは 何人？',end-on+off,
           'さいごから もどそう。のる 前は '+end+' − '+on+' = '+(end-on)+'人。おりる 前は '+(end-on)+' + '+off+' = '+(end-on+off)+'人。');
       });
     }
     if(g===3){
-      Q.push(()=>{
+      offer({subtype:'story-inverse-compare'},()=>{
         const a=this.rand(11,38)*10,b=this.rand(4,10)*10;
-        return story('story-inverse-compare','赤い 本は '+a+'円。赤い 本は 青い 本より '+b+'円 やすいよ。青い 本は 何円？',a+b,
+        return story('赤い 本は '+a+'円。赤い 本は 青い 本より '+b+'円 やすいよ。青い 本は 何円？',a+b,
           '青い 本の ほうが '+b+'円 高いよ。'+a+' + '+b+' = '+(a+b)+'円。');
       });
-      if(stage>=2&&this.topicComplete(p,'mul'))Q.push(()=>{
+      if(stage>=2&&this.topicComplete(p,'mul'))offer({subtype:'story-product-left'},()=>{
         const a=this.rand(4,9),b=this.rand(3,8),empty=this.rand(1,a-1);
-        return story('story-product-left','いすが 1れつに '+a+'こずつ、'+b+'れつ あります。'+empty+'こ あいて います。すわって いるのは 何人？',a*b-empty,
+        return story('いすが 1れつに '+a+'こずつ、'+b+'れつ あります。'+empty+'こ あいて います。すわって いるのは 何人？',a*b-empty,
           'いすは '+a+' × '+b+' = '+(a*b)+'こ。あいた ぶんを ひいて '+(a*b)+' − '+empty+' = '+(a*b-empty)+'人。');
       });
-      if(stage>=3)Q.push(()=>{
+      if(stage>=3)offer({subtype:'story-change-money'},()=>{
         const total=this.rand(30,55)*10,a=this.rand(5,11)*10,b=this.rand(6,14)*10;
-        return story('story-change-money',total+'円から '+a+'円の パンと '+b+'円の ぎゅうにゅうを かいます。のこりは 何円？',total-a-b,
+        return story(total+'円から '+a+'円の パンと '+b+'円の ぎゅうにゅうを かいます。のこりは 何円？',total-a-b,
           '代金は '+a+' + '+b+' = '+(a+b)+'円。のこりは '+total+' − '+(a+b)+' = '+(total-a-b)+'円。');
       });
       if(stage>=4&&this.topicComplete(p,'div')){
-        Q.push(()=>{
+        offer({subtype:'story-share-after'},()=>{
           const each=this.rand(3,8),people=this.rand(3,8),extra=this.rand(1,7);
-          return story('story-share-after','シール '+(each*people+extra)+'まいから '+extra+'まいを のこし、あとは '+people+'人で 同じ 数ずつ 分けます。1人分は 何まい？',each,
+          return story('シール '+(each*people+extra)+'まいから '+extra+'まいを のこし、あとは '+people+'人で 同じ 数ずつ 分けます。1人分は 何まい？',each,
             '分けるのは '+(each*people+extra)+' − '+extra+' = '+each*people+'まい。'+each*people+' ÷ '+people+' = '+each+'まい。');
         });
-        Q.push(()=>{
+        offer({subtype:'story-remainder-round-up'},()=>{
           const seats=this.rand(3,7),full=this.rand(2,8),left=this.rand(1,seats-1),people=full*seats+left;
-          return story('story-remainder-round-up',people+'人が ボートに のります。1そうに '+seats+'人まで のれます。みんなが のるには、すくなくとも 何そう いる？',full+1,
+          return story(people+'人が ボートに のります。1そうに '+seats+'人まで のれます。みんなが のるには、すくなくとも 何そう いる？',full+1,
             people+' ÷ '+seats+' = '+full+' あまり '+left+'。のこった '+left+'人にも 1そう いるので、'+full+' + 1 = '+(full+1)+'。');
         });
       }
     }
-    Q.push(()=>({topic:'story',mode:'num',prompt:'大人が 7人、子供が 9人 います。あわせて 何人 いますか？',answer:'16',explanation:'大人 7人と 子供 9人を あわせるので、7+9=16。16人 います。'}));
-    Q.push(()=>({topic:'story',mode:'choices',prompt:'切手が 6枚、封筒が 15枚 あります。どちらが 何枚 おおいですか？',answer:'封筒が 9枚 おおい',choices:this.pick4('封筒が 9枚 おおい',['切手が 9枚 おおい','封筒が 21枚 おおい','切手が 21枚 おおい']),explanation:'封筒の 15枚から 切手の 6枚を ひくと、15−6=9。封筒が 9枚 おおいです。'}));
-    Q.push(()=>{const a=this.rand(3,9),b=this.rand(2,9);return{topic:'story',mode:'num',prompt:it[0]+'が '+a+it[1]+'。あと '+b+it[1]+' もらうと ぜんぶで なん'+it[1]+'？',answer:''+(a+b),explanation:'あわせる ときは たしざん。'+a+'+'+b+'='+(a+b)+'。'};});
-    Q.push(()=>{const a=this.rand(5,12),b=this.rand(2,a-1);return{topic:'story',mode:'num',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' つかうと のこりは なん'+it[1]+'？',answer:''+(a-b),explanation:'のこりを もとめる ときは ひきざん。'+a+'−'+b+'='+(a-b)+'。'};});
-    Q.push(()=>{const a=this.rand(3,9),b=this.rand(2,9);return{topic:'story',mode:'choices',prompt:it[0]+'が '+a+it[1]+'。あと '+b+it[1]+' ふえた。あう しきは？',answer:a+'＋'+b,choices:this.storyEquationChoices(a,b,'＋'),explanation:'ふえる ときは たしざん。しきは '+a+'＋'+b+'。'};});
-    Q.push(()=>{const a=this.rand(5,12),b=this.rand(2,a-1);return{topic:'story',mode:'choices',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' あげた。あう しきは？',answer:a+'−'+b,choices:this.storyEquationChoices(a,b,'−'),explanation:'へる ときは ひきざん。しきは '+a+'−'+b+'。'};});
+    const withinTen=g===1&&stage<3;
+    if(!withinTen){
+      offer({skill:'total'},()=>({topic:'story',mode:'num',prompt:'大人が 7人、子供が 9人 います。あわせて 何人 いますか？',answer:'16',explanation:'大人 7人と 子供 9人を あわせるので、7+9=16。16人 います。'}));
+      offer({skill:'difference'},()=>({topic:'story',mode:'choices',prompt:'切手が 6枚、封筒が 15枚 あります。どちらが 何枚 おおいですか？',answer:'封筒が 9枚 おおい',choices:this.pick4('封筒が 9枚 おおい',['切手が 9枚 おおい','封筒が 21枚 おおい','切手が 21枚 おおい']),explanation:'封筒の 15枚から 切手の 6枚を ひくと、15−6=9。封筒が 9枚 おおいです。'}));
+    }
+    offer({skill:'total'},()=>{const a=this.rand(3,withinTen?8:9),b=this.rand(2,withinTen?10-a:9);return{topic:'story',mode:'num',prompt:it[0]+'が '+a+it[1]+'。あと '+b+it[1]+' もらうと ぜんぶで なん'+it[1]+'？',answer:''+(a+b),explanation:'あわせる ときは たしざん。'+a+'+'+b+'='+(a+b)+'。'};});
+    offer({skill:'remaining'},()=>{const a=this.rand(5,withinTen?10:12),b=this.rand(2,a-1);return{topic:'story',mode:'num',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' つかうと のこりは なん'+it[1]+'？',answer:''+(a-b),explanation:'のこりを もとめる ときは ひきざん。'+a+'−'+b+'='+(a-b)+'。'};});
+    offer({skill:'add-expression'},()=>{const a=this.rand(3,withinTen?7:9),b=this.rand(2,withinTen?9-a:9);return{topic:'story',mode:'choices',prompt:it[0]+'が '+a+it[1]+'。あと '+b+it[1]+' ふえた。あう しきは？',answer:a+'＋'+b,choices:this.storyEquationChoices(a,b,'＋'),explanation:'ふえる ときは たしざん。しきは '+a+'＋'+b+'。'};});
+    offer({skill:'subtract-expression'},()=>{const a=this.rand(5,withinTen?8:12),b=this.rand(2,g===1?Math.min(a-1,(withinTen?10:20)-a):a-1);return{topic:'story',mode:'choices',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' あげた。あう しきは？',answer:a+'−'+b,choices:this.storyEquationChoices(a,b,'−'),explanation:'へる ときは ひきざん。しきは '+a+'−'+b+'。'};});
     if(g>=2&&stage>=2){
-    Q.push(()=>{const known=this.rand(8,24),hidden=this.rand(3,16),total=known+hidden;return{topic:'story',mode:'choices',isTape:true,tapeParts:[known+'','□'],prompt:'テープ図の ぜんぶが '+total+'。□は いくつ？',answer:''+hidden,choices:this.pick4(''+hidden,[hidden+1,Math.max(1,hidden-1),known,total].map(String)),explanation:total+'−'+known+'='+hidden+'。'};});
-    Q.push(()=>{const total=this.rand(18,40),used=this.rand(3,total-5),left=total-used;return{topic:'story',mode:'choices',isTape:true,tapeParts:[used+'','□'],prompt:'ぜんぶで '+total+'。はじめの ぶぶんが '+used+'なら、のこりは？',answer:''+left,choices:this.pick4(''+left,[left+1,Math.max(1,left-1),used,total].map(String)),explanation:total+'−'+used+'='+left+'。'};});
+    offer({skill:'tape'},()=>{const known=this.rand(8,24),hidden=this.rand(3,16),total=known+hidden;return{topic:'story',mode:'choices',isTape:true,tapeParts:[known+'','□'],prompt:'テープ図の ぜんぶが '+total+'。□は いくつ？',answer:''+hidden,choices:this.pick4(''+hidden,[hidden+1,Math.max(1,hidden-1),known,total].map(String)),explanation:total+'−'+known+'='+hidden+'。'};});
+    offer({skill:'tape'},()=>{const total=this.rand(18,40),used=this.rand(3,total-5),left=total-used;return{topic:'story',mode:'choices',isTape:true,tapeParts:[used+'','□'],prompt:'ぜんぶで '+total+'。はじめの ぶぶんが '+used+'なら、のこりは？',answer:''+left,choices:this.pick4(''+left,[left+1,Math.max(1,left-1),used,total].map(String)),explanation:total+'−'+used+'='+left+'。'};});
     // No.3/42: 二けたと 十の まとまりの ぶんしょうもんだい。
-    Q.push(()=>{const a=this.rand(21,69),b=this.rand(1,7)*10;return{topic:'story',mode:'num',subtype:'story-tens',prompt:it[0]+'が '+a+it[1]+'。あと '+b+it[1]+' かいました。ぜんぶで なん'+it[1]+'？',answer:''+(a+b),explanation:'あわせる ときは たしざん。'+a+'+'+b+'='+(a+b)+'。'};});
-    Q.push(()=>{const a=this.rand(41,99),b=this.rand(1,Math.floor((a-1)/10))*10;return{topic:'story',mode:'num',subtype:'story-tens',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' つかいました。のこりは なん'+it[1]+'？',answer:''+(a-b),explanation:'のこりを もとめる ときは ひきざん。'+a+'−'+b+'='+(a-b)+'。'};});
+    offer({subtype:'story-tens'},()=>{const a=this.rand(21,69),b=this.rand(1,7)*10;return{topic:'story',mode:'num',prompt:it[0]+'が '+a+it[1]+'。あと '+b+it[1]+' かいました。ぜんぶで なん'+it[1]+'？',answer:''+(a+b),explanation:'あわせる ときは たしざん。'+a+'+'+b+'='+(a+b)+'。'};});
+    offer({subtype:'story-tens'},()=>{const a=this.rand(41,99),b=this.rand(1,Math.floor((a-1)/10))*10;return{topic:'story',mode:'num',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' つかいました。のこりは なん'+it[1]+'？',answer:''+(a-b),explanation:'のこりを もとめる ときは ひきざん。'+a+'−'+b+'='+(a-b)+'。'};});
     // No.43: 二けたどうしを あわせる ぶんしょうもんだい。
-    Q.push(()=>{const a=this.rand(11,49),b=this.rand(11,49);return{topic:'story',mode:'num',subtype:'story-combine',prompt:'1くみが '+a+'人、2くみが '+b+'人。あわせて 何人？',answer:''+(a+b),explanation:'あわせる ときは たしざん。'+a+'+'+b+'='+(a+b)+'。'};});
+    offer({subtype:'story-combine'},()=>{const a=this.rand(11,49),b=this.rand(11,49);return{topic:'story',mode:'num',prompt:'1くみが '+a+'人、2くみが '+b+'人。あわせて 何人？',answer:''+(a+b),explanation:'あわせる ときは たしざん。'+a+'+'+b+'='+(a+b)+'。'};});
     // No.42: まとめて ふえる ぶんしょうもんだい（バスに 10人、つぎに 4人と 2人）。
-    Q.push(()=>{const a=this.rand(8,30),b=this.rand(2,9),c=this.rand(2,9);return{topic:'story',mode:'num',subtype:'story-group',prompt:'バスに '+a+'人 のっていました。つぎの バスていで '+b+'人と '+c+'人が のりました。ぜんぶで 何人？',answer:''+(a+b+c),explanation:'ふえた ぶんを まとめて たす。'+a+'+'+b+'+'+c+'='+(a+b+c)+'。'};});
+    offer({subtype:'story-group'},()=>{const a=this.rand(8,30),b=this.rand(2,9),c=this.rand(2,9);return{topic:'story',mode:'num',prompt:'バスに '+a+'人 のっていました。つぎの バスていで '+b+'人と '+c+'人が のりました。ぜんぶで 何人？',answer:''+(a+b+c),explanation:'ふえた ぶんを まとめて たす。'+a+'+'+b+'+'+c+'='+(a+b+c)+'。'};});
     }
     if(g>=2&&stage>=3){
     // No.22-25: はじめの かずを さかのぼって もとめる 逆思考（テープ図）。
-    Q.push(()=>{const used=this.rand(4,18),left=this.rand(6,30),total=used+left;return{topic:'story',mode:'choices',isTape:true,tapeParts:[used+'',left+''],subtype:'story-reverse',prompt:'テープ図の ぜんぶが □。'+used+it[1]+' つかうと のこりが '+left+it[1]+'。ぜんぶは なん'+it[1]+'？',answer:''+total,choices:this.pick4(''+total,[total+1,Math.max(1,total-1),total+10,Math.max(1,left-used)].map(String)),explanation:'つかった 分と のこりを あわせると ぜんぶ。'+used+'+'+left+'='+total+'。'};});
+    offer({subtype:'story-reverse'},()=>{const used=this.rand(4,18),left=this.rand(6,30),total=used+left;return{topic:'story',mode:'choices',isTape:true,tapeParts:[used+'',left+''],prompt:'テープ図の ぜんぶが □。'+used+it[1]+' つかうと のこりが '+left+it[1]+'。ぜんぶは なん'+it[1]+'？',answer:''+total,choices:this.pick4(''+total,[total+1,Math.max(1,total-1),total+10,Math.max(1,left-used)].map(String)),explanation:'つかった 分と のこりを あわせると ぜんぶ。'+used+'+'+left+'='+total+'。'};});
     // ふえた 数を もとめる（25こ → いくつか もらって 41こ）。
-    Q.push(()=>{const start=this.rand(12,45),change=this.rand(6,30),end=start+change;return{topic:'story',mode:'choices',isTape:true,tapeParts:[start+'','□'],subtype:'story-find-change',prompt:it[0]+'が '+start+it[1]+' ありました。いくつか もらったので '+end+it[1]+'に なりました。もらったのは なん'+it[1]+'？',answer:''+change,choices:this.pick4(''+change,[change+1,change-1,change+10,end,start+end].filter(v=>v>0&&v!==change).map(String)),explanation:'ふえた あとの '+end+it[1]+'から はじめの '+start+it[1]+'を ひく。'+end+'−'+start+'='+change+'。'};});
+    offer({subtype:'story-find-change'},()=>{const start=this.rand(12,45),change=this.rand(6,30),end=start+change;return{topic:'story',mode:'choices',isTape:true,tapeParts:[start+'','□'],prompt:it[0]+'が '+start+it[1]+' ありました。いくつか もらったので '+end+it[1]+'に なりました。もらったのは なん'+it[1]+'？',answer:''+change,choices:this.pick4(''+change,[change+1,change-1,change+10,end,start+end].filter(v=>v>0&&v!==change).map(String)),explanation:'ふえた あとの '+end+it[1]+'から はじめの '+start+it[1]+'を ひく。'+end+'−'+start+'='+change+'。'};});
     // つかった 数を もとめる（43こ → いくつか つかって のこり 18こ）。
-    Q.push(()=>{const left=this.rand(8,30),used=this.rand(5,25),start=left+used;return{topic:'story',mode:'choices',isTape:true,tapeParts:['□',left+''],subtype:'story-find-used',prompt:it[0]+'が '+start+it[1]+' ありました。いくつか つかったので のこりが '+left+it[1]+'に なりました。つかったのは なん'+it[1]+'？',answer:''+used,choices:this.pick4(''+used,[used+1,used-1,used+10,left,start+left].filter(v=>v>0&&v!==used).map(String)),explanation:'はじめの '+start+it[1]+'から のこりの '+left+it[1]+'を ひく。'+start+'−'+left+'='+used+'。'};});
+    offer({subtype:'story-find-used'},()=>{const left=this.rand(8,30),used=this.rand(5,25),start=left+used;return{topic:'story',mode:'choices',isTape:true,tapeParts:['□',left+''],prompt:it[0]+'が '+start+it[1]+' ありました。いくつか つかったので のこりが '+left+it[1]+'に なりました。つかったのは なん'+it[1]+'？',answer:''+used,choices:this.pick4(''+used,[used+1,used-1,used+10,left,start+left].filter(v=>v>0&&v!==used).map(String)),explanation:'はじめの '+start+it[1]+'から のこりの '+left+it[1]+'を ひく。'+start+'−'+left+'='+used+'。'};});
     // ふえる 前の はじめの 数を もとめる（いくつか → 12こ もらって 35こ）。
-    Q.push(()=>{const start=this.rand(10,40),change=this.rand(5,25),end=start+change;return{topic:'story',mode:'choices',isTape:true,tapeParts:['□',change+''],subtype:'story-find-start',prompt:it[0]+'を いくつか もっていました。'+change+it[1]+' もらったので '+end+it[1]+'に なりました。はじめは なん'+it[1]+'？',answer:''+start,choices:this.pick4(''+start,[start+1,start-1,start+10,end+change,change].filter(v=>v>0&&v!==start).map(String)),explanation:'ふえた あとの '+end+it[1]+'から もらった '+change+it[1]+'を ひく。'+end+'−'+change+'='+start+'。'};});
+    offer({subtype:'story-find-start'},()=>{const start=this.rand(10,40),change=this.rand(5,25),end=start+change;return{topic:'story',mode:'choices',isTape:true,tapeParts:['□',change+''],prompt:it[0]+'を いくつか もっていました。'+change+it[1]+' もらったので '+end+it[1]+'に なりました。はじめは なん'+it[1]+'？',answer:''+start,choices:this.pick4(''+start,[start+1,start-1,start+10,end+change,change].filter(v=>v>0&&v!==start).map(String)),explanation:'ふえた あとの '+end+it[1]+'から もらった '+change+it[1]+'を ひく。'+end+'−'+change+'='+start+'。'};});
     // 多い・少ないの くらべ（あおいさんより 9こ 少ない）。
-    Q.push(()=>{const base=this.rand(15,45),diff=this.rand(4,14),more=Math.random()<.5,ans=more?base+diff:base-diff;return{topic:'story',mode:'num',subtype:'story-compare',prompt:'あおいさんは '+it[0]+'を '+base+it[1]+' もっています。けんさんは あおいさんより '+diff+it[1]+' '+(more?'多く':'少なく')+' もっています。けんさんは なん'+it[1]+'？',answer:''+ans,explanation:(more?'多い ほうは たし算。'+base+'+'+diff:'少ない ほうは ひき算。'+base+'−'+diff)+'='+ans+'。'};});
+    offer({subtype:'story-compare'},()=>{const base=this.rand(15,45),diff=this.rand(4,14),more=Math.random()<.5,ans=more?base+diff:base-diff;return{topic:'story',mode:'num',prompt:'あおいさんは '+it[0]+'を '+base+it[1]+' もっています。けんさんは あおいさんより '+diff+it[1]+' '+(more?'多く':'少なく')+' もっています。けんさんは なん'+it[1]+'？',answer:''+ans,explanation:(more?'多い ほうは たし算。'+base+'+'+diff:'少ない ほうは ひき算。'+base+'−'+diff)+'='+ans+'。'};});
     }
-    if(g>=2&&stage>=3&&this.topicComplete(p,'mul'))Q.push(()=>{const a=this.rand(2,9),b=this.rand(2,9);return{topic:'story',mode:'choices',prompt:'1さらに '+it[0]+'が '+a+it[1]+'ずつ、'+b+'さら分。あう しきは？',answer:a+'×'+b,choices:this.pick4(a+'×'+b,[a+'×'+(b-1),a+'×'+(b+1),Math.max(a,b)+'−'+Math.min(a,b)]),explanation:'同じ数ずつ あるときは かけざん。しきは '+a+'×'+b+'。'};});
+    if(g>=2&&stage>=3&&this.topicComplete(p,'mul'))offer({skill:'multiply-expression'},()=>{const a=this.rand(2,9),b=this.rand(2,9);return{topic:'story',mode:'choices',prompt:'1さらに '+it[0]+'が '+a+it[1]+'ずつ、'+b+'さら分。あう しきは？',answer:a+'×'+b,choices:this.pick4(a+'×'+b,[a+'×'+(b-1),a+'×'+(b+1),Math.max(a,b)+'−'+Math.min(a,b)]),explanation:'同じ数ずつ あるときは かけざん。しきは '+a+'×'+b+'。'};});
     if(g>=3&&stage>=4){
-    Q.push(()=>{const b=this.rand(2,9),ans=this.rand(2,9);return{topic:'story',mode:'num',prompt:'□ + '+b+' = '+(ans+b)+'　□に あてはまる 数は？',answer:''+ans,explanation:(ans+b)+' から '+b+' を ひくと '+ans+'。'};});
-    Q.push(()=>{const b=this.rand(2,9),ans=this.rand(2,9);return{topic:'story',mode:'num',prompt:'□ × '+b+' = '+(ans*b)+'　□に あてはまる 数は？',answer:''+ans,explanation:(ans*b)+' ÷ '+b+' = '+ans+'。'};});
-    if(this.topicComplete(p,'div'))Q.push(()=>{const d=this.rand(2,9),q0=this.rand(2,9);return{topic:'story',mode:'num',prompt:(d*q0)+it[1]+'の '+it[0]+'を '+d+'人で 同じ数ずつ 分けると 1人分は なん'+it[1]+'？',answer:''+q0,explanation:'分ける ときは わりざん。'+(d*q0)+'÷'+d+'='+q0+'。'};});
+    offer({skill:'missing-addend'},()=>{const b=this.rand(2,9),ans=this.rand(2,9);return{topic:'story',mode:'num',prompt:'□ + '+b+' = '+(ans+b)+'　□に あてはまる 数は？',answer:''+ans,explanation:(ans+b)+' から '+b+' を ひくと '+ans+'。'};});
+    offer({skill:'missing-factor'},()=>{const b=this.rand(2,9),ans=this.rand(2,9);return{topic:'story',mode:'num',prompt:'□ × '+b+' = '+(ans*b)+'　□に あてはまる 数は？',answer:''+ans,explanation:(ans*b)+' ÷ '+b+' = '+ans+'。'};});
+    if(this.topicComplete(p,'div'))offer({skill:'share-equally'},()=>{const d=this.rand(2,9),q0=this.rand(2,9);return{topic:'story',mode:'num',prompt:(d*q0)+it[1]+'の '+it[0]+'を '+d+'人で 同じ数ずつ 分けると 1人分は なん'+it[1]+'？',answer:''+q0,explanation:'分ける ときは わりざん。'+(d*q0)+'÷'+d+'='+q0+'。'};});
     }
-    if(stage>=5)Q.push(()=>{const a=this.rand(8,18),b=this.rand(3,9),c=this.rand(2,Math.min(8,a+b-1)),ans=a+b-c;return{topic:'story',mode:'num',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' もらって、'+c+it[1]+' つかった。のこりは？',answer:''+ans,explanation:a+'+'+b+'='+(a+b)+'、'+(a+b)+'−'+c+'='+ans+'。'};});
-    return this.practiceVariant(p,Q);}
-""" + BuildSupplementalMathScript();
+    if(stage>=5)offer({skill:'remaining'},()=>{const a=this.rand(8,g===1?17:18),b=this.rand(3,g===1?Math.min(9,20-a):9),c=this.rand(2,Math.min(8,a+b-1)),ans=a+b-c;return{topic:'story',mode:'num',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' もらって、'+c+it[1]+' つかった。のこりは？',answer:''+ans,explanation:a+'+'+b+'='+(a+b)+'、'+(a+b)+'−'+c+'='+ans+'。'};});
+    const pool=matching.length?matching:formats;
+    if(g>=1&&g<=3)this.addEarlyStoryApplications(p,g,stage,story,pool);
+    return this.practiceVariant(p,pool);}
+""" + EarlyMathApplicationsScript + BuildSupplementalMathScript();
     }
 
 }

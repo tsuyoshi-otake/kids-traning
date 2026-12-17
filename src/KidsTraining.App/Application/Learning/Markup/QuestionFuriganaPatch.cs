@@ -116,6 +116,8 @@ internal static partial class LearningMarkupPatcher
     if(counter==='分'&&/^の(?:[0-9]+|[一二三四五六七八九十百千]+)(?=$|[\s。、！？）」』]|[をにがはのでと倍])/.test(after.slice(0,32))&&!/[〜～~－-]\s*$/.test(text.slice(Math.max(0,index-64),index)))return [match[0],say(number)+'ぶん'];
     const countedReading=reading=>{
       // Attach counter-specific suffixes after the number has been pronounced (一冊分, 四月号).
+      // 分 starts the next word in 1回分裂する, but belongs to the counter in 1回分の量.
+      if(after.startsWith('分裂'))return [match[0],reading];
       const unitSuffix=({回分:'ぶん',冊分:'ぶん',年分:'ぶん',日分:'ぶん',月号:'ごう',人中:'ちゅう',万人中:'ちゅう',個中:'ちゅう',秒間:'かん',日間:'かん'})[match[2]+after[0]];
       const suffix=unitSuffix||(['分','秒','時','時間','日','年','年間','か月','ヶ月','週間'].includes(counter)?{後:'ご',前:'まえ',半:'はん'}[after[0]]:'');
       return suffix?[match[0]+after[0],reading+suffix]:[match[0],reading];
@@ -150,6 +152,9 @@ internal static partial class LearningMarkupPatcher
     if(surface==='人'&&/(?:人数[（(]|□)$/.test(before))return 'にん';
     if(interrogative){const counters={本:'ぼん',分:'ぷん',分後:'ぷんご',人:'にん',日:'にち'};if(counters[surface])return counters[surface];}
     // These readings need context beyond okurigana; the vocabulary supplies the rest.
+    if(surface==='空'&&/^の\s*コップ/.test(after))return 'から';
+    // The particle が in 木の下が or 地図の上が can look like part of a verb.
+    if((surface==='上が'||surface==='下が')&&/の\s*$/.test(before)&&!/^\s*[らりるれろっ]/.test(after))return surface==='上が'?'うえが':'したが';
     if(surface==='1組'&&/^(?:は|が|と2組|で本|[0-9]+人|の(?:教室|まい数|合計|人数|全員|全体|人|クラス))/.test(after))return 'いちくみ';
     if(surface==='表'&&/^が出/.test(after)&&/(?:硬貨|コイン)[^。！？\n]*$/.test(before))return 'おもて';
     if(surface==='分か'&&/^(?:\s*[をにがはも、。！？?]|\s*$)/.test(after)&&/(?:いくつ|[0-9一二三四五六七八九十百千]+(?:つ|こ|さら|まい|さつ)|(?:何|なん)こ)\s*$/.test(before))return 'ぶんか';

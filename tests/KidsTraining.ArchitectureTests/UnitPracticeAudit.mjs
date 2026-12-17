@@ -41,7 +41,8 @@ export function auditUnitPractice(source) {
       math: '数学', japanese: '国語', science: '理科', english: '英語',
       social: '地理歴史・公民', technology: '情報', integrated: '総合的な探究',
     };
-    for (const [slot, row] of picker().grades.entries()) {
+    for (const slot of grades.keys()) {
+      const row = picker().grades[slot];
       row.onClick();
       const grade = app.state.unitChoice.grade;
       assert.equal(grade, grades[slot]);
@@ -55,12 +56,14 @@ export function auditUnitPractice(source) {
         assert.equal(picker().title, '単元別練習');
         assert.deepEqual(new Set(subjects.map(item => item.label)), new Set(Object.values(highSubjects)));
       }
-      for (const subject of subjects) {
+      for (const subjectSlot of subjects.keys()) {
+        const subject = picker().subjects[subjectSlot];
         subject.onClick();
         if (grade >= 10) assert.equal(subject.label, highSubjects[app.state.unitChoice.subject]);
         const units = picker().units;
         assert.equal(units.length, inGrade.filter(item => item.subjectId === app.state.unitChoice.subject).length);
-        for (const card of units) {
+        for (const cardSlot of units.keys()) {
+          const card = picker().units[cardSlot];
           card.onClick();
           const id = app.state.unitChoice.id;
           assert.ok(inGrade.some(unit => unit.id === id), id);
@@ -76,8 +79,8 @@ export function auditUnitPractice(source) {
             assert.deepEqual(card.label, app.gradeText(grade, title.slice(prefix.length).trimStart()));
             assert.deepEqual(picker().unit, app.gradeText(grade, title));
           }
-          for (const [index, level] of levels.entries()) {
-            level.onClick();
+          for (const index of levels.keys()) {
+            picker().stages[index].onClick();
             assert.equal(app.state.screen, 'quiz');
             const session = app.state.session;
             assert.ok(session.unitPractice);
@@ -95,6 +98,14 @@ export function auditUnitPractice(source) {
               peerGrades.add(grade);
             }
             if (grade >= 10) assert.equal(skills.size, 0, 'no unseen skill peer for ' + id + ' level ' + run.stage);
+            const unit = app.curriculumUnit(id);
+            if (unit.generatorKey === 'curriculum-bank' && skills.size) {
+              const pool = app.curriculumBankPool(unit, run.stage).map(item => app.genFor(id, profile, run.stage, item));
+              for (const skill of skills) {
+                const distinct = new Set(pool.filter(q => app.practiceSkill(q) === skill).map(q => app.unitPracticeKey(q)));
+                assert.ok(distinct.size <= 1, 'used every example of ' + skill + ' in ' + id + ' level ' + run.stage);
+              }
+            }
             assert.equal(new Set(alternatives.map(q => app.unitPracticeKey(q))).size, alternatives.length);
             const keys = new Set();
             for (const [reviewIndex, q] of session.questions.entries()) {
@@ -131,6 +142,51 @@ export function auditUnitPractice(source) {
     assert.deepEqual([...peerGrades], grades);
     picker().back();
     assert.equal(app.state.screen, 'start');
+
+    // Finish one real set per grade, then retry the assisted item alone.
+    // Delayed callbacks from the previous picker and result page are harmless.
+    let oldGrade, oldLevel, oldRetry;
+    for (const grade of grades) {
+      const unit = items.find(item => item.grade === grade && item.subjectId === 'math');
+      app.openUnitPicker(grade, unit.subjectId);
+      const previous = picker();
+      previous.units[0].onClick();
+      const levels = picker();
+      oldGrade?.();
+      oldLevel?.();
+      oldRetry?.();
+      assert.equal(app.state.screen, 'unit-picker');
+      assert.equal(app.state.unitChoice.id, unit.id);
+      oldGrade = previous.grades[0].onClick;
+      oldLevel = levels.stages[0].onClick;
+      oldLevel();
+      previous.back();
+      assert.equal(app.state.screen, 'quiz');
+      const set = app.state.session.questions.slice();
+      assert.equal(set[0].unitId, unit.id);
+      for (const [index, q] of set.entries()) {
+        assert.equal(app.cur(), q);
+        app.finishScoredQuestion(q, index === 0 ? 1 : 0, {});
+        app.finishScoredQuestion(q, 1, {}); // repeated terminal events earn no extra credit
+        app.next();
+      }
+      assert.equal(app.state.screen, 'unit-finish');
+      const result = picker();
+      assert.equal(result.score, (set.length - 1) + ' / ' + set.length + (grade < 7 ? 'もん' : '問'));
+      assert.equal(result.review.pages.length, 1);
+      oldRetry = result.onRetry;
+      oldRetry();
+      assert.deepEqual(app.state.session.questions, [set[0]]);
+      app.finishScoredQuestion(app.cur(), 0, {});
+      app.next();
+      oldRetry();
+      assert.equal(app.state.screen, 'unit-finish');
+      assert.equal(picker().retry, false);
+      picker().back();
+      picker().back();
+      assert.equal(app.state.session, null);
+      assert.equal(app.state.screen, 'start');
+    }
 
     // Follow a high-school review to an unseen example of the same skill, then
     // retry the example. The original registered grade and ordinary evidence stay intact.
@@ -262,6 +318,7 @@ export function auditUnitPractice(source) {
 
     // Exhaust an actual same-level pool. No "different" button should be
     // shown, while practicing the original item remains possible.
+    app.openUnitPicker(bank.grade, bank.subjectId, bank.id);
     app.startUnitPractice(bank.id, stage, [anchor]);
     app.state.session.unitPractice.seen = new Set(pool.map(q => app.unitPracticeKey(q)));
     app.finishScoredQuestion(anchor, 1, {});

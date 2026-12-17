@@ -115,9 +115,9 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     // Some generated stages (e.g. soroban) have fewer than five different items.
     const items=unit.generatorKey==='curriculum-bank'?this.shuffle(this.curriculumBankPool(unit,stage)):null;
     const p=this.curP(),seen=new Set(),questions=[];
-    // Small high-school pools can exhaust a whole skill before its first
-    // review. Hold back one example per skill, unless it is the only one.
-    const reserved=items&&unit.grade>=10?new Map():null;
+    // A short set can exhaust an authored skill before its first review.
+    // Keep an unseen example at the same level unless it is the only one.
+    const reserved=items?new Map():null;
     const limit=items?items.length:20;
     for(let i=0;i<limit&&questions.length<5;i++){
       const q=this.genFor(unit.id,p,stage,items?.[i]),key=this.unitPracticeKey(q);
@@ -174,7 +174,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     return peers;
   }
   startUnitPractice(id,stage,retry){
-    if(!['unit-picker','unit-finish'].includes(this.state.screen))return;
+    if(!['unit-picker','unit-finish'].includes(this.state.screen)||this.state.unitChoice?.id!==id)return;
     const unit=this.curriculumUnit(id);
     if(!this.unitPracticeAvailable(unit)||!this.unitStages(unit).includes(stage))return;
     const questions=retry?this.shuffle(retry.slice()):this.unitPracticeSet(unit,stage);
@@ -266,8 +266,14 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     // Use the selected grade, even when the learner is revisiting another year.
     const grade=unit?.grade||pick.grade,secondary=grade>=7,labels=this.unitSubjectLabels(grade);
     const wording=secondary?{backLabel:'← 戻る',secondary:'true'}:{backLabel:'← もどる',secondary:'false'};
-    const back=()=>{if(summary||unit)this.openUnitPicker(pick.grade,pick.subject);
-      else{this.sfx('select');this.setState({screen:'start',unitChoice:null});}};
+    // An old grade, subject or result button must not act on a newer page.
+    // Screen names alone are shared by every grade and every practice set.
+    const screen=S.screen;
+    const onPage=action=>()=>{
+      if(this.state.screen===screen&&this.state.unitChoice===pick&&this.state.unitSummary===summary)action();
+    };
+    const back=onPage(()=>{if(summary||unit)this.openUnitPicker(pick.grade,pick.subject);
+      else{this.sfx('select');this.setState({screen:'start',unitChoice:null});}});
     if(summary)return {...wording,finished:true,title:secondary?'練習の結果':'れんしゅう できたね！',back:back,unit:this.gradeText(grade,unit.label),
       scoreLabel:secondary?'初回に自力で正解':'ひとりで 1かいめに できた',
       score:(summary.total-summary.missed.length)+' / '+summary.total+(secondary?'問':'もん'),retry:summary.missed.length>0,
@@ -275,16 +281,16 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       reviewTitle:secondary?'解き方を振り返る':'ときかたを ふりかえろう',
       reasoning:secondary?'考え方':'かんがえかた',answerLabel:secondary?'解答':'こたえ',
       peerLabel:secondary?'同じ考え方で別の問題に挑戦（'+summary.peers.length+'問）':'にた もんだいを ひとりで とく（'+summary.peers.length+'もん）',
-      onPeers:()=>this.startUnitPractice(summary.id,summary.stage,summary.peers),
+      onPeers:onPage(()=>this.startUnitPractice(summary.id,summary.stage,summary.peers)),
       retryLabel:secondary?'振り返った '+summary.missed.length+'問を解き直す':'おなじ '+summary.missed.length+'もんを もういちど',
       restartLabel:secondary?'同じレベルでもう一度':'おなじ レベルで もういちど',
       selectLabel:secondary?'別の単元を選ぶ':'ほかの たんげんを えらぶ',
-      onRetry:()=>this.startUnitPractice(summary.id,summary.stage,summary.missed.map(row=>row.q)),
-      onRestart:()=>this.startUnitPractice(summary.id,summary.stage)};
+      onRetry:onPage(()=>this.startUnitPractice(summary.id,summary.stage,summary.missed.map(row=>row.q))),
+      onRestart:onPage(()=>this.startUnitPractice(summary.id,summary.stage))};
     if(unit&&this.unitPracticeAvailable(unit))return {...wording,chooseLevel:true,title:secondary?'レベルを選ぶ':'レベルを えらぼう',unit:this.gradeText(grade,unit.label),back:back,
       levelHelp:secondary?'数字が大きいほど難しくなります。':'すうじが おおきいほど むずかしいよ。',
       practiceHelp:secondary?'1回につき最大5問。結果は成績や★に影響しません。':'1もん おえると、はなが ひとつ さくよ。1かい 5もんまで。きろくや ★は のこらないよ。',
-      stages:this.unitStages(unit).map(stage=>({label:'レベル '+stage,onClick:()=>this.startUnitPractice(unit.id,stage)}))};
+      stages:this.unitStages(unit).map(stage=>({label:'レベル '+stage,onClick:onPage(()=>this.startUnitPractice(unit.id,stage))}))};
     const units=this.curriculumData().units.filter(u=>this.unitPracticeAvailable(u));
     const gradeUnits=units.filter(u=>u.grade===pick.grade);
     return {...wording,chooseUnit:true,title:this.unitPracticeEntry(grade).title,back:back,empty:!units.length,
@@ -293,12 +299,12 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       emptyLabel:secondary?'保護者設定で練習する教科を選んでください。':'おうちの ひとに、れんしゅうする きょうかを えらんでもらおう。',
       grades:[...new Set(units.map(u=>u.grade))].sort((a,b)=>a-b).map(g=>({
         label:g<=6?g+'ねん':g<=9?'中'+(g-6):'高'+(g-9),aria:g<=6?g+'ねんせい':this.schoolGradeName(g)+'生',
-        pressed:String(pick.grade===g),onClick:()=>this.openUnitPicker(g,pick.subject)})),
+        pressed:String(pick.grade===g),onClick:onPage(()=>this.openUnitPicker(g,pick.subject))})),
       subjects:[...new Set(gradeUnits.map(u=>u.subjectId))].map(key=>({
-        label:labels[key]||key,pressed:String(pick.subject===key),onClick:()=>this.openUnitPicker(pick.grade,key)})),
+        label:labels[key]||key,pressed:String(pick.subject===key),onClick:onPage(()=>this.openUnitPicker(pick.grade,key))})),
       units:gradeUnits.filter(u=>u.subjectId===pick.subject).map(u=>({
         label:this.gradeText(grade,u.label.replace(/^(?:小学|中学|高校)?[1-6]年\s*/,'')),
-        onClick:()=>this.openUnitPicker(pick.grade,pick.subject,u.id)}))};
+        onClick:onPage(()=>this.openUnitPicker(pick.grade,pick.subject,u.id))}))};
   }
   unitPracticeGarden(S){
     // The garden reflects completed work, not independent credit. A revealed

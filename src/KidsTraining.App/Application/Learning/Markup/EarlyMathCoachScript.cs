@@ -158,14 +158,14 @@ internal static partial class LearningMarkupPatcher
           case 'story-in-line':return p.includes('ばんめ')?
             cue('まえからも うしろからも、じぶんを かぞえたね。','ふたつを たして、かさなった ぶんを ひこう。'):
             cue('まえと うしろの ひとを あわせよう。','じぶんも れつに いるね。だれか ぬけて いないかな？');
-          case 'story-two-changes':return cue('はじめに、とんで いった ぶんを ひこう。','のこった かずに、あとから きた ぶんを たそう。');
+          case 'story-two-changes':return cue('はじめに、へった ぶんを ひこう。','のこった かずに、あとから ふえた ぶんを たそう。');
           case 'story-change-money':return cue('ふたつの ねだんを さきに まとめよう。','もとの おかねから、あわせた ねだんを ひこう。');
           case 'story-inverse-compare':return cue('おおい ほうと すくない ほうを たしかめよう。',p.includes('花')?
             'しろい はなの ほうが すくないね。あかい はなから ちがいを ひこう。':'あおい ほんの ほうが たかいね。あかい ほんに ちがいを たそう。');
           case 'story-reverse-changes':return cue('さいごから じゅんに もどして みよう。','のった ひとを ひき、おりた ひとを たしもどそう。');
-          case 'story-product-left':return cue('いすの かずは、ひとれつぶんの なんばい？','いすの かずを かけざんで だして、あいた ぶんを ひこう。');
-          case 'story-share-after':return cue('どの シールを わけるのかな？','とって おく ぶんを ひき、のこりを にんずうで わろう。');
-          case 'story-remainder-round-up':return cue('にんずうを、ボートに のれる かずで わろう。','あまりは まだ のれて いない ひと。ボートは たりるかな？');
+          case 'story-product-left':return cue('ひとつぶんの かずが、いくつぶん あるかな？','かけざんで ぜんぶの かずを だして、いらない ぶんを ひこう。');
+          case 'story-share-after':return cue('ぜんぶを わけるのかな？ とって おく ぶんは あるかな？','とって おく ぶんを ひき、のこりを にんずうで わろう。');
+          case 'story-remainder-round-up':return cue('ぜんぶの かずを、ひとつに はいる かずで わろう。','あまりが でたら、その ぶんを いれる ところも いるね。');
           case 'story-group':return cue('あとから のった ひとを さきに まとめよう。','はじめの にんずうに、まとめた ぶんを たそう。');
           case 'story-reverse':return cue('テープの はじめから おわりまでが ぜんぶだよ。','つかった ぶんと のこった ぶんを あわせよう。');
           case 'story-find-change':return cue('あとから ふえた ぶんは テープの どこかな？','ふえた あとの かずから、はじめの かずを ひこう。');

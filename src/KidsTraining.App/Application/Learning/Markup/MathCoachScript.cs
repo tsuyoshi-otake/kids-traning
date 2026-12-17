@@ -248,7 +248,7 @@ internal static partial class LearningMarkupPatcher
         const system=prompt.match(/^2x\+3y=(\d+)、x\+2y=(\d+)/);
         return cue(system&&numbers&&Number(selected)===2*Number(system[1])-3*Number(system[2])?
           '求めるのはどちらの文字の値かな？ もう一方の文字を消そう。':'ふたつの式で、xの係数をそろえるにはどうする？',
-          '下の式の両辺を何倍かしてから、上の式を引いてxを消そう。');
+          '2つ目の式の両辺を何倍かしてから、1つ目の式を引いてxを消そう。');
       }
       case '8-kazu-mixed-price-count':
         return cue('全部を安い方のパンとして、合計を計算しよう。','高い方にひとつ変えたときの差が、何個分あるかな？');

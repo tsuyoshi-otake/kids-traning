@@ -231,7 +231,7 @@ this._drillKeyHandler=e=>{
         if(miss&&kept.mistakes>0)kept.miss=miss;
         if(st.evidence)kept.evidence=this.drillEvidence(st.evidence,kept.idx);
         if(miss&&this.drillLogModeName(st.firstMode))kept.firstMode=st.firstMode;
-        if(miss&&st.sawText===true)kept.sawText=true;
+        if(st.sawText===true)kept.sawText=true;
         if(kept.miss===1&&typeof st.retry==='string'&&/^\d{1,8}$/.test(st.retry))kept.retry=st.retry;
         if(again.length)kept.again=again;
         // An explicit cursor distinguishes pending corrections from an old end-of-stage
@@ -339,7 +339,7 @@ this._drillKeyHandler=e=>{
       if(miss)row.miss=miss;
       if(d.evidence)row.evidence=d.evidence;
       if(miss&&d.firstMode)row.firstMode=d.firstMode;
-      if(miss&&d.sawText)row.sawText=true;
+      if(d.sawText)row.sawText=true;
       if(miss===1){
         const retry=this.drillRetryCode(this.drillQuestionAt(d,d.idx),d.tried);
         if(retry)row.retry=retry;
@@ -659,8 +659,8 @@ this._drillKeyHandler=e=>{
     // Keep its original retirement cutoff so the score still has the same denominator.
     const counted=!restart&&Number.isInteger(saved.againAt),run=counted?saved.runs-1:saved.runs;
     const skip=this.drillRetiredIndexes(record.opts,run,from,to);
-    // A stage with a saved position or a saved miss resumes; a miss on its first question counts.
-    let idx=restart?from:counted?to+saved.againAt:from+saved.idx,resume=!restart&&(idx>from||saved.mistakes>0);
+    // Even at position zero the learner may already have seen a listening prompt in print.
+    let idx=restart?from:counted?to+saved.againAt:from+saved.idx,resume=!restart&&(idx>from||saved.mistakes>0||saved.sawText);
     if(!counted&&this.drillActiveFrom(skip,idx,to)>=to){idx=from;resume=false;}
     const fresh=!resume,at=idx;
     idx=this.drillActiveFrom(skip,idx,to);
@@ -672,7 +672,7 @@ this._drillKeyHandler=e=>{
     const mode=course.format?this.drillLanguageAnswerMode(course,answerMode):id==='k1'||id==='k2'?(answerMode==='writing'?'writing':'reading'):(answerMode==='choice'?'choice':'input'),choiceSeed=this.rand(1,2147483646),choiceOrder=this.drillChoiceOrder(to-from,choiceSeed);
     if(fresh){record.stages[s]={idx:0,perfect:0,mistakes:0,runs:saved.runs,best:saved.best};this.writeDrillProgress(progress);this.clearDrillRunMisses(id,from,to);}
     const drill={
-      evidence:fresh?{}:saved.evidence||{},firstMode:miss?saved.firstMode:'',sawText:!!(miss&&saved.sawText),
+      evidence:fresh?{}:saved.evidence||{},firstMode:miss?saved.firstMode:'',sawText:!!(resume&&idx===at&&saved.sawText),
       id:id,stage:s,from:from,to:to,answerMode:mode,reflect:this.drillReviewPace(false),choiceSeed:choiceSeed,choiceOrder:choiceOrder,
       idx:idx,miss:miss,copyMiss:0,mark:miss>=2?'answer':miss?'wrong':'',hint:'',revealed:miss>=2,streak:0,
       perfect:fresh?0:saved.perfect,mistakes:fresh?0:saved.mistakes,again:again,counted:counted,

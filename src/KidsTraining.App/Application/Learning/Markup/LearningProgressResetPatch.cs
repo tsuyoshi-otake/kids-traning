@@ -47,7 +47,7 @@ internal static partial class LearningMarkupPatcher
     {
         return """
       </div>
-      <div style="margin-top:20px; display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:16px;">
+      <div style="margin-top:20px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:16px;">
         <div style="background:#fffaf0; border:4px solid #dfb878; border-radius:24px; padding:18px 22px; display:flex; flex-direction:column; gap:12px;">
           <div style="font-size:20px; font-weight:900; color:#80551f;">学習履歴のみリセット</div>
           <div style="font-size:15px; color:#765f55; line-height:1.6;">習熟度・復習予定・クリア履歴を最初に戻します。レベル・XP・星は残ります。</div>

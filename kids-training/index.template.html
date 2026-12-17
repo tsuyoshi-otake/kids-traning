@@ -344,6 +344,10 @@
         </div>
       </sc-if>
 
+      <sc-if value="{{ foundation }}" hint-placeholder-val="{{ false }}">
+        <div class="kt-foundation">{{ foundation }}</div>
+      </sc-if>
+
       <div class="kt-feedback-next" onclick="{{ next }}">つぎへ ▶</div>
     </div>
   </sc-if>
@@ -399,23 +403,23 @@
 
   <!-- ============ PARENT ============ -->
   <sc-if value="{{ isParent }}" hint-placeholder-val="{{ false }}">
-    <div data-screen-label="保護者ダッシュボード" style="position:relative; min-height:100vh; padding:34px 56px;">
+    <div data-screen-label="保護者ダッシュボード" class="kt-parent-dashboard">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <div>
-          <div style="font-size:34px; font-weight:900;">保護者ダッシュボード</div>
+          <div style="font-size:clamp(22px,5vw,34px); font-weight:900;">保護者ダッシュボード</div>
           <div style="font-size:18px; color:#9a8662;">{{ profileName }} ・ 登録学年：{{ profileGrade }} ・ 学習中：{{ currentLearningGrade }} ・ {{ level }}</div>
         </div>
-        <div style="display:flex; gap:10px;">
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
           <span style="font-size:15px; color:#9a8662; border:2px dashed #d8c4a0; border-radius:10px; padding:6px 12px; display:flex; align-items:center;">🔑 PINで保護</span>
           <span onclick="{{ backStart }}" style="background:#fff; border:3px solid #f0e2c8; border-radius:22px; padding:9px 22px; font-size:18px; font-weight:700; cursor:pointer;">← もどる</span>
         </div>
       </div>
-      <div style="display:flex; gap:24px; margin-top:24px; align-items:flex-start;">
-        <div style="flex:1.4; background:#fff; border:4px solid #f0e2c8; border-radius:24px; padding:22px 26px;">
+      <div class="kt-parent-layout">
+        <div style="background:#fff; border:4px solid #f0e2c8; border-radius:24px; padding:clamp(12px,2vw,24px);">
           <div style="font-size:17px; color:#9a8662; margin-bottom:14px;">領域べつ 習熟度（自動判定 ・ 出題に反映）</div>
           <sc-for list="{{ masteryRows }}" as="r" hint-placeholder-count="6">
-            <div style="display:flex; align-items:center; gap:14px; margin-bottom:14px;">
-              <span style="width:130px; font-size:19px; font-weight:700;">{{ r.label }}</span>
+            <div class="kt-parent-unit">
+              <span style="font-size:18px; font-weight:700;">{{ r.label }}</span>
               <span style="flex:1; height:20px; background:#f3e8d4; border:3px solid #3a3326; border-radius:12px; overflow:hidden;"><span style="{{ r.barStyle }}"></span></span>
               <span style="{{ r.statusStyle }}">{{ r.status }}</span>
               <span style="width:52px; text-align:right; font-size:16px; color:#9a8662;">{{ r.pctStr }}</span>
@@ -428,20 +432,23 @@
             <div style="font-size:17px; line-height:1.7;">習熟度＝<b>正答率 × 回答時間 × 直近傾向</b>でスコア化。<br>にがてな領域の出題確率を上げ、得意な領域は間引きます（得意も少し混ぜて離脱防止）。<br>同じ種類の問題はまとめて出し、途中で形式をこまかく切り替えません。</div>
           </div>
           <div style="background:#fff; border:4px solid #f0e2c8; border-radius:24px; padding:20px;">
-            <div style="font-size:17px; color:#9a8662; margin-bottom:12px;">せってい <span style="font-size:14px; color:#b3a98a;">（つぎの 出題から 反映）</span></div>
+            <div style="font-size:17px; color:#9a8662; margin-bottom:12px;">せってい <span style="font-size:14px; color:#b3a98a;">（問題数と合格点は次の学習から反映）</span></div>
             <div style="font-size:15px; color:#9a8662; margin-bottom:8px;">しゅつだいする 教科</div>
+            <sc-if value="{{ gradeFallback }}">
+              <div role="status" style="font-size:15px; color:#734b16; margin-bottom:10px; line-height:1.6;">選んだ教科に登録学年以上の単元がないため、選んだ教科の学習状況に合わせて出題します。登録学年を優先するには、対象の教科を追加してください。</div>
+            </sc-if>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <sc-for list="{{ topicToggles }}" as="t" hint-placeholder-count="6">
                 <div onclick="{{ t.onClick }}" style="{{ t.style }}">{{ t.label }}</div>
               </sc-for>
             </div>
-            <div style="display:flex; gap:18px; margin-top:20px;">
+            <div class="kt-parent-settings">
               <div style="flex:1;">
                 <div style="font-size:15px; color:#9a8662; margin-bottom:6px;">登録している学校学年</div>
                 <div style="display:flex; align-items:center; gap:10px;">
-                  <div onclick="{{ schoolGradeDec }}" style="{{ stepBtn }}">−</div>
+                  <div onclick="{{ schoolGradeDec }}" aria-label="登録学年を下げる" style="{{ stepBtn }}">−</div>
                   <div style="font-size:24px; font-weight:900; min-width:88px; text-align:center;">{{ parentSchoolGradeText }}</div>
-                  <div onclick="{{ schoolGradeInc }}" style="{{ stepBtn }}">＋</div>
+                  <div onclick="{{ schoolGradeInc }}" aria-label="登録学年を上げる" style="{{ stepBtn }}">＋</div>
                 </div>
                 <div style="font-size:13px; color:#9a8662; margin-top:6px;">表示・記録用。出題上限にはなりません。</div>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px;">
@@ -452,17 +459,17 @@
               <div style="flex:1;">
                 <div style="font-size:15px; color:#9a8662; margin-bottom:6px;">問題数</div>
                 <div style="display:flex; align-items:center; gap:10px;">
-                  <div onclick="{{ countDec }}" style="{{ stepBtn }}">−</div>
+                  <div onclick="{{ countDec }}" aria-label="問題数を減らす" style="{{ stepBtn }}">−</div>
                   <div style="font-size:28px; font-weight:900; min-width:48px; text-align:center;">{{ setCount }}</div>
-                  <div onclick="{{ countInc }}" style="{{ stepBtn }}">＋</div>
+                  <div onclick="{{ countInc }}" aria-label="問題数を増やす" style="{{ stepBtn }}">＋</div>
                 </div>
               </div>
               <div style="flex:1;">
                 <div style="font-size:15px; color:#9a8662; margin-bottom:6px;">合格ライン</div>
                 <div style="display:flex; align-items:center; gap:10px;">
-                  <div onclick="{{ passDec }}" style="{{ stepBtn }}">−</div>
+                  <div onclick="{{ passDec }}" aria-label="合格ラインを下げる" style="{{ stepBtn }}">−</div>
                   <div style="font-size:28px; font-weight:900; min-width:48px; text-align:center;">{{ setPass }}</div>
-                  <div onclick="{{ passInc }}" style="{{ stepBtn }}">＋</div>
+                  <div onclick="{{ passInc }}" aria-label="合格ラインを上げる" style="{{ stepBtn }}">＋</div>
                 </div>
               </div>
             </div>

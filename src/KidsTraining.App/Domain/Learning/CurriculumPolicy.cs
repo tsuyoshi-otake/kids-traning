@@ -178,7 +178,33 @@ internal static partial class CurriculumPolicy
         AddMiddleActivities(AddBank);
         AddDataFigureQuestions(units);
         AddHighSchool(AddBank);
+        AddApplications(units);
         return units;
+    }
+
+    private static void AddApplications(List<CurriculumUnit> units)
+    {
+        var additions = UpperApplications().Concat(MiddleApplications()).Concat(HighApplications())
+            .GroupBy(row => row.UnitId)
+            .ToDictionary(group => group.Key, group => group.Select(row => row.Question).ToArray());
+        for (var index = 0; index < units.Count; index++)
+        {
+            var unit = units[index];
+            if (!additions.Remove(unit.Id, out var examples)) continue;
+            var skills = unit.Questions.Select(q => (q.Stage, q.Skill)).ToHashSet();
+            foreach (var q in examples)
+            {
+                if (string.IsNullOrWhiteSpace(q.Skill) || !skills.Contains((q.Stage, q.Skill)))
+                    throw new InvalidOperationException($"Unknown application skill {unit.Id}/{q.Stage}/{q.Skill}");
+            }
+            units[index] = unit with
+            {
+                Questions = [.. unit.Questions, .. examples],
+                AssessmentMode = examples.Any(q => q.ActivityPrompt is not null) ? "auto+activity" : unit.AssessmentMode
+            };
+        }
+        if (additions.Count != 0)
+            throw new InvalidOperationException($"Unknown application units: {string.Join(", ", additions.Keys)}");
     }
 
     private static void AddUpperGradeUnits(
@@ -226,9 +252,9 @@ internal static partial class CurriculumPolicy
             Q(4, "5/8-2/8は？", "3/8", ["2/8", "7/8", "3/16"], "1/8が5こあるよ。2こ取ると3このこるので3/8。", diagram: new("difference", 5, 8, 2, 8, 8)),
             Q(4, "水が1/6Lと4/6Lある。合わせて何L？", "5/6L", ["5/12L", "3/6L", "4/6L"], "1/6Lを1つ分と見ると、1こ分と4こ分。合わせて5こ分で5/6Lだよ。", diagram: new("sum", 1, 6, 4, 6, 6)),
             Q(4, "7/9mのひもから2/9m切り取った。残りは何m？", "5/9m", ["5/18m", "2/9m", "1m"], "1/9mが7こ分あるよ。2こ分を取ると7−2=5こ分だから、残りは5/9m。", diagram: new("difference", 7, 9, 2, 9, 9)),
-            Q(5, "3987を千の位までの概数にすると？", "4000", ["3000", "3900", "3980"], "百の位が9なので切り上げる。", skill: "round-place"),
-            Q(5, "6521を百の位までの概数にすると？", "6500", ["6600", "6000", "6520"], "十の位が2なので切り捨てる。", skill: "round-place"),
-            Q(5, "4382を十の位までの概数にすると？", "4380", ["4390", "4400", "4370"], "一の位が2なので切り捨てる。", skill: "round-place"),
+            Q(5, "3987を四捨五入して千の位までの概数にすると？", "4000", ["3000", "3900", "3980"], "千の位のすぐ右、百の位は9だよ。5以上なので千の位を3から4に上げ、下の3けたを0にして4000。", skill: "round-place"),
+            Q(5, "6521を四捨五入して百の位までの概数にすると？", "6500", ["6600", "6000", "6520"], "百の位のすぐ右、十の位は2だね。5より小さいので百の位は5のまま、下の2けたを0にして6500。", skill: "round-place"),
+            Q(5, "4382を四捨五入して十の位までの概数にすると？", "4380", ["4390", "4400", "4370"], "十の位のすぐ右、一の位は2だね。5より小さいので十の位は8のまま、一の位を0にして4380。", skill: "round-place"),
             Q(5, "そろばんの図が表す数は？ 真ん中が一の位だよ。", "12.6", ["126", "1.26", "12.1"], "左から十の位が1、一の位が2。右の位は0.1が5こと1こで0.6。合わせて12.6だよ。", diagram: new("decimalAbacus", 1, 2, 6)),
             Q(5, "図のそろばんで、一の位は真ん中だよ。どの数を表している？", "47.3", ["42.3", "4.73", "473"], "十の位は4、一の位は上のたま1こと下のたま2こで7。右の位は0.1が3こ。合わせて47.3だよ。", diagram: new("decimalAbacus", 4, 7, 3)),
             Q(5, "そろばんの図に0.2をたすといくつ？ 真ん中が一の位だよ。", "35.3", ["37.1", "35.1", "35.2"], "図の数は35.1。右の位で、下のたまをあと2こ上げよう。0.1が3こになるので35.3。", diagram: new("decimalAbacus", 3, 5, 1, 2), skill: "abacus-add"),
@@ -390,7 +416,7 @@ internal static partial class CurriculumPolicy
             Q(2, "内側のたて10cm、横20cmの直方体の水そうに、深さ5cmまで水を入れた。水は何L？", "1L", ["0.1L", "10L", "100L"], "水の体積は10×20×5=1000cm³。1000cm³は1Lだよ。", diagram: new("capacity", 10, 20, 5), skill: "volume-to-capacity"),
             Q(3, "形も大きさも同じ図形を何という？", "合同", ["相似", "平行", "対称"], "向きを変えても、ぴったり重ねられる2つの図形を合同という。", diagram: new("congruent")),
             Q(3, "合同な図形で対応する辺の長さは？", "等しい", ["2倍になる", "半分になる", "変わることがある"], "同じしるしのついた辺を重ねよう。両方の端がそろうから長さが等しい。", diagram: new("congruent")),
-            Q(3, "合同な三角形をかくために必要な条件の一つは？", "3辺の長さ", ["1辺の長さだけ", "色だけ", "面積だけ"], "1辺をかき、両はしから残りの2辺の長さをコンパスでとると、もう1つの頂点が決まる。", diagram: new("congruent")),
+            Q(3, "もとの三角形と合同な三角形をかきたい。次のうち、それだけで形と大きさが決まるのは？", "3辺の長さ", ["1辺の長さだけ", "色だけ", "面積だけ"], "まず1辺をかこう。その両はしから、残りの2辺の長さをコンパスでとって交わった点が、もう1つの頂点だよ。", diagram: new("congruent")),
             Q(3, "正六角形の中心のまわりを6等分した角は何度？", "60度", ["30度", "90度", "120度"], "中心のまわりは360度。6つの角が等しいので360÷6=60度。", diagram: new("regular", 6)),
             Q(3, "五角形の1つの頂点から対角線を引いて三角形に分けると、いくつになる？", "3つ", ["2つ", "4つ", "5つ"], "となり合う頂点には対角線を引けないよ。1つの頂点から2本引くと、三角形が3つできるよ。", diagram: new("triangulate", 5)),
             Q(3, "図の六角形で、しるしのある頂点から引ける対角線を全部引いた。三角形はいくつできる？", "4つ", ["2つ", "3つ", "6つ"], "となりの2点をのぞくと、対角線を引ける頂点は3つ。3本の対角線で三角形が4つできるよ。", diagram: new("triangulate", 6)),
@@ -539,9 +565,9 @@ internal static partial class CurriculumPolicy
             Q(4, "底面積18cm²、高さ3cmの角柱の体積は？", "54cm³", ["21cm³", "36cm³", "108cm³"], "高さ1cm分の体積は18cm³。その3つ分なので18×3=54cm³だよ。", diagram: new("base", 18, 3)),
             Q(4, "底面の半径が3cm、高さが4cmの円柱の体積は？ 円周率は3.14とする。", "113.04cm³", ["28.26cm³", "37.68cm³", "75.36cm³"], "底面積は3×3×3.14=28.26cm²。高さをかけると28.26×4=113.04cm³。", diagram: new("cylinderVolume", 3, 4)),
             Q(4, "底面積24cm²、高さ5cmの角柱の体積を求める式は？", "24×5", ["24+5", "24×5÷2", "24÷5"], "底面積はすでに分かっているね。高さ1cm分の体積24cm³が5つ分あるよ。", diagram: new("base", 24, 5)),
-            Q(5, "2倍の拡大図で長さ3cmの辺は？", "6cm", ["1.5cm", "3cm", "9cm"], "長さを2倍にするので3×2=6cm。", diagram: new("scale", 3, 2, 1), skill: "scale-enlarge"),
-            Q(5, "3倍の拡大図で長さ2cmの辺は？", "6cm", ["1.5cm", "2cm", "5cm"], "長さを3倍にするので2×3=6cm。", diagram: new("scale", 2, 3, 1), skill: "scale-enlarge"),
-            Q(5, "1/2の縮図で長さ8cmの辺は？", "4cm", ["16cm", "2cm", "6cm"], "長さを半分にするので8÷2=4cm。", diagram: new("scale", 8, 1, 2), skill: "scale-reduce"),
+            Q(5, "もとの図で3cmの辺は、2倍の拡大図では何cm？", "6cm", ["1.5cm", "3cm", "9cm"], "もとの長さ3cmを2倍にするよ。3×2＝6cm。拡大図だから、もとより長くなるね。", diagram: new("scale", 3, 2, 1), skill: "scale-enlarge"),
+            Q(5, "もとの図で2cmの辺は、3倍の拡大図では何cm？", "6cm", ["1.5cm", "2cm", "5cm"], "もとの長さ2cmが3つ分。2×3＝6cmだよ。拡大図の辺はもとより長いね。", diagram: new("scale", 2, 3, 1), skill: "scale-enlarge"),
+            Q(5, "もとの図で8cmの辺は、1/2の縮図では何cm？", "4cm", ["16cm", "2cm", "6cm"], "縮図の長さは、もとの8cmを2等分した1つ分。8÷2＝4cmで、もとより短くなるね。", diagram: new("scale", 8, 1, 2), skill: "scale-reduce"),
             Q(5, "1辺が4cmの正方形を3倍に拡大すると、1辺は何cm？", "12cm", ["7cm", "8cm", "16cm"], "対応する辺はどれも3倍。4cmが3つ分で4×3=12cmだよ。", diagram: new("scale", 4, 3, 1), skill: "scale-enlarge"),
             Q(5, "長さ9cmの辺を1/3の縮図にかくと何cm？", "3cm", ["6cm", "9cm", "27cm"], "もとの長さを3等分した1つ分だよ。9×1/3=3cmになるね。", diagram: new("scale", 9, 1, 3), skill: "scale-reduce"),
             Q(5, "長さ6cmの辺を3/2倍の拡大図にかくと何cm？", "9cm", ["3cm", "4cm", "12cm"], "6cmの半分は3cm。その3つ分にするから6÷2×3=9cmだよ。", diagram: new("scale", 6, 3, 2), skill: "scale-enlarge"),

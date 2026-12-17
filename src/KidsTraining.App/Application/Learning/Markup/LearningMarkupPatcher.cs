@@ -135,7 +135,7 @@ internal static partial class LearningMarkupPatcher
 
         markup = ReplaceRequired(markup,
             "buildSession(p,attempt){const n=this.total(),qs=[];for(let i=0;i<n;i++)qs.push(this.genFor(this.weightedPick(p)));return{questions:qs,idx:0,correct:0,attempt:attempt,startStars:p.stars};}",
-            BuildSessionScript() + "\n" + PracticeReviewScript,
+            string.Join("\n", BuildSessionScript(), PracticeReviewScript, FoundationScript, PrimaryFoundationScript, SecondaryFoundationScript),
             StringComparison.Ordinal);
 
         markup = ReplaceBlock(
@@ -245,6 +245,7 @@ internal static partial class LearningMarkupPatcher
         markup = PatchIntroLesson(markup);
         markup = PatchUnitPractice(markup);
         markup = PatchLearningSound(markup);
+        markup = PatchHighSchoolPresentation(markup);
 
         return markup;
     }
@@ -373,7 +374,7 @@ questionIdentity(q){const omit=new Set(['choices','explanation','display','sessi
       return this.registerSessionQuestion(p,s,best,bestKey,role);
     }finally{this._progressionScope=previous;}
   }
-  buildSession(p,attempt){this.ensureLearningProfile(p);const n=this.total(),due=this.dueTopics(p),target=this.nextCurriculumTopic(p),reviewCount=due.length?Math.min(due.length,Math.max(1,Math.floor(n*.2))):0,targetTotal=this.plannedTargetQuota(),targetCount=targetTotal-1,mixedCount=n-reviewCount-targetCount-1,rolePlan=[];for(let i=0;i<reviewCount;i++)rolePlan.push('review');for(let i=0;i<mixedCount;i++)rolePlan.push('mixed');for(let i=0;i<targetCount;i++)rolePlan.push('target');rolePlan.push('exit');const session={questions:[],rolePlan:rolePlan,idx:0,correct:0,activeTargetTopic:target,targetTopics:[target],targetAsked:0,targetIndependent:0,reviewTopics:due.slice(),supportTopics:{},questionCounts:{},lastQuestionKey:'',mixedClusterTopic:'',mixedClusterLeft:0,mixedClusterUsed:[],attempt:attempt,startStars:p.stars,startXp:Number(p.xp)||0};session.questions.push(this.generateSessionQuestion(p,session,rolePlan[0]));return session;}
+  buildSession(p,attempt){this.ensureLearningProfile(p);const n=this.total(),due=this.dueTopics(p),target=this.nextCurriculumTopic(p),reviewCount=due.length?Math.min(due.length,Math.max(1,Math.floor(n*.2))):0,targetTotal=this.plannedTargetQuota(),targetCount=targetTotal-1,mixedCount=n-reviewCount-targetCount-1,rolePlan=[];for(let i=0;i<reviewCount;i++)rolePlan.push('review');for(let i=0;i<mixedCount;i++)rolePlan.push('mixed');for(let i=0;i<targetCount;i++)rolePlan.push('target');rolePlan.push('exit');const session={questions:[],rolePlan:rolePlan,passLine:this.passLine(),idx:0,correct:0,activeTargetTopic:target,targetTopics:[target],targetAsked:0,targetIndependent:0,reviewTopics:due.slice(),supportTopics:{},questionCounts:{},lastQuestionKey:'',mixedClusterTopic:'',mixedClusterLeft:0,mixedClusterUsed:[],attempt:attempt,startStars:p.stars,startXp:Number(p.xp)||0};session.questions.push(this.generateSessionQuestion(p,session,rolePlan[0]));return session;}
 """;
     }
 
@@ -412,11 +413,29 @@ componentDidMount(){
     const migrated=JSON.stringify(profiles);this._lastSaved=migrated;
     try{localStorage.setItem('kt_profiles_v1',migrated);localStorage.setItem('kt_parent_pin_v1',parentPin);}catch(e){}
     const storedTopics=sourceSettings.topics&&typeof sourceSettings.topics==='object'?sourceSettings.topics:{};
-    const count=this.clamp(numberOrDefault(host.questionCount,numberOrDefault(sourceSettings.count,def.count)),10,50);
-    const pass=this.clamp(numberOrDefault(host.passLine,numberOrDefault(sourceSettings.pass,def.pass)),1,count);
+    const count=this.clamp(Math.round(numberOrDefault(host.questionCount,numberOrDefault(sourceSettings.count,def.count))),{{{LearningSessionSettings.MinimumQuestionCount}}},{{{LearningSessionSettings.MaximumQuestionCount}}});
+    const pass=this.clamp(Math.round(numberOrDefault(host.passLine,numberOrDefault(sourceSettings.pass,def.pass))),1,count);
     const settings={...def,...sourceSettings,topics:Object.fromEntries(Object.keys(def.topics).map(key=>[key,storedTopics[key]!==false])),count:count,pass:pass,schoolGrade:schoolGrade,preferSchoolGrade:preferSchoolGrade};
+    if(!this.curriculumData().topicIds.some(key=>settings.topics[key]!==false))settings.topics={...def.topics};
     try{localStorage.setItem('kt_settings_v1',JSON.stringify(settings));}catch(e){}
-    window.__kidsTrainingApplySchoolGrade=value=>{const grade=Number(value);if(grade!==this.normalizeSchoolGrade(grade))return false;const nextProfiles=this.state.profiles.map((profile,index)=>index===0?{...profile,grade:grade}:profile),nextSettings={...this.state.settings,schoolGrade:grade};try{localStorage.setItem('kt_profiles_v1',JSON.stringify(nextProfiles));localStorage.setItem('kt_settings_v1',JSON.stringify(nextSettings));}catch(e){}this.setState({profiles:nextProfiles,settings:nextSettings});return true;};
+    window.__kidsTrainingApplySchoolGrade=(value,hostSettings)=>{
+      const grade=Number(value);
+      if(grade!==this.normalizeSchoolGrade(grade))return false;
+      const nextSettings={...this.state.settings,schoolGrade:grade};
+      if(hostSettings){
+        const {count,pass,preferSchoolGrade}=hostSettings;
+        if(!Number.isInteger(count)||count<{{{LearningSessionSettings.MinimumQuestionCount}}}||count>{{{LearningSessionSettings.MaximumQuestionCount}}}||
+           !Number.isInteger(pass)||pass<1||pass>count||typeof preferSchoolGrade!=='boolean')return false;
+        Object.assign(nextSettings,{count,pass,preferSchoolGrade});
+      }
+      const nextProfiles=this.state.profiles.map((profile,index)=>index===0?{...profile,grade:grade}:profile);
+      try{
+        localStorage.setItem('kt_profiles_v1',JSON.stringify(nextProfiles));
+        localStorage.setItem('kt_settings_v1',JSON.stringify(nextSettings));
+      }catch(e){return false;}
+      this.setState({profiles:nextProfiles,settings:nextSettings});
+      return true;
+    };
     let muted=this.state.muted;try{const value=localStorage.getItem('kt_muted_v1');if(value!=null)muted=value==='1';}catch(e){}
     this.setState({profiles:profiles,settings:settings,muted:muted});
 }
