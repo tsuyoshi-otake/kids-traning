@@ -979,7 +979,11 @@ internal static partial class LearningMarkupPatcher
     .kt-choice-stage:has(svg[data-diagram]) .kt-choice-instruction { text-align: center; }
   }
 
-  @media (min-width: 901px) and (max-height: 850px) {
+  /* A 1080p desktop at 125% is 864 CSS pixels tall. Give long passages
+     and the answer-copy choices more width before reducing any text. */
+  @media (min-width: 901px) and (max-height: 900px) {
+    .kt-feedback-screen { --kt-feedback-measure: min(1040px, 92vw); }
+    .kt-feedback-screen:has(.kt-answer-copy) .kt-feedback-mark { width: 80px; height: 80px; }
     .kt-feedback-screen:has(.kt-feedback-figure) { padding: 10px 20px 18px !important; }
     .kt-feedback-screen:has(.kt-feedback-figure) .kt-feedback-mark { width: 66px; height: 66px; }
     .kt-feedback-screen:has(.kt-feedback-figure) .kt-feedback-title { font-size: 34px; }

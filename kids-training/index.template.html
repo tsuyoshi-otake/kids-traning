@@ -133,21 +133,26 @@
           <div style="font-size:46px; font-weight:900;">おかえり、{{ profileName }}！</div>
           <div style="font-size:24px; color:#6b5e45; margin-top:4px;">きょうの れんしゅうを はじめよう</div>
           <div style="display:flex; gap:16px; margin-top:22px;">
-            <div style="flex:1; background:#fff; border:4px solid #f0e2c8; border-radius:22px; padding:16px 18px;">
-              <div style="font-size:15px; color:#9a8662;">きょうの ミッション</div>
-              <div style="font-size:30px; font-weight:900;">ぜんぶで {{ total }}もん</div>
-              <div style="font-size:16px; color:#9a8662; margin-top:2px;">{{ passLine }}もん せいかいで ごうかく</div>
-            </div>
-            <sc-if value="{{ hasWeak }}" hint-placeholder-val="{{ false }}">
-              <div style="flex:1; background:#ffe6e0; border:4px solid #ff8a8a; border-radius:22px; padding:16px 18px;">
-                <div style="font-size:15px; color:#d2503f;">いまの にがて</div>
-                <div style="font-size:24px; font-weight:900; color:#d2503f;">{{ weakLabels }}</div>
-                <div style="font-size:16px; color:#d2503f; margin-top:2px;">もういちど やってみよう</div>
+            <div class="kt-home-actions">
+              <div style="flex:1; background:#fff; border:4px solid #f0e2c8; border-radius:22px; padding:16px 18px;">
+                <div style="font-size:15px; color:#9a8662;">きょうの ミッション</div>
+                <div style="font-size:30px; font-weight:900;">ぜんぶで {{ total }}もん</div>
+                <div style="font-size:16px; color:#9a8662; margin-top:2px;">{{ passLine }}もん せいかいで ごうかく</div>
               </div>
-            </sc-if>
-            <div class="kt-session-start" onclick="{{ goStart }}" style="flex:1 0 100%; background:#ff8a3d; color:#fff; border:5px solid #e07d2a; border-radius:24px; padding:10px; text-align:center; font-size:30px; font-weight:900; cursor:pointer; box-shadow:0 5px 0 #d96a26; margin-bottom:5px;">▶ スタート</div>
-            <!-- drill courses -->
-            <!-- drill record -->
+              <sc-if value="{{ hasWeak }}" hint-placeholder-val="{{ false }}">
+                <div style="flex:1; background:#ffe6e0; border:4px solid #ff8a8a; border-radius:22px; padding:16px 18px;">
+                  <div style="font-size:15px; color:#d2503f;">いまの にがて</div>
+                  <div style="font-size:24px; font-weight:900; color:#d2503f;">{{ weakLabels }}</div>
+                  <div style="font-size:16px; color:#d2503f; margin-top:2px;">もういちど やってみよう</div>
+                </div>
+              </sc-if>
+              <div class="kt-session-start" onclick="{{ goStart }}" style="flex:1 0 100%; background:#ff8a3d; color:#fff; border:5px solid #e07d2a; border-radius:24px; padding:10px; text-align:center; font-size:30px; font-weight:900; cursor:pointer; box-shadow:0 5px 0 #d96a26; margin-bottom:5px;">▶ スタート</div>
+              <!-- とっくんモード -->
+            </div>
+            <div class="kt-home-courses">
+              <!-- drill courses -->
+              <!-- drill record -->
+            </div>
           </div>
           <!-- end hero row -->
         </div>

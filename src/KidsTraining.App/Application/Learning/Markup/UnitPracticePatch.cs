@@ -527,6 +527,20 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
   .kt-unit-tabs [aria-pressed="true"],.kt-unit-screen .kt-unit-primary{color:white;background:#266ca4;border-color:#1c5481;}
   .kt-unit-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(216px,100%),1fr));gap:12px;}
   .kt-unit-list button{background:#fff;border-color:#78c7b5;color:#20574e;min-height:75px;box-shadow:0 4px 0 #badfd5;font-size:22px;line-height:1.65;}
+  /* Use the spare width beside the grade and subject captions. Keep the
+     review plan, unit progress and record button on the same desktop page. */
+  @media (min-width:1360px){
+    .kt-unit-screen:has(> .kt-unit-grades){
+      width:min(100%,1510px);padding-block:16px;
+      display:grid;grid-template-columns:9em minmax(0,1fr);
+      align-content:start;align-items:center;gap:12px 16px;
+      & > *{grid-column:1/-1;margin:0}
+      & > .kt-unit-caption:has(+ .kt-unit-tabs){grid-column:1}
+      & > .kt-unit-tabs{grid-column:2}
+      & .kt-unit-list button{padding:6px 10px}
+      & .kt-unit-log{justify-self:start;margin-top:4px}
+    }
+  }
   .kt-unit-summary{display:flex;flex-direction:column;gap:18px;max-width:770px;margin:6vh auto 0;padding:clamp(14px,3vw,30px);background:#fff;border:4px solid #f0e2c8;border-radius:28px;text-align:center;font-size:20px;}
   .kt-unit-summary h3,.kt-unit-summary p{margin:0;}
   .kt-unit-finish-line{display:flex;gap:10px 20px;align-items:center;justify-content:center;flex-wrap:wrap;}

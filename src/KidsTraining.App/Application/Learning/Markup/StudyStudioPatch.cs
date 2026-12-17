@@ -124,10 +124,9 @@ internal static partial class LearningMarkupPatcher
 .kt-primary-practice:focus-visible{outline:4px solid #185b92;outline-offset:3px}
 .kt-primary-practice:active{box-shadow:none;transform:translateY(2px)}
 @media(max-width:520px){.kt-primary-practice b{flex:1 0 100%;box-sizing:border-box;font-size:17px;padding-inline:5px}}
-/* Keep the desktop mascot next to the greeting, even when the courses
-   below it span several screens. The drill-only layout has its own header. */
+/* The drill-only layout has its own header. */
 @media(min-width:900px){
-  .kt-home-body:has(.kt-primary-practice):not(:has(.kt-mobile-panel)){
+  .kt-home-body:not(:has(.kt-mobile-panel)){
     position:relative;width:min(100%,1000px);margin:12px auto 0;align-items:flex-start!important;
     & > :first-child{position:absolute!important;left:0;top:3px;width:78px!important;height:78px!important}
     & > :nth-child(2){width:100%;min-width:0}
@@ -137,6 +136,45 @@ internal static partial class LearningMarkupPatcher
     & :is(.kt-study-launch,.kt-unit-entry){flex:1 1 0;min-width:0}
     & .kt-study-entry{height:100%}
   }
+}
+/* Windows at 125% on a 1920 × 1080 monitor has 1536 × 864 CSS pixels.
+   Keep the reading order, and let each column use its own natural height. */
+@media (min-width:1360px) {
+  [data-screen-label="開始"]:not(:has(.kt-mobile-panel)){
+    padding:12px clamp(24px,2vw,44px)!important;
+    & > .kt-home-body{width:min(100%,1680px);margin-top:14px}
+    & .kt-home-body > :first-child{width:62px!important;height:62px!important}
+    & .kt-home-body > :nth-child(2){
+      display:grid;grid-template-columns:32% minmax(0,1fr);grid-template-rows:auto auto 1fr;
+      column-gap:clamp(20px,2vw,36px);max-width:none!important;
+      & > :first-child{padding-left:78px;font-size:30px!important;line-height:1.25}
+      & > :nth-child(2){padding-left:78px;font-size:18px!important}
+    }
+    & .kt-hero-row{display:contents}
+    & .kt-home-actions,& .kt-home-courses{
+      display:flex;flex-direction:column;gap:clamp(9px,1.5vh,18px);min-width:0;
+    }
+    & .kt-home-actions{grid-column:1;margin-top:12px;gap:clamp(8px,calc(5vh - 32px),14px)}
+    & .kt-home-courses{grid-column:2;grid-row:1/-1}
+    & :is(.kt-home-actions,.kt-home-courses)>*{flex:none!important}
+    & .kt-home-actions .kt-hero-card{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;padding:7px 14px}
+    & .kt-home-actions .kt-hero-card:not(.kt-hero-weak){
+      & > :nth-child(2){font-size:24px!important;margin-left:auto}
+      & > :nth-child(n+3){flex-basis:100%;line-height:1.3!important}
+    }
+    & .kt-hero-weak>div:nth-child(2){font-size:19px!important}
+    & .kt-hero-weak>div:last-child{font-size:15px!important}
+    & .kt-session-start{font-size:28px!important;padding:7px!important}
+    & .kt-primary-practice{
+      display:grid;grid-template-columns:1fr auto;gap:10px;padding:9px 12px;
+      & strong{font-size:21px}
+      & b{font-size:16px;padding:10px}
+    }
+    & :is(.kt-study-entry,.kt-unit-entry){padding:9px 16px;gap:2px 10px;line-height:1.35}
+    & .kt-drill-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,1.1vh,13px)}
+    & .kt-drill-card{padding:clamp(5px,calc(4vh - 27px),12px) 10px}
+  }
+  [data-screen-label="開始"][data-study-tone=senior] .kt-home-body > :nth-child(2)>:is(:first-child,:nth-child(2)){padding-left:0}
 }
 .kt-study-launch{flex:1 0 100%;min-width:0;max-width:100%}
 .kt-study-entry{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 16px;

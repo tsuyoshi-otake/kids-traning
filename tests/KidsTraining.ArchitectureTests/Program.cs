@@ -438,15 +438,24 @@ internal static class Program
         Assert(
             html.Contains("<div class=\"kt-drill-card-body\" role=\"button\" tabindex=\"0\"", StringComparison.Ordinal),
             "the drill course card is not keyboard reachable");
-        // Eight courses beside the mission cards made a four-row grid that stretched those cards and
-        // pushed the start button below the fold (Issue #98); the grid takes its own line instead.
+        // A long drill list must not stretch the daily session (#98). In a desktop
+        // viewport the independent columns share the same keyboard order as mobile.
+        var actionsAt = html.IndexOf("<div class=\"kt-home-actions\">", StringComparison.Ordinal);
+        var coursesAt = html.IndexOf("<div class=\"kt-home-courses\">", StringComparison.Ordinal);
+        var unitEntryAt = html.IndexOf("class=\"kt-unit-entry\"", StringComparison.Ordinal);
+        Assert(
+            actionsAt > heroRowAt && actionsAt < weakCardAt && unitEntryAt > startAt &&
+            coursesAt > unitEntryAt && coursesAt < entryAt &&
+            html.Contains(".kt-home-actions,.kt-home-courses{display:contents;", StringComparison.Ordinal) &&
+            html.Contains(".kt-home-courses{grid-column:2;grid-row:1/-1}", StringComparison.Ordinal),
+            "the daily session and drill courses need independent desktop columns and a single mobile flow");
         Assert(
             html.Contains(".kt-drill-grid{flex:1 1 100%;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,228px),1fr));", StringComparison.Ordinal) &&
             html.Contains("cardTitle:'ひっ算',cardTag:'くりあがり なし'", StringComparison.Ordinal) &&
             html.Contains("cardTitle:'ひっ算',cardTag:'くりあがり あり'", StringComparison.Ordinal) &&
             html.Contains("<div class=\"kt-drill-card-title\">{{ d.cardTitle }}<span class=\"kt-drill-card-tag\" style=\"{{ d.tagStyle }}\">{{ d.cardTag }}</span></div>", StringComparison.Ordinal) &&
             html.Contains("tagStyle:c.cardTag?'':'display:none;'", StringComparison.Ordinal),
-            "the start-screen drill cards do not keep their own line with one-line titles");
+            "the start-screen drill cards lost their responsive grid or separate title tags");
         Assert(
             html.Contains("<sc-if value=\"{{ isDrill }}\" hint-placeholder-val=\"{{ false }}\">", StringComparison.Ordinal) &&
             html.Contains("isDrill:sc==='drill'", StringComparison.Ordinal),
@@ -1163,6 +1172,12 @@ internal static class Program
             html.Contains("""class="kt-mark-stroke kt-mark-stroke-b" sc-camel-path-length="100""", StringComparison.Ordinal) &&
             html.Contains("@keyframes kt-draw-mark", StringComparison.Ordinal),
             "feedback hanamaru/batsu SVG marks or their draw animation are missing");
+        Assert(
+            html.Contains("@media (min-width: 901px) and (max-height: 900px)", StringComparison.Ordinal) &&
+            html.Contains("--kt-feedback-measure: min(1040px, 92vw)", StringComparison.Ordinal) &&
+            html.Contains(".kt-feedback-screen:has(.kt-answer-copy) .kt-feedback-mark", StringComparison.Ordinal) &&
+            html.Contains(".kt-feedback-screen:has(.kt-data-figure):has(.kt-answer-copy)", StringComparison.Ordinal),
+            "compact desktop feedback must cover 864px at 125% scaling, including answer-copy and chart questions");
 
         var markupRoot = Path.Combine(
             repositoryRoot,

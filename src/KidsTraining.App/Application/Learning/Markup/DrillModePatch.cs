@@ -82,9 +82,8 @@ internal static partial class LearningMarkupPatcher
             "      isDrill:sc==='drill', drillCards:drillCards, drillFilters:drillFilters, drillView:drillView,",
             StringComparison.Ordinal);
 
-        // The drill courses belong with "きょうの ミッション" / "いまの にがて": they are the same kind of
-        // choice, so they share the hero card row (on a line of their own) and the card design instead
-        // of owning a separate panel.
+        // The course list shares the home card style. Its own group can sit
+        // beside the daily session without stretching the mission cards.
         markup = ReplaceRequired(
             markup,
             "        <div style=\"max-width:520px;\">",
@@ -1073,7 +1072,6 @@ this._drillKeyHandler=e=>{
     private static string BuildDrillEntryTemplate()
     {
         return """
-            <!-- とっくんモード -->
             <div class="kt-drill-filters" role="group" aria-label="とっくんの しゅるい">
               <sc-for list="{{ drillFilters }}" as="filter" hint-placeholder-count="5">
                 <button type="button" aria-pressed="{{ filter.pressed }}" aria-label="{{ filter.aria }}" onclick="{{ filter.onClick }}">{{ filter.label }}</button>
@@ -1329,9 +1327,8 @@ this._drillKeyHandler=e=>{
   .kt-hero-row{display:flex;flex-wrap:wrap;gap:14px;margin:22px 0 12px;align-items:stretch;}
   .kt-hero-card{flex:1 1 200px;min-width:0;border:4px solid #f0e2c8;border-radius:22px;padding:14px 16px;word-break:keep-all;overflow-wrap:anywhere;}
   .kt-hero-weak{word-break:normal;overflow-wrap:break-word;}
-  /* The courses take their own full-width line under the mission cards, so a growing course list
-     adds columns instead of stretching those cards. A column is never narrower than the card's
-     kicker-and-reset line and its footer, so neither wraps (four columns at the usual widths). */
+  /* Keep the single flow on narrow screens and on the drill-only page. */
+  .kt-home-actions,.kt-home-courses{display:contents;}
   .kt-drill-grid{flex:1 1 100%;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,228px),1fr));gap:10px;}
   .kt-drill-card{border-radius:18px;padding:8px 12px;display:flex;flex-direction:column;gap:2px;}
   .kt-drill-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
