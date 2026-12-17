@@ -25,7 +25,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "topicLabel:topicLabel, hasPracticePrompt:!!practicePrompt, practicePrompt:this.withFurigana(practicePrompt), topicChipStyle:",
-            "learningActivity:sc==='quiz'&&q?this.learningActivityView(q):null, questionRoleLabel:this.questionRoleLabel(q,sess), questionGradeLabel:q?this.questionGradeName(Number(q.grade)||this.effectiveGrade(p)):'', questionCategoryLabel:this.questionCategory(q,topicLabel), questionDifficultyLabel:q?(this.clamp(Number(q.difficulty)||1,1,5)+' / 5'):'',\n      topicLabel:topicLabel, hasPracticePrompt:!!practicePrompt, practicePrompt:this.gradeText(q?.grade,practicePrompt), topicChipStyle:",
+            "aiHint:sc==='quiz'&&q?this.aiHintView(q,questionMistakes):null, learningActivity:sc==='quiz'&&q?this.learningActivityView(q):null, questionRoleLabel:this.questionRoleLabel(q,sess), questionGradeLabel:q?this.questionGradeName(Number(q.grade)||this.effectiveGrade(p)):'', questionCategoryLabel:this.questionCategory(q,topicLabel), questionDifficultyLabel:q?(this.clamp(Number(q.difficulty)||1,1,5)+' / 5'):'',\n      topicLabel:topicLabel, hasPracticePrompt:!!practicePrompt, practicePrompt:this.gradeText(q?.grade,practicePrompt), topicChipStyle:",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(

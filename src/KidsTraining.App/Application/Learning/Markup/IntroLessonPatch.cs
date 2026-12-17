@@ -85,7 +85,7 @@ internal static partial class LearningMarkupPatcher
       if(!value){finish('');return;}
       const read=this.drillSpeak(value,ok=>{
         if(ok)next();else finish(ok===null?'':'error');
-      },q.topic==='eigo'&&/^[A-Za-z]/.test(value),false,q.grade<=3);
+      },q.topic==='eigo'&&/^[A-Za-z]/.test(value),false,q.grade<=3?'lesson':false);
       if(!read)finish('error');
     };
     this.setState({lessonVoiceStatus:'playing'});
@@ -111,7 +111,8 @@ internal static partial class LearningMarkupPatcher
       result:render(sample.result),flow:flow,diagram:sample.diagram||null,
       hasDiagram:!!sample.diagram,onStart:()=>this.setIntroLesson(q,false),
       canListen:!this.state.muted,
-      audioLabel:status==='playing'?'🔊 はじめから きく':'🔊 きいてみる',
+      audioLabel:status==='playing'?'🔊 はじめから きく':
+        unit.grade<=3&&typeof window!=='undefined'&&window.__kidsTrainingHost?.aiSpeech?'🔊 AIの こえで きく':'🔊 きいてみる',
       notice:this.state.muted?'おとは オフだよ。':status==='error'?'おとが でないよ。もじで みてね。':'',
       onListen:()=>this.playLessonVoice(q,sample)
     };

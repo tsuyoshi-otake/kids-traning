@@ -24,7 +24,10 @@ internal sealed class TrainingForm : Form
     private static readonly TimeSpan NavigationRetryInitialDelay = TimeSpan.FromMilliseconds(125);
 
     private readonly WebView2 webView = new();
-    private readonly WindowsQuestionSpeech questionSpeech = new();
+    private readonly WindowsQuestionSpeech questionSpeech;
+    private readonly WindowsQuestionListener questionListener = new();
+    private readonly OpenAiHintClient hintClient;
+    private readonly WindowsLearningHints learningHints;
     private readonly System.Windows.Forms.Timer lockTimer = new();
     private readonly CancellationTokenSource initializationCancellation = new();
     private readonly ILearningPagePreparer learningPagePreparer;
@@ -43,7 +46,8 @@ internal sealed class TrainingForm : Form
         IParentPinProvider parentPinProvider,
         IUserProfileNameProvider profileNameProvider,
         ParentLearningSettingsService parentLearningSettingsService,
-        ParentLearningResetService parentLearningResetService)
+        ParentLearningResetService parentLearningResetService,
+        IOpenAiSettingsStore openAiSettings)
     {
         this.learningPagePreparer = learningPagePreparer;
         this.legacyMigrationStateStore = legacyMigrationStateStore;
@@ -51,6 +55,9 @@ internal sealed class TrainingForm : Form
         this.profileNameProvider = profileNameProvider;
         this.parentLearningSettingsService = parentLearningSettingsService;
         this.parentLearningResetService = parentLearningResetService;
+        hintClient = new OpenAiHintClient(openAiSettings);
+        learningHints = new WindowsLearningHints(hintClient, questionListener.ListenAsync);
+        questionSpeech = new WindowsQuestionSpeech(openAiSettings);
         Text = "Kids Training";
         ApplyWindowIcon();
         FormBorderStyle = FormBorderStyle.None;
@@ -483,18 +490,41 @@ internal sealed class TrainingForm : Form
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.IsZoomControlEnabled = false;
 
-        core.NavigationStarting += (_, _) => questionSpeech.Stop();
+        core.NavigationStarting += (_, _) =>
+        {
+            questionSpeech.Stop();
+            learningHints.Cancel();
+        };
         core.WebMessageReceived += async (_, args) =>
         {
-            var message = args.TryGetWebMessageAsString();
+            string message;
+            try { message = args.TryGetWebMessageAsString(); }
+            catch (ArgumentException) { return; }
+            if (message.StartsWith(WindowsLearningHints.Prefix, StringComparison.Ordinal))
+            {
+                if (canExit || IsDisposed || args.Source != secureRuntimeUri || core.Source != secureRuntimeUri) return;
+                try
+                {
+                    var reply = await learningHints.HandleAsync(message);
+                    if (reply is not null && !canExit && !IsDisposed && core.Source == secureRuntimeUri)
+                        core.PostWebMessageAsString(reply);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+                {
+                    learningHints.Cancel();
+                }
+                return;
+            }
             if (WindowsQuestionSpeech.TryParse(message, out var id, out var text))
             {
                 if (canExit || IsDisposed || args.Source != secureRuntimeUri || core.Source != secureRuntimeUri) return;
                 try
                 {
-                    var spoken = await questionSpeech.HandleAsync(id, text);
+                    var useAi = message.StartsWith(WindowsQuestionSpeech.AiPrefix, StringComparison.Ordinal);
+                    var prefix = useAi ? WindowsQuestionSpeech.AiPrefix : WindowsQuestionSpeech.Prefix;
+                    var spoken = await questionSpeech.HandleAsync(id, text, useAi);
                     if (spoken.HasValue && !canExit && !IsDisposed && core.Source == secureRuntimeUri)
-                        core.PostWebMessageAsString($"{WindowsQuestionSpeech.Prefix}{id}:{(spoken.Value ? "ok" : "error")}");
+                        core.PostWebMessageAsString($"{prefix}{id}:{(spoken.Value ? "ok" : "error")}");
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
                 {
@@ -605,6 +635,8 @@ internal sealed class TrainingForm : Form
             // Also covers a failed Show() that never raises FormClosed.
             canExit = true;
             questionSpeech.Dispose();
+            learningHints.Cancel();
+            questionListener.Dispose();
             lockTimer.Dispose();
             initializationCancellation.Cancel();
             initializationCancellation.Dispose();
@@ -871,6 +903,7 @@ internal sealed class TrainingForm : Form
 
     private string BuildProfileStorageScript()
     {
+        var ai = hintClient.ReadSettings();
         var profileName = System.Text.Json.JsonSerializer.Serialize(profileNameProvider.GetProfileName());
         var parentPin = System.Text.Json.JsonSerializer.Serialize(parentPinProvider.GetCurrentPin().Value);
         var learningSettings = parentLearningSettingsService.GetCurrentSettings();
@@ -881,6 +914,9 @@ internal sealed class TrainingForm : Form
         (() => {
           window.__kidsTrainingHost = {
             nativeJapaneseSpeech: true,
+            aiHints: __AI_HINTS__,
+            aiSpeech: __AI_SPEECH__,
+            voiceQuestions: __VOICE_QUESTIONS__,
             profileName: __PROFILE_NAME__,
             parentPin: __PARENT_PIN__,
             questionCount: __QUESTION_COUNT__,
@@ -891,6 +927,9 @@ internal sealed class TrainingForm : Form
           };
         })();
         """
+            .Replace("__AI_HINTS__", ai?.UseHints == true ? "true" : "false", StringComparison.Ordinal)
+            .Replace("__AI_SPEECH__", ai?.UseSpeech == true ? "true" : "false", StringComparison.Ordinal)
+            .Replace("__VOICE_QUESTIONS__", ai?.UseFreeQuestions == true ? "true" : "false", StringComparison.Ordinal)
             .Replace("__PROFILE_NAME__", profileName, StringComparison.Ordinal)
             .Replace("__PARENT_PIN__", parentPin, StringComparison.Ordinal)
             .Replace(

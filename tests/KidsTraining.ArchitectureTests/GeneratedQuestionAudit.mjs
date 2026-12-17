@@ -43,6 +43,10 @@ import { auditFoundation } from './FoundationAudit.mjs';
 import { auditApplications } from './ApplicationsAudit.mjs';
 import { auditStudyPlanning } from './StudyPlanningAudit.mjs';
 import { auditPrimaryPractice } from './PrimaryPracticeAudit.mjs';
+import { auditAiHints } from './AiHintAudit.mjs';
+import { auditTutorArithmetic } from './TutorArithmeticAudit.mjs';
+import { auditTutorPractice } from './TutorPracticeAudit.mjs';
+import { auditTutorSession } from './TutorSessionAudit.mjs';
 import { auditEnglishStudio } from './EnglishStudioAudit.mjs';
 import { auditWritingStudio } from './WritingStudioAudit.mjs';
 import { auditDiscoveryStudio } from './DiscoveryStudioAudit.mjs';
@@ -3715,7 +3719,8 @@ for (const check of [
   auditDrillReflection, auditEnglishCoach, auditNumberCoach, auditLearningSound, auditRegularEncouragement, auditHighMathIllustration, auditHighSchool,
   auditEarlyMathRegression, auditEarlyLanguageRegression, auditUpperPrimaryRegression, auditJuniorRegression, auditSessionRecovery,
   auditEarlyMathApplications, auditEarlyReadingApplications, auditHighSchoolPresentation, auditFoundation, auditApplications,
-  auditStudyPlanning, auditPrimaryPractice, auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach
+  auditStudyPlanning, auditPrimaryPractice, auditAiHints, auditTutorArithmetic, auditTutorPractice, auditTutorSession,
+  auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach
 ]) {
   const instance = new app.constructor();
   instance.props = instance.props || {};

@@ -7,11 +7,13 @@ internal static partial class LearningMarkupPatcher
         var scripts = string.Join("\n", LearningActivityScript, NumberActivityScript, ShapeActivityScript,
             PolygonActivityScript, GeometryOverlayScript,
             SolidActivityScript, FractionActivityScript, AreaActivityScript, DataActivityScript, ScienceActivityScript,
-            ReadingActivityScript, PrimaryPromptScript, PunctuationScript, RetryGuidanceScript,
+            ReadingActivityScript, PrimaryPromptScript, AiHintScript, PunctuationScript, RetryGuidanceScript,
+            TutorSessionScript, TutorViewScript, TutorArithmeticScript,
             MathCoachScript, ElementaryMathCoachScript, LanguageCoachScript, InquiryCoachScript,
             EarlyMathCoachScript, EarlyEnglishCoachScript, ScienceCoachScript, ActivityCoachScript, SocialCoachScript);
         markup = ReplaceRequired(markup, "\n  renderVals(){", "\n" + scripts + "\n  renderVals(){", StringComparison.Ordinal);
         markup = PatchPrimaryReader(markup);
+        markup = PatchAiHints(markup);
         return ReplaceRequired(markup, "<style id=\"kt-data-figures\">", LearningActivityStyles + "\n<style id=\"kt-data-figures\">", StringComparison.Ordinal);
     }
 

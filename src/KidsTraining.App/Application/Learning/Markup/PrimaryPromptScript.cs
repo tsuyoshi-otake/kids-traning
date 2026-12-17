@@ -29,7 +29,7 @@ internal static partial class LearningMarkupPatcher
   releaseReaderFocus(e){
     // Once the learner types an answer, Enter submits it instead of replaying
     // the last clicked prompt. Tab + Enter still activates the reader.
-    if(e.target?.closest?.('[data-read-prompt],.kt-primary-reader'))e.target.blur();
+    if(e.target?.closest?.('[data-read-prompt],.kt-primary-reader,.kt-ai-launch'))e.target.blur();
   }
   primaryPromptText(q){
     if(![1,2,3].includes(q?.grade))return '';
@@ -136,7 +136,7 @@ internal static partial class LearningMarkupPatcher
       if(this._primaryVoice!==request||request.failed)return;
       if(!ok||i===parts.length){finish(ok);return;}
       const part=parts[i++];
-      if(!this.drillSpeak(part,next,q.topic==='eigo'&&/^[A-Za-z]/.test(part),false,true))finish(false);
+      if(!this.drillSpeak(part,next,q.topic==='eigo'&&/^[A-Za-z]/.test(part),false,'lesson'))finish(false);
     };
     next(true);
     this.setState({});
@@ -146,7 +146,8 @@ internal static partial class LearningMarkupPatcher
     const e=React.createElement,voice=this._primaryVoice;
     const current=voice?.q===q&&voice.screen===screen&&voice.text===this.primaryReading(q,screen);
     const playing=current&&!voice.failed;
-    const label=screen==='feedback'?'せつめいを きく':'きく';
+    const label=(typeof window!=='undefined'&&window.__kidsTrainingHost?.aiSpeech?'AIの こえで ':'')+
+      (screen==='feedback'?'せつめいを きく':'きく');
     const onClick=()=>this.playPrimaryVoice(q,screen);
     const control=e('span',{className:'kt-primary-reader'},
       e('button',{className:'kt-speech-button',type:'button',onClick},playing?'■ とめる':'🔊 '+label),

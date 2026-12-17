@@ -196,11 +196,12 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
   finishUnitItem(q,misses,outcome,answer,options){
     const s=this.state.session;
     if(this.state.screen!=='quiz'||!s?.unitPractice||q!==this.cur()||!this.claimQuestionTerminal())return;
-    const correct=outcome==='correct',example=s.unitPractice.example===q,first=correct&&!misses&&!example;
+    const correct=outcome==='correct',example=s.unitPractice.example===q,hinted=this.state.usedAiHint;
+    const first=correct&&!misses&&!example&&!hinted;
     if(!first){
       const label=q.grade>=7?
-        (!correct?'解答を確認':example?'例題を見て正解':'解き直して正解'):
-        (!correct?'こたえを たしかめた':example?'れいを みて できた':'やりなおして できた');
+        (!correct?'解答を確認':hinted?'AIヒントで正解':example?'例題を見て正解':'解き直して正解'):
+        (!correct?'こたえを たしかめた':hinted?'AIヒントで できた':example?'れいを みて できた':'やりなおして できた');
       s.unitPractice.missed.push({q:q,number:s.idx+1,label:label});
     }
     this.recordUnitAttempt(s.unitPractice,q,first);

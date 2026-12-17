@@ -311,6 +311,13 @@ function verifyWindowsSpeech(app) {
   play().reply('error');
   web[1].onend();
   assert.match(reader().control.children[1].children[0],/おとが でない/);
+  window.__kidsTrainingHost.aiSpeech=true;
+  reader().onClick();
+  assert.match(sent.at(-1),/^kidsTraining\.readAi:\d+:/);
+  reader().onClick();
+  assert.match(sent.at(-1),/^kidsTraining\.readAi:\d+:$/);
+  assert.equal(listeners.size,0);
+  window.__kidsTrainingHost.aiSpeech=false;
   play();
   app.toggleMute();
   app.syncPrimaryVoice();

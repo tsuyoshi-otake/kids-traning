@@ -27,6 +27,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ILearningPagePreparer learningPagePreparer;
     private readonly ILegacyLearningStorageMigrationStateStore legacyLearningStorageMigrationStateStore;
     private readonly IParentPinProvider parentPinProvider;
+    private readonly IOpenAiSettingsStore openAiSettings;
     private readonly IUserProfileNameProvider profileNameProvider;
     private readonly ParentPasswordService parentPasswordService;
     private readonly ParentLearningSettingsService parentLearningSettingsService;
@@ -50,11 +51,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         ParentPasswordService parentPasswordService,
         ParentLearningSettingsService parentLearningSettingsService,
         ParentLearningResetService parentLearningResetService,
-        UpdateService updateService)
+        UpdateService updateService,
+        IOpenAiSettingsStore openAiSettings)
     {
         this.learningPagePreparer = learningPagePreparer;
         this.legacyLearningStorageMigrationStateStore = legacyLearningStorageMigrationStateStore;
         this.parentPinProvider = parentPinProvider;
+        this.openAiSettings = openAiSettings;
         this.profileNameProvider = profileNameProvider;
         this.parentPasswordService = parentPasswordService;
         this.parentLearningSettingsService = parentLearningSettingsService;
@@ -171,6 +174,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         var menu = new ContextMenuStrip();
         menu.Items.Add("学習を開始", null, (_, _) => StartTraining());
+        menu.Items.Add("OpenAI の設定（保護者用）…", null, (_, _) =>
+        {
+            using var dialog = new OpenAiSettingsDialog(parentPinProvider, openAiSettings);
+            dialog.ShowDialog();
+        });
         if (parentControlServer is not null)
         {
             menu.Items.Add("保護者画面を開く", null, (_, _) => OpenParentControlPage());
@@ -280,7 +288,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 parentPinProvider,
                 profileNameProvider,
                 parentLearningSettingsService,
-                parentLearningResetService);
+                parentLearningResetService,
+                openAiSettings);
             trainingForm = form;
             form.FormClosed += (_, _) =>
             {

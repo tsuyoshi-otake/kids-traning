@@ -30,6 +30,9 @@ internal static class Program
 
         var repositoryRoot = Path.GetFullPath(args[0]);
         Run("ParentPin accepts exactly four digits", TestParentPin);
+        Run("Windows protects OpenAI settings per account and distinguishes unavailable data", WindowsOpenAiSettingsStoreTests.Run);
+        Run("OpenAI hints bound requests, filter output and retire cancelled replies", LearningHintTests.Run);
+        Run("OpenAI Japanese readings require complete matching audio and respect backoff", OpenAiReadingTests.Run);
         Run("Learning page builder preserves required behavior", () => TestBuilder(repositoryRoot));
         Run("Curriculum lanes follow implemented grade scope", () => TestCurriculumPolicy(repositoryRoot));
         Run("Learning evidence separates outcomes and readiness", TestLearningEvidence);
@@ -618,6 +621,15 @@ internal static class Program
         foreach (var message in new[] { "kidsTraining.unlock", prefix, prefix + "-1:文", prefix + "1", prefix + "?:文" })
             Assert(!WindowsQuestionSpeech.TryParse(message, out _, out _), "invalid speech request accepted");
         using var speaker = new WindowsQuestionSpeech();
+        Assert(WindowsQuestionSpeech.TryParse(WindowsQuestionSpeech.AiPrefix + "11:ひく", out id, out text) &&
+            id == 11 && text == "ひく", "AI reading route lost the Japanese text");
+        using var wav = WindowsQuestionSpeech.CreateWave([0, 0, 1, 0]);
+        var data = wav.ToArray();
+        Assert(wav.Position == 0 && data.Length == 48 && BitConverter.ToInt32(data, 24) == 24000 &&
+            BitConverter.ToInt32(data, 40) == 4 && data[46] == 1, "invalid 24 kHz speech WAV");
+        using var listener = new WindowsQuestionListener(new object());
+        listener.Dispose();
+        Assert(listener.ListenAsync(default).GetAwaiter().GetResult() is null, "disposed listener restarted");
         Assert(speaker.HandleAsync(1, "").GetAwaiter().GetResult() is null, "stale stop triggered a reply");
         Assert(speaker.HandleAsync(2, new string('あ', 2049)).GetAwaiter().GetResult() is false,
             "oversized speech request accepted");

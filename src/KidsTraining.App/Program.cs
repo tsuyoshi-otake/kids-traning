@@ -72,7 +72,8 @@ internal static class Program
                 services.ParentPinProvider,
                 services.ProfileNameProvider,
                 services.ParentLearningSettingsService,
-                services.ParentLearningResetService));
+                services.ParentLearningResetService,
+                new WindowsOpenAiSettingsStore()));
         }
         else
         {
@@ -85,7 +86,8 @@ internal static class Program
                 services.ParentPasswordService,
                 services.ParentLearningSettingsService,
                 services.ParentLearningResetService,
-                services.UpdateService);
+                services.UpdateService,
+                new WindowsOpenAiSettingsStore());
             singleInstance.StartListening(context.RequestTraining);
             System.Windows.Forms.Application.Run(context);
         }

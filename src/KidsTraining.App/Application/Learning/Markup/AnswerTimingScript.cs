@@ -22,8 +22,10 @@ internal static partial class LearningMarkupPatcher
   }
   syncAnswerTiming(foreground,activity=false,now=performance.now()){
     const s=this.state.session;
-    const q=this.state.screen==='quiz'&&!s?.unitPractice?s?.questions?.[s.idx]:null;
-    if(!q){this._answerClock=null;return;}
+    // Unit practice still writes no timing history. Its on-screen clock is
+    // needed only when the parent has enabled the optional hint button.
+    const q=this.state.screen==='quiz'&&(!s?.unitPractice||this.aiHintBridge())?s?.questions?.[s.idx]:null;
+    if(!q){this._answerClock=null;this.syncAiHint(null,false,now);return;}
     if(foreground===undefined){
       foreground=typeof document==='undefined'||(!document.hidden&&document.hasFocus?.()!==false);
     }
@@ -36,6 +38,7 @@ internal static partial class LearningMarkupPatcher
       clock.since=null;
     }
     if(visible&&clock.since===null)clock.since=now;
+    this.syncAiHint(q,visible,now);
   }
   restoreAnswerTiming(question,elapsed){
     const valid=Number.isSafeInteger(elapsed)&&elapsed>=0&&elapsed<=86400000;

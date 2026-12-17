@@ -768,7 +768,7 @@ this._drillKeyHandler=e=>{
     this._drillSpeechActive=true;this._drillSpeechFinish=done;
     const web=()=>this.playWebSpeech(value,english,slow,question,end);
     try{
-      if(desktop)return this.playDesktopQuestion(desktop,token,value,end,web);
+      if(desktop)return this.playDesktopQuestion(desktop,token,value,end,web,question==='lesson'&&window.__kidsTrainingHost.aiSpeech);
       if(engine==='android'){
         window.__ktDrillSpeechEnd=(id,success)=>{if(String(id)===String(token))end(success!==false);};
         const accepted=english?KtAndroid.speakEnglish(value,String(token),!!slow):
@@ -780,8 +780,8 @@ this._drillKeyHandler=e=>{
     this._drillSpeechFinish=null;
     return false;
   }
-  playDesktopQuestion(desktop,token,value,end,web){
-    const prefix='kidsTraining.read:'+token+':';
+  playDesktopQuestion(desktop,token,value,end,web,ai){
+    const prefix=(ai?'kidsTraining.readAi:':'kidsTraining.read:')+token+':';
     const receive=event=>{
       if(token!==this._drillSpeechToken||typeof event.data!=='string'||!event.data.startsWith(prefix))return;
       desktop.removeEventListener('message',receive);
