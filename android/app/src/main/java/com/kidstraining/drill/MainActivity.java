@@ -2,8 +2,10 @@ package com.kidstraining.drill;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,7 +18,9 @@ import android.speech.tts.Voice;
 import android.util.Log;
 import android.view.View;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -29,6 +33,9 @@ public class MainActivity extends Activity {
     static final String PREF_AUTO_LAUNCH = "auto_launch";
 
     private static final String LEARNING_PAGE_URL = "file:///android_asset/kids-training.runtime.html";
+    private static final int ENGLISH_RECORDING = 1002;
+    private PermissionRequest recordingRequest;
+    private AlertDialog recordingConsent;
 
     // The drill flow is a single-page app: Android back should step out of the
     // current drill screen the same way the on-screen やめる/もどる buttons do.
@@ -62,8 +69,23 @@ public class MainActivity extends Activity {
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
-        webView.setWebViewClient(new WebViewClient());
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return !request.isForMainFrame() || !LEARNING_PAGE_URL.equals(request.getUrl().toString());
+            }
+        });
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(PermissionRequest request) {
+                askForEnglishRecording(request);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (recordingRequest == request) clearRecordingRequest();
+            }
+        });
         webView.addJavascriptInterface(new AndroidBridge(), "KtAndroid");
         setContentView(webView);
         japanese.start();
@@ -328,6 +350,69 @@ public class MainActivity extends Activity {
 
     // ---- lifecycle / navigation ----
 
+    // Only the packaged document may ask. WebView identifies local assets by
+    // the file origin, so also check the complete URL of the top-level page.
+    private boolean trustedEnglishRecording(PermissionRequest request) {
+        Uri origin = request.getOrigin();
+        String[] resources = request.getResources();
+        return webView != null && !isFinishing() && !isDestroyed()
+            && LEARNING_PAGE_URL.equals(webView.getUrl()) && origin != null
+            && "file".equals(origin.getScheme())
+            && (origin.getAuthority() == null || origin.getAuthority().isEmpty())
+            && (origin.getPath() == null || origin.getPath().isEmpty() || "/".equals(origin.getPath())
+                || LEARNING_PAGE_URL.equals(origin.toString()))
+            && resources.length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resources[0]);
+    }
+
+    private void askForEnglishRecording(PermissionRequest request) {
+        if (recordingRequest != null || !trustedEnglishRecording(request)) {
+            request.deny();
+            return;
+        }
+        recordingRequest = request;
+        // Even if Android remembers an earlier permission, require a fresh
+        // choice each time. The WebView gets access only for this recording.
+        recordingConsent = new AlertDialog.Builder(this)
+            .setTitle("保護者の方へ ・ 英語の録音")
+            .setMessage("今回だけマイクを使いますか？ 最長15秒です。録音は送信せず、練習を閉じると消えます。許可しなくても練習できます。")
+            .setNegativeButton("使わない", (dialog, which) -> finishRecordingRequest(false))
+            .setOnCancelListener(dialog -> finishRecordingRequest(false))
+            .setPositiveButton("今回だけ使う", (dialog, which) -> {
+                if (recordingRequest != request) return;
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    finishRecordingRequest(true);
+                } else {
+                    requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, ENGLISH_RECORDING);
+                }
+            }).show();
+    }
+
+    private void clearRecordingRequest() {
+        recordingRequest = null;
+        if (recordingConsent != null) recordingConsent.dismiss();
+        recordingConsent = null;
+    }
+
+    private void finishRecordingRequest(boolean allow) {
+        PermissionRequest request = recordingRequest;
+        if (request == null) return;
+        clearRecordingRequest();
+        if (allow && trustedEnglishRecording(request)
+                && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+        } else {
+            request.deny();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == ENGLISH_RECORDING) {
+            finishRecordingRequest(grantResults.length == 1 && grantResults[0] == PackageManager.PERMISSION_GRANTED);
+        }
+    }
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
@@ -344,6 +429,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        webView.evaluateJavascript("window.dispatchEvent(new Event('ktEnglishPause'))", null);
         webView.onPause();
         super.onPause();
     }
@@ -356,6 +442,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        finishRecordingRequest(false);
         WebView closingView = webView;
         webView = null;
         synchronized (speechLock) {

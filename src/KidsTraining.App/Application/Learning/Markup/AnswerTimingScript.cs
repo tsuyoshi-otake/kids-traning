@@ -1,0 +1,56 @@
+namespace KidsTraining.App.Application.Learning.Markup;
+
+internal static partial class LearningMarkupPatcher
+{
+    // Use elapsed foreground time, never the gap between two history entries.
+    // Only elapsed milliseconds are persisted. No input or focus history leaves the page.
+    private const string AnswerTimingScript = """
+  mountAnswerTiming(){
+    const sync=()=>this.syncAnswerTiming();
+    const suspend=()=>this.syncAnswerTiming(false);
+    const activity=()=>{if(this.state.screen==='quiz')this.syncAnswerTiming(true,true);};
+    const bindings=[
+      [document,'visibilitychange',sync],[window,'focus',sync],[window,'blur',suspend],
+      [window,'pagehide',suspend],[window,'pageshow',sync],
+      [document,'pointerdown',activity],[document,'keydown',activity]
+    ];
+    for(const [target,event,listener] of bindings)target.addEventListener?.(event,listener,true);
+    this._disposeAnswerTiming=()=>{
+      for(const [target,event,listener] of bindings)target.removeEventListener?.(event,listener,true);
+      this._answerClock=null;
+    };
+  }
+  syncAnswerTiming(foreground,activity=false,now=performance.now()){
+    const s=this.state.session;
+    const q=this.state.screen==='quiz'&&!s?.unitPractice?s?.questions?.[s.idx]:null;
+    if(!q){this._answerClock=null;return;}
+    if(foreground===undefined){
+      foreground=typeof document==='undefined'||(!document.hidden&&document.hasFocus?.()!==false);
+    }
+    if(this._answerClock?.question!==q)this.restoreAnswerTiming(q,0);
+    const clock=this._answerClock;
+    if(clock.finished)return;
+    const visible=foreground&&!this.introLessonOpen();
+    if(clock.since!==null&&(!visible||activity)){
+      clock.elapsed=this.answerElapsedMs(q,now);
+      clock.since=null;
+    }
+    if(visible&&clock.since===null)clock.since=now;
+  }
+  restoreAnswerTiming(question,elapsed){
+    const valid=Number.isSafeInteger(elapsed)&&elapsed>=0&&elapsed<=86400000;
+    this._answerClock=question?{question,elapsed:valid?elapsed:0,since:null,finished:false}:null;
+  }
+  answerElapsedMs(question,now=performance.now()){
+    const clock=this._answerClock;
+    if(!clock||clock.question!==question||clock.finished)return undefined;
+    const segment=clock.since===null?0:this.clamp(now-clock.since,0,120000);
+    return Math.min(86400000,Math.round(clock.elapsed+segment));
+  }
+  finishAnswerTiming(question,now=performance.now()){
+    const elapsed=this.answerElapsedMs(question,now);
+    if(elapsed!==undefined)this._answerClock.finished=true;
+    return elapsed;
+  }
+""";
+}

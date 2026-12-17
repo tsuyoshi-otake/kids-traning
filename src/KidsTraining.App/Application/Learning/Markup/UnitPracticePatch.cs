@@ -3,14 +3,14 @@ namespace KidsTraining.App.Application.Learning.Markup;
 /// <summary>
 /// A short set chosen by grade, subject, unit and actual difficulty (#134).
 /// The session shares question rendering, input, hints and the copy gate with
-/// daily learning. Its terminal actions and result live only in this session.
+/// daily learning. Only aggregate practice counts and review references persist.
 /// </summary>
 internal static partial class LearningMarkupPatcher
 {
     private static string PatchUnitPractice(string markup)
     {
         markup = ReplaceRequired(markup, "\n  renderVals(){",
-            "\n" + BuildUnitPracticeMethods() + "\n  renderVals(){", StringComparison.Ordinal);
+            "\n" + UnitReviewProgressScript + "\n" + BuildUnitPracticeMethods() + "\n  renderVals(){", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "      isProfile:sc===",
             "      unitPicker:this.unitPracticeView(S), unitKeys:this.unitPracticeKeys(S), unitGarden:this.unitPracticeGarden(S),\n" +
             "      unitSession:S.session?.unitPractice?'true':'false',unitBack:S.session?.unitPractice?'kt-drill-mode-back':'',\n" +
@@ -178,13 +178,20 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     const unit=this.curriculumUnit(id);
     if(!this.unitPracticeAvailable(unit)||!this.unitStages(unit).includes(stage))return;
     const questions=retry?this.shuffle(retry.slice()):this.unitPracticeSet(unit,stage);
+    this.beginUnitSet(unit,stage,questions,retry?this.state.unitSummary:null);
+  }
+  beginUnitSet(unit,stage,questions,previous,example=false){
+    const id=unit.id;
     if(!questions.length||questions.some(q=>q.unitId!==id||q.difficulty!==stage))return;
-    const seen=new Set(retry?this.state.unitSummary?.seen:[]);
+    const seen=new Set(previous?.seen),prior=new Map(previous?.prior);
     for(const q of questions)seen.add(this.unitPracticeKey(q));
     const session={idx:0,attempt:1,rolePlan:questions.map(()=>'mixed'),questions:questions,
-      unitPractice:{id:id,stage:stage,missed:[],seen:seen}};
+      unitPractice:{id:id,stage:stage,missed:[],seen:seen,prior}};
     this.sfx('select');
-    this.setState({...this.freshQ(),session:session,screen:'quiz',combo:0,answerCopy:null,lastResult:null,unitSummary:null});
+    this.setState({...this.freshQ(),session:session,screen:'quiz',combo:0,answerCopy:null,lastResult:null,
+      studioGrade:null,studioMode:null,studioData:null,
+      unitChoice:{grade:unit.grade,subject:unit.subjectId,id},unitSummary:null},
+      ()=>{if(example&&this.state.session===session)this.setIntroLesson(questions[0],true);});
   }
   finishUnitItem(q,misses,outcome,answer,options){
     const s=this.state.session;
@@ -196,6 +203,8 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
         (!correct?'こたえを たしかめた':example?'れいを みて できた':'やりなおして できた');
       s.unitPractice.missed.push({q:q,number:s.idx+1,label:label});
     }
+    this.recordUnitAttempt(s.unitPractice,q,first);
+    this.recordPlannedPractice(q,first);
     this.stopEnglishSpeech();
     this.sfx(!correct||example?'guided':first?'correct':'retrySuccess');
     this.setState({screen:'feedback',input:'',typed:'',lastResult:{
@@ -272,6 +281,8 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     const onPage=action=>()=>{
       if(this.state.screen===screen&&this.state.unitChoice===pick&&this.state.unitSummary===summary)action();
     };
+    const progress=this.unitReviewPresentation(unit,grade,onPage);
+    wording.progress=progress;
     const back=onPage(()=>{if(summary||unit)this.openUnitPicker(pick.grade,pick.subject);
       else{this.sfx('select');this.setState({screen:'start',unitChoice:null});}});
     if(summary)return {...wording,finished:true,title:secondary?'練習の結果':'れんしゅう できたね！',back:back,unit:this.gradeText(grade,unit.label),
@@ -289,7 +300,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       onRestart:onPage(()=>this.startUnitPractice(summary.id,summary.stage))};
     if(unit&&this.unitPracticeAvailable(unit))return {...wording,chooseLevel:true,title:secondary?'レベルを選ぶ':'レベルを えらぼう',unit:this.gradeText(grade,unit.label),back:back,
       levelHelp:secondary?'数字が大きいほど難しくなります。':'すうじが おおきいほど むずかしいよ。',
-      practiceHelp:secondary?'1回につき最大5問。結果は成績や★に影響しません。':'1もん おえると、はなが ひとつ さくよ。1かい 5もんまで。きろくや ★は のこらないよ。',
+      practiceHelp:secondary?'1回最大5問。練習記録は通常学習の成績や★に影響しません。':'1かい 5もんまで。できた かずを きろくするよ。★は かわらないよ。',
       stages:this.unitStages(unit).map(stage=>({label:'レベル '+stage,onClick:onPage(()=>this.startUnitPractice(unit.id,stage))}))};
     const units=this.curriculumData().units.filter(u=>this.unitPracticeAvailable(u));
     const gradeUnits=units.filter(u=>u.grade===pick.grade);
@@ -303,6 +314,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       subjects:[...new Set(gradeUnits.map(u=>u.subjectId))].map(key=>({
         label:labels[key]||key,pressed:String(pick.subject===key),onClick:onPage(()=>this.openUnitPicker(pick.grade,key))})),
       units:gradeUnits.filter(u=>u.subjectId===pick.subject).map(u=>({
+        progress:progress.labels[u.id]||'',
         label:this.gradeText(grade,u.label.replace(/^(?:小学|中学|高校)?[1-6]年\s*/,'')),
         onClick:onPage(()=>this.openUnitPicker(pick.grade,pick.subject,u.id))}))};
   }
@@ -385,6 +397,22 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
         <h2>{{ unitPicker.title }}</h2>
         <span role="button" tabindex="0" onclick="{{ toggleMute }}" class="kt-sound-toggle" title="おと の オン/オフ" aria-label="音声のオン・オフ">{{ muteIcon }}</span>
       </div>
+      <sc-if value="{{ unitPicker.progress.saveError }}" hint-placeholder-val="{{ false }}">
+        <div class="kt-unit-plan" role="alert">
+          <span>{{ unitPicker.progress.saveError }}</span>
+          <button type="button" onclick="{{ unitPicker.progress.onRetrySave }}">{{ unitPicker.progress.retryLabel }}</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{ unitPicker.progress.plan }}" hint-placeholder-val="{{ false }}">
+        <div class="kt-unit-plan">
+          <div>
+            <strong>{{ unitPicker.progress.plan.title }}</strong>
+            <div>{{ unitPicker.progress.plan.description }}</div>
+            <div>{{ unitPicker.progress.plan.next }}</div>
+          </div>
+          <button type="button" onclick="{{ unitPicker.progress.plan.onReview }}">{{ unitPicker.progress.plan.action }}</button>
+        </div>
+      </sc-if>
       <sc-if value="{{ unitPicker.chooseUnit }}" hint-placeholder-val="{{ false }}">
         <div class="kt-unit-caption">{{ unitPicker.gradeLabel }}</div>
         <div class="kt-unit-tabs kt-unit-grades" role="group" aria-label="{{ unitPicker.gradeLabel }}">
@@ -404,9 +432,12 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
         </sc-if>
         <div class="kt-unit-list">
           <sc-for list="{{ unitPicker.units }}" as="u" hint-placeholder-count="5">
-            <button type="button" onclick="{{ u.onClick }}">{{ u.label }}</button>
+            <button type="button" onclick="{{ u.onClick }}">{{ u.label }}
+              <sc-if value="{{ u.progress }}" hint-placeholder-val="{{ false }}"><small>{{ u.progress }}</small></sc-if>
+            </button>
           </sc-for>
         </div>
+        <button class="kt-unit-log" type="button" onclick="{{ unitPicker.progress.onLog }}">{{ unitPicker.progress.logLabel }}</button>
       </sc-if>
       <sc-if value="{{ unitPicker.chooseLevel }}" hint-placeholder-val="{{ false }}">
         <div class="kt-unit-summary">
@@ -463,6 +494,11 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
 
     private static string BuildUnitPracticeStyle() => """
 <style id="kt-unit-practice">
+  .kt-unit-plan{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:12px 16px;margin:10px auto;border-radius:14px;background:#edf5ff;color:#20476a;line-height:1.7;font-size:clamp(16px,2vw,19px);overflow-wrap:anywhere;}
+  .kt-unit-plan>div{min-width:0;}
+  .kt-unit-plan[role=alert]{background:#fff2da;color:#783d00;}
+  .kt-unit-list small{display:block;font-size:15px;font-weight:600;color:#325870;}
+  .kt-unit-log{margin-top:14px;}
   .kt-unit-entry,.kt-unit-screen button,.kt-unit-keys button{cursor:pointer;color:#265674;background:#fff;border:3px solid #bad6e7;border-radius:16px;font:inherit;font-size:19px;font-weight:800;padding:9px 15px;min-height:48px;line-height:1.4;}
   .kt-unit-entry{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 12px;flex:1 0 100%;color:#224f80;background:#e8f4ff;border-color:#90c6f3;text-align:left;}
   .kt-unit-entry span+span{font-size:16px;}

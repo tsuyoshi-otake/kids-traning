@@ -39,11 +39,13 @@ internal static partial class LearningMarkupPatcher
   }
   choiceRetryHint(q,answer,miss){
     if(!q||!q.grade||q.grade>12||![1,2].includes(miss))return '';
-    if(q.grade>=10)return this.highSchoolHint(q,answer,miss);
     if(q.grade<=6){
       const specific=this.distractorHint(q,answer,miss);
       if(specific)return specific;
     }
+    const adaptive=this.adaptiveChoiceHint(q,answer,miss);
+    if(adaptive)return adaptive;
+    if(q.grade>=10)return this.highSchoolHint(q,answer,miss);
     return this.mathCoachHint(q,answer,miss)||this.elementaryMathCoachHint(q,answer,miss)||
       this.languageCoachHint(q,answer,miss)||this.inquiryCoachHint(q,answer,miss)||
       this.earlyMathCoachHint(q,answer,miss)||this.earlyEnglishCoachHint(q,answer,miss)||

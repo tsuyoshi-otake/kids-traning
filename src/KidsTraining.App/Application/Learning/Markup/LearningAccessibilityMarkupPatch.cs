@@ -24,17 +24,17 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "q=this.cur();const t=T[q.topic];topicLabel=t.label;",
-            "q=this.cur();const t=T[q.topic];practicePrompt=q.activityPrompt?((q.grade<=3?'やってみよう　':'活動カード＋振り返り：')+q.activityPrompt.replace(/^活動[：:] */,'')):(q.topic==='eigo'?'補助活動：音声を聞き、声に出してまねしてから答えよう。':(q.topic==='kokugo'&&q.subtype==='kanji-choice'?'ノートに漢字を書いてから答えよう。':''));topicLabel=t.label;",
+            "q=this.cur();const t=T[q.topic];practicePrompt=q.activityPrompt?((q.grade<=3?'やってみよう　':'活動カード＋振り返り：')+q.activityPrompt.replace(/^活動[：:] */,'')):(q.topic==='eigo'?this.englishActivityCue(q):(q.topic==='kokugo'&&q.subtype==='kanji-choice'?'ノートに漢字を書いてから答えよう。':''));topicLabel=t.label;",
             StringComparison.Ordinal);
         markup = ReplaceRequired(
             markup,
             "topicLabel:topicLabel, topicChipStyle:",
-            "topicLabel:topicLabel, hasPracticePrompt:!!practicePrompt, practicePrompt:practicePrompt, topicChipStyle:",
+            "englishRead:sc==='quiz'&&q?this.englishQuestionReader(q):null, topicLabel:topicLabel, hasPracticePrompt:!!practicePrompt, practicePrompt:practicePrompt, topicChipStyle:",
             StringComparison.Ordinal);
         markup = ReplaceRequired(
             markup,
             "      </div>\n\n      <!-- NUMERIC -->",
-            "      </div>\n      <sc-if value=\"{{ hasPracticePrompt }}\" hint-placeholder-val=\"{{ false }}\"><div style=\"margin-top:10px; background:#eef5ff; border:2px solid #9bb7ef; border-radius:14px; padding:8px 14px; color:#274b8b; font-size:17px; font-weight:700;\">{{ practicePrompt }}</div></sc-if>\n\n      <!-- NUMERIC -->",
+            "      </div>\n      {{ englishRead }}\n      <sc-if value=\"{{ hasPracticePrompt }}\" hint-placeholder-val=\"{{ false }}\"><div style=\"margin-top:10px; background:#eef5ff; border:2px solid #9bb7ef; border-radius:14px; padding:8px 14px; color:#274b8b; font-size:17px; font-weight:700;\">{{ practicePrompt }}</div></sc-if>\n\n      <!-- NUMERIC -->",
             StringComparison.Ordinal);
 
         markup = markup.Replace(" onclick=", " role=\"button\" tabindex=\"0\" onclick=", StringComparison.Ordinal);

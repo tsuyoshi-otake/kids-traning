@@ -10,6 +10,8 @@ internal static partial class LearningMarkupPatcher
     if(!skill||!(grade>=1&&grade<=12))return null;
     const specific=grade<=6?this.primaryFoundation(q,skill,reason):this.secondaryFoundation(q,skill,reason);
     if(specific)return specific;
+    const prerequisite=this.adaptiveFoundation(q,grade,skill,reason);
+    if(prerequisite)return prerequisite;
     if(q.topic==='keyboard'){
       const key=String(q.answer||'').toLowerCase().match(/^[a-z]/)?.[0];
       if(!key)return null;
@@ -41,7 +43,7 @@ internal static partial class LearningMarkupPatcher
     if(s.unitPractice){
       const other=s.unitPractice.missed?.some(row=>row.q?.unitId===q.unitId&&
         row.q.prompt!==q.prompt&&this.practiceCode(row.q)===skill);
-      if(!other)return null;
+      if(!other&&s.unitPractice.repeatedGap!==q)return null;
     }else{
       if(!['target','mixed','exit','review'].includes(q.sessionRole))return null;
       const stat=this.curP()?.unitStats?.[q.unitId];

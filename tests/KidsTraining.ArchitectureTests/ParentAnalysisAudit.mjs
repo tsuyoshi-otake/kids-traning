@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 
 export function auditParentAnalysis(app) {
   auditParentUnitMastery(app.constructor);
+  auditAnswerTiming(app.constructor);
   const probe = new app.constructor();
   probe.props ||= {};
+  auditWeeklyAnalysis(probe);
   const timestamp = '2026-12-01T12:00:00Z';
   const events = [];
   for (let grade = 1; grade <= 12; grade++) {
@@ -67,6 +69,15 @@ export function auditParentAnalysis(app) {
       assert.equal(snapshot.history.at(-1).question.unitGrade, grade);
       assert.ok(probe.parentAnalysis(snapshot.history).rows.at(-1).title.startsWith('高校' + (grade-9) + '年'));
     }
+    const timed = { topic: 'add', grade: 1, unitGrade: 1, unitLabel: 'たし算', ans: 2 };
+    probe.setState({ screen: 'quiz', session: { idx: 0, rolePlan: ['target'], questions: [timed] } });
+    probe.restoreAnswerTiming(timed, 1250);
+    assert.equal(probe.saveLearningCheckpoint(true), true);
+    probe.restoreAnswerTiming(null);
+    assert.equal(probe.restoreLearningCheckpoint(), true);
+    probe.recordLearningHistory(probe.state.session.questions[0], 'independent', 1);
+    assert.equal(probe.historySnapshot().history.at(-1).answerMs, 1250);
+    probe.setState({ screen: 'start', session: null });
     probe.goParent();
     assert.equal(probe.renderVals().parentAnalysis, null);
     for (const digit of values.get('kt_parent_pin_v1')) probe.pinPress(digit);
@@ -76,6 +87,73 @@ export function auditParentAnalysis(app) {
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     else delete globalThis.localStorage;
+  }
+}
+
+function auditAnswerTiming(Component) {
+  const app = new Component();
+  app.props ||= {};
+  const q = {}, next = {};
+  app.setState({ screen: 'quiz', session: { idx: 0, questions: [q, next] } });
+  app.introLessonOpen = () => true;
+  app.syncAnswerTiming(true, false, 0);
+  app.introLessonOpen = () => false;
+  app.syncAnswerTiming(true, false, 1000);
+  app.syncAnswerTiming(false, false, 6000);
+  assert.equal(app.answerElapsedMs(q, 99000), 5000, 'example and background time must not count');
+  app.syncAnswerTiming(true, false, 100000);
+  app.syncAnswerTiming(true, true, 280000);
+  assert.equal(app.finishAnswerTiming(q, 281000), 126000, 'stop counting after two idle minutes');
+  assert.equal(app.finishAnswerTiming(q, 281001), undefined);
+  app.state.session.idx = 1;
+  app.syncAnswerTiming(true, false, 290000);
+  assert.equal(app.answerElapsedMs(next, 291000), 1000);
+  assert.equal(app.answerElapsedMs(q, 291000), undefined);
+  app.state.session.unitPractice = true;
+  app.syncAnswerTiming(true, false, 292000);
+  assert.equal(app.answerElapsedMs(next, 293000), undefined);
+}
+
+function auditWeeklyAnalysis(app) {
+  // Use local dates to cover the Monday and year boundaries in any time zone.
+  const actualNow = Date.now;
+  Date.now = () => new Date(2026, 0, 7, 12).getTime();
+  try {
+    const entry = (day, outcome, answerMs, label = '計算') => ({
+      timestamp: new Date(2026, 0, day).toISOString(),
+      question: { unitGrade: 8, unitLabel: label },
+      outcome, answerMs, diagnosis: 'calculation',
+    });
+    const latest = entry(5, 'independent', 60000);
+    const prior = entry(4, 'independent', 30000);
+    const { weekly } = app.parentAnalysis([
+      entry(-3, 'assisted', 60000), entry(-2, 'incorrect', 30000), prior,
+      latest, entry(6, 'assisted', 30000), entry(8, 'revealed', 60000),
+    ]);
+    assert.match(weekly.weeks[0].period, /今週.+1\/5〜1\/7/);
+    assert.match(weekly.weeks[1].period, /先週.+12\/29〜1\/4/);
+    assert.match(weekly.weeks[0].score, /自力正解 50%.+見直し後を含む正解 100%/);
+    assert.match(weekly.weeks[0].time, /1分30秒.+計測 2 \/ 2問/);
+    assert.match(weekly.comparison, /自力正解率 0ポイント.+正答率 ＋50ポイント.+解答時間 ＋30秒/);
+    const mixed = app.parentAnalysis([prior, latest, entry(6, 'assisted')]).weekly;
+    assert.match(mixed.weeks[0].time, /計測 1 \/ 2問/);
+    assert.doesNotMatch(mixed.comparison, /解答時間/);
+    const legacy = app.parentAnalysis([entry(6, 'incorrect'), entry(6, 'incorrect', -1)]).weekly;
+    assert.match(legacy.weeks[0].time, /未計測/);
+    assert.match(legacy.activity, /少数/);
+    assert.match(app.parentAnalysis([prior, ...Array(499).fill(latest)]).weekly.comparison, /直近500問/);
+    assert.match(app.parentAnalysis([]).weekly.activity, /通常学習/);
+
+    // A single miss and frequently practised units should not mask a repeated difficulty.
+    const concentration = app.parentAnalysis([
+      ...Array(90).fill(latest), ...Array(10).fill(entry(5, 'incorrect')),
+      entry(5, 'incorrect', 1000, '初めて'),
+      ...Array(4).fill(entry(5, 'incorrect', 1000, '方程式')), entry(6, 'independent', 1000, '方程式'),
+    ]);
+    assert.match(concentration.weekly.activity, /中学2年「方程式」で見直し 4問 \/ 5問.+週の前半.+途中の式/);
+    assert.match(concentration.rows[0].reason, /方程式で見直し 4問 \/ 5問/);
+  } finally {
+    Date.now = actualNow;
   }
 }
 
@@ -113,4 +191,18 @@ function auditParentUnitMastery(Component) {
   app.setState({ settings, profiles: [restored] });
   assert.equal(row(first.id).pctStr, '—');
   assert.equal(row(second.id).pctStr, measured);
+
+  const day = 86400000, now = Date.now(), at = now - 2 * day;
+  const stat = restored.unitStats[second.id];
+  Object.assign(stat, {
+    masteredAt: at, retentionStartedAt: at, retentionStep: 3, nextReviewAt: now + day,
+    spacedReviews: [{ skill: 'word', item: 'ab', stage: 2, step: 0, at, last: at, reason: 'input' }],
+  });
+  assert.ok(app.dueTopics(restored).includes(second.id));
+  assert.equal(row(second.id).status, '復習 ★', 'skill is due before the next unit review');
+  stat.spacedReviews[0].step = 1;
+  assert.ok(!app.dueTopics(restored).includes(second.id));
+  assert.equal(row(second.id).status, '定着 ★');
+  stat.nextReviewAt = now - day;
+  assert.equal(row(second.id).status, '復習 ★', 'unit is due before the next skill review');
 }

@@ -35,7 +35,7 @@ internal static partial class LearningMarkupPatcher
     const opened=active?.question===q,step=opened?active.step:0;
     // Typing an answer re-renders the quiz. Reuse the preview until the question changes.
     if(this._learningIntro?.question!==q)this._learningIntro={question:q,model:this.learningActivity(q,0)};
-    const model=step?this.learningActivity(q,step):this._learningIntro.model;
+    const model=step||opened&&q.topic==='dokkai'?this.learningActivity(q,step):this._learningIntro.model;
     if(!model)return null;
     const current=()=>this.state.screen==='quiz'&&this.state.session&&this.cur()===q&&this.state.learningTool===active;
     const go=next=>{

@@ -113,6 +113,14 @@ internal static partial class LearningMarkupPatcher
     this.writeDrillLog(log);
   }
   openDrillLog(){this.sfx('select');this.setState({screen:'drill-log',drillLogTab:'drill'});}
+  reviewDrillLogStage(run){
+    if(this.state.screen!=='drill-log'||this.state.drillLogTab!=='drill')return;
+    const course=this.drillCourse(run.course);
+    if(!course||run.stage>=this.drillStageCount(course))return;
+    if(!this.drillStageOpen(this.readDrillProgress()[course.id],run.stage))return;
+    this.sfx('select');
+    this.setState({screen:'drill-mode',drillCourseChoice:course.id,drillStageChoice:run.stage,drillPracticeChoice:true});
+  }
   closeDrillLog(){this.sfx('tap');this.setState({screen:'start'});}
   selectDrillLogTab(tab){this.sfx('tap');this.setState({drillLogTab:tab==='learning'?'learning':'drill'});}
   drillLogDate(at,withTime){
@@ -147,6 +155,9 @@ internal static partial class LearningMarkupPatcher
     if(sc==='start'){const n=this.readDrillLog().runs.length;drillLogEntryText=n?'とっくん '+n+'かい':'まだ ないよ';}
     if(sc==='drill-log'){
       const learningDays=this.learningLogDays(),tab=learningDays.length&&S.drillLogTab==='learning'?'learning':'drill';
+      // The short practice routine prioritises misses from the last completed
+      // run of each stage. Don't offer it on older rows it cannot reproduce.
+      const latest=new Set(),progress=tab==='drill'?this.readDrillProgress():null;
       const missedLine=list=>list.length?'まちがえた もんだい：'+list.join(' ／ '):'';
       const rows=tab==='learning'?learningDays.map(day=>({
         date:this.drillLogDate(day.at,false),badge:'がくしゅう',badgeStyle:'background:#ff8a3d;',
@@ -155,7 +166,12 @@ internal static partial class LearningMarkupPatcher
         style:'border-color:#f0e2c8;'
       })):this.readDrillLog().runs.slice().reverse().map(r=>{
         const c=this.drillCourse(r.course)||{},full=r.total>0&&r.perfect===r.total;
+        const key=r.course+'|'+r.stage;
+        const review=!latest.has(key)&&r.missed.length>0&&!!c.id&&r.stage<this.drillStageCount(c)&&
+          this.drillStageOpen(progress[c.id],r.stage);
+        latest.add(key);
         return {
+          review,onReview:()=>this.reviewDrillLogStage(r),
           date:this.drillLogDate(r.at,true),badge:c.badge||'とっくん',badgeStyle:'background:'+(c.color||'#ff8a3d')+';',
           title:(r.title||c.title||'')+' ステージ '+(r.stage+1),sub:[r.name,this.drillEvidenceLabel(r.evidence,r.total,r.mode)].filter(Boolean).join('・'),
           score:(r.evidence.text||r.evidence.guide?'あわせて ':full?'💯 ':'')+r.perfect+' / '+r.total,
@@ -212,6 +228,9 @@ internal static partial class LearningMarkupPatcher
               </div>
               <div class="kt-log-sub">{{ r.sub }}</div>
               <div class="kt-log-missed" style="{{ r.missedStyle }}">{{ r.missedText }}</div>
+              <sc-if value="{{ r.review }}" hint-placeholder-val="{{ false }}">
+                <button type="button" class="kt-log-practice" onclick="{{ r.onReview }}">にがてを さきに れんしゅう</button>
+              </sc-if>
             </div>
           </sc-for>
         </div>
@@ -245,6 +264,8 @@ internal static partial class LearningMarkupPatcher
   .kt-log-score{margin-left:auto;font-size:20px;font-weight:900;color:#3a3326;white-space:nowrap;}
   .kt-log-sub{font-size:14px;color:#6b5e45;}
   .kt-log-missed{font-size:15px;color:#b23b23;line-height:1.5;overflow-wrap:anywhere;}
+  .kt-log-practice{min-height:44px;border:2px solid #47818b;border-radius:12px;color:#164d57;background:#e9faf9;font:inherit;font-size:17px;font-weight:700;padding:8px 14px;cursor:pointer;}
+  .kt-log-practice:focus-visible{outline:3px solid #16548a;outline-offset:3px;}
 </style>
 """.TrimEnd('\r', '\n');
     }

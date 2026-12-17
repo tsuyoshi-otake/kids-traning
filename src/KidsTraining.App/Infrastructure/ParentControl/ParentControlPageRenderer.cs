@@ -83,6 +83,8 @@ internal static class ParentControlPageRenderer
     .analysis h3 { color: #225f50; margin: 0 0 6px; font-size: 18px; }
     .analysis p { margin: 0; }
     .analysis article { background: #eff8f3; margin-top: 12px; padding: 12px 16px; border-radius: var(--radius); }
+    .analysis .week { background: #eff6ff; margin: 10px 0; }
+    .analysis .next { background: #fff5dd; margin: 12px 0 18px; }
     .reset-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
     .reset-history { background: #8b5a21; font-size: 17px; min-height: 54px; padding: 12px 16px; }
     .reset-full { background: #b42318; font-size: 17px; min-height: 54px; padding: 12px 16px; }
@@ -139,7 +141,7 @@ internal static class ParentControlPageRenderer
       <label for="exportPassword">現在のパスワード
         <input id="exportPassword" inputmode="numeric" autocomplete="current-password" maxlength="4" type="password" aria-describedby="exportMessage">
       </label>
-      <button class="save-settings" id="showAnalysis" type="button" aria-controls="analysisPanel">学年別の結果を見る</button>
+      <button class="save-settings" id="showAnalysis" type="button" aria-controls="analysisPanel">週ごと・学年別の結果を見る</button>
       <button class="save" id="exportData" type="button">JSONをダウンロード</button>
       <div class="message" id="exportMessage" aria-live="polite"></div>
       <div id="analysisPanel" class="analysis" hidden>
@@ -398,7 +400,25 @@ internal static class ParentControlPageRenderer
         node.textContent = value;
         parent.appendChild(node);
       }
-      append(analysisResults, 'h3', summary.headline);
+      const weekly = summary.weekly;
+      append(analysisResults, 'h3', '週ごとの学習レポート');
+      for (const week of weekly.weeks) {
+        const article = document.createElement('article');
+        article.className = 'week';
+        append(article, 'h3', week.period);
+        append(article, 'strong', week.score);
+        append(article, 'p', week.time);
+        analysisResults.appendChild(article);
+      }
+      append(analysisResults, 'strong', weekly.comparison);
+      append(analysisResults, 'p', weekly.note);
+      const next = document.createElement('article');
+      next.className = 'next';
+      append(next, 'h3', '来週のおすすめ');
+      append(next, 'p', weekly.activity);
+      analysisResults.appendChild(next);
+      append(analysisResults, 'h3', '学年別の振り返り');
+      append(analysisResults, 'strong', summary.headline);
       append(analysisResults, 'p', summary.detail);
       for (const row of summary.rows) {
         const article = document.createElement('article');

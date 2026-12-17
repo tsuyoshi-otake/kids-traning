@@ -158,7 +158,7 @@ internal static class MobileDrillOnlyPatch
     {
         return """
 <style id="kt-mobile-drill-only">
-  .kt-mobile-hide{display:none!important;}
+  .kt-mobile-hide,.kt-study-start{display:none!important;}
   .kt-mobile-panel{width:100%;margin:0 auto;}
   .kt-mobile-panel .kt-hero-row{margin-top:0;}
   @media (max-width:700px){

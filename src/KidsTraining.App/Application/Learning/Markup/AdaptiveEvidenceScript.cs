@@ -1,0 +1,146 @@
+namespace KidsTraining.App.Application.Learning.Markup;
+
+internal static partial class LearningMarkupPatcher
+{
+    private const string AdaptiveEvidenceScript = """
+  evidenceSkillCheck(skill,calculate){
+    switch(skill){
+      case 'map-directions':
+      case 'prefecture-map':
+      case 'map-symbols':
+        return ['地図の向き','北が上の地図。左から右へ進むとどちらへ向かう？','東','西','北を向くと右が東、左が西。どの場所から進むかも見よう。'];
+      case 'map-distances':
+      case 'gis-overlays':
+        return ['地図と実際の長さ','地図で2cmが実際の80m。地図の1cmは？','40m','160m','2cm分を二つに等しく分けるよ。80÷2＝40mだね。'];
+      case 'reuse-recycling':
+      case 'waste-prevention':
+        return ['物の使い方','空きびんを洗ってまた使う。びんの形は？','そのまま','材料にもどす','そのまま使うことと、材料にもどして作り直すことを分けよう。'];
+      case 'disaster-support-roles':
+        return ['助け合い','市が町全体の計画を作った。中心になるのは？','市','一つの家庭','自分の家で行うこと、近所で助け合うこと、市などが行うことを区別しよう。'];
+      case 'read-timeline':
+      case 'timeline-evidence':
+        return ['年表の順','1900年と1920年。先に起きたのは？','1900年のこと','1920年のこと','二つの年を数の小さい順に並べると、古いほうから読めるよ。'];
+      case 'historical-sources':
+      case 'compare-past-records':
+      case 'photo-evidence':
+      case 'archaeological-evidence':
+        return ['資料の読み取り','古い写真に木の橋が写っている。写真だけで分かるのは？','橋の形','橋を作った理由','形は写真に見えるね。理由を知るには、当時の人の話や記録も調べよう。'];
+      case 'population-comparison':
+      case 'read-change':
+      case 'waste-change':
+      case 'compare-difference':
+      case 'change-in-counts':
+        return ['変化した分','店の数が9店から14店になった。増えた分を求める式は？','14−9','14＋9','今の数には初めの9店も入っているね。初めの分を引いてちがいを見るよ。'];
+      case 'trade-direction':
+        return ['輸出と輸入','日本が外国から買った品物は、日本に入る？','入る','出る','買う国には品物が入るので輸入。売る国から見ると輸出になるよ。'];
+      case 'budget-allocation':
+        return ['使える金額','合計100円のうち、30円は残す。使えるのは？','70円','130円','全部の金額から、先に残す分を引く。使う分と残す分をたすと合計にもどるよ。'];
+      case 'separation-of-powers':
+      case 'parliamentary-system':
+        return ['国の仕事','法律を作るのは？','国会','裁判所','国会は法律を作り、裁判所は法律に基づいて裁判を行うよ。'];
+      case 'popular-sovereignty':
+      case 'popular-participation':
+      case 'citizen-participation':
+        return ['代表を選ぶ','選挙で代表を選ぶとき、票を入れるのは？','有権者','裁判所だけ','国民が政治に参加する方法の一つが、選挙で代表を選ぶことだよ。'];
+      case 'supply-demand':
+      case 'market-mechanism':
+        return ['需要と供給','買いたい量が8個、売りたい量が5個。足りないのは？','3個','13個','需要が供給より多い。買いたい量から供給できる量を引くと不足分になる。'];
+      case 'population-balance':
+        return ['人口の移動','転入10人、転出6人。移動だけによる増減は？','4人増','4人減','入る人は加え、出る人は引く。出生と死亡による増減とは分ける。'];
+      case 'food-self-sufficiency':
+      case 'part-and-whole':
+      case 'geographic-rates':
+        return calculate?['割合の計算','20人のうち5人。全体の何％？','25％','5％','5÷20＝0.25。全体を100とすると25に当たるよ。']:
+          ['全体と部分','80人中12人が歩いてきた。割合のもとにするのは？','調べた80人','歩いた12人','調べた全員を100％とするよ。そのうち何人かを分けて考えよう。'];
+      case 'point-difference':
+      case 'relative-change':
+        return ['二つの割合の差','20％から30％になった。上がったのは何ポイント？','10ポイント','30ポイント','新しい割合と、割合の差を分けよう。30−20で10ポイントだよ。'];
+      case 'fair-comparison':
+      case 'controlled-test':
+      case 'other-causes':
+      case 'before-after':
+      case 'environment-outcomes':
+        return ['条件のちがい','朝は校庭、昼は教室で気温を測った。時刻だけのちがいが分かる？','分からない','分かる','時刻と場所の二つが変わっているね。同じ場所で時刻だけを変えてくらべよう。'];
+      case 'comparable-statistics':
+      case 'align-measures':
+      case 'unit-rate':
+      case 'per-farm-output':
+      case 'unit-cost':
+        return ['単位をそろえる','3日で12こ売れた。1日あたりの平均は？','4こ','36こ','3日分の合計を3で割るよ。1日分にすると日数がちがってもくらべられるね。'];
+      case 'multiple-responses':
+      case 'avoid-double-counting':
+        return ['重なり','赤と青を両方選んだ人は1人。色ごとの人数をたすと何人分？','2人分','1人分','赤で1回、青でも1回数えるよ。実際の人数を求めるときは重なりに気をつけよう。'];
+      case 'weighted-comparison':
+      case 'group-mean':
+        return ['人数のちがう集団','2人の平均は10点、8人の平均は20点。全員の平均に必要なのは？','全員の得点の合計','平均点の和だけ','各組の平均に人数を掛けると合計に戻る。二つの合計を足して全員の人数で割る。'];
+      case 'report-source':
+      case 'check-sources':
+      case 'verify-sources':
+      case 'source-comparison':
+      case 'information-source':
+      case 'current-source':
+      case 'information-date':
+        return ['情報のもと','「来月から休み」と書いたお知らせ。まず見るのは？','発表した日','紙の大きさ','同じ「来月」でも発表した月で変わるよ。いつ、だれが出した情報かを見よう。'];
+      case 'sampling-bias':
+      case 'sample-limits':
+      case 'limit-conclusion':
+      case 'target-audience':
+      case 'representative-sample':
+      case 'inquiry-defense':
+        return ['調べた人の範囲','図書室にいる人だけに聞いた。来ない人の声も入っている？','入っていない','入っている','だれに聞いたかで分かる範囲が決まるよ。来ない人の考えは別に調べよう。'];
+      case 'neutral-question':
+      case 'survey-question':
+        return ['質問の言い方','先に答えを決めつけていない聞き方は？','どう思いますか','よいと思いますよね','先に「よい」と言うと、ちがう意見を持つ人が答えにくくなるよ。'];
+      case 'interview-coding':
+        return ['複数の分類','「時間が短く、会場も遠い」を分類する。含まれる話題は？','時間と場所','時間だけ','一つの回答に異なる話題が含まれる。両方を残すなら分類の重複を認める。'];
+      case 'research-question':
+      case 'inquiry-question':
+      case 'testable-hypothesis':
+      case 'inquiry-indicator':
+        return ['調べられる問い','図書室の使われ方を数で調べたい。記録するのは？','一日ごとの利用者数','自分の感想だけ','知りたいことを、実際に数えたり測ったりできる形にしてみよう。'];
+      case 'inquiry-consent':
+      case 'sharing-permission':
+      case 'private-data':
+        return ['情報を公開する前に','友だちの顔が写った写真を公開したい。まずすることは？','本人の希望を聞く','先に公開する','どこでだれに見せるかを伝え、公開してよいか確かめてからにしよう。'];
+      case 'sensor-control':
+      case 'sensor-log':
+        return ['入力と出力','気温で画面の色を変える。先に調べるのは？','気温','画面の色','温度の値を読み、その値を条件とくらべてから色を決めるよ。'];
+      case 'condition-boundary':
+      case 'branch-boundary':
+      case 'boundary-tests':
+        return ['境目の値','「温度が20度以上」の条件に20度は入る？','入る','入らない','以上は同じ値をふくむ。「20度より高い」なら20度は入らないよ。'];
+      case 'data-size':
+        return ['ビットとバイト','16ビットをバイトに直す式は？','16÷8','16×8','1バイトは8ビット。8ビットのまとまりがいくつできるか数える。'];
+      case 'binary-values':
+        return ['2進数の位','2進数で一番右の位の重みは1。その左は？','2','10','左へ一つ進むと重みは2倍。右から1、2、4、8と並ぶ。'];
+      case 'array-index':
+        return ['配列の位置','添字が0から始まる配列の3番目の添字は？','2','3','最初の要素が0番。左から0、1、2と数える。'];
+      case 'trace-loop':
+      case 'function-trace':
+      case 'model-update':
+        return ['値の更新','xが2のとき、x←x＋3 を2回実行した。2回目の直前の値は？','5','8','最初は2。1回目で5、2回目で8になる。いつの値を読むか区別する。'];
+      case 'queue-simulation':
+        return ['待ち件数の下限','待ちは1件。新しい到着はなく最大3件処理できる。残りは？','0件','−2件','待っている数より多くは処理できない。毎回、引いた後の件数を0以上に保つ。'];
+      case 'resource-limit':
+        return ['切り上げと切り捨て','11人を定員4人の車で一度に運ぶ。必要な台数は？','3台','2台','2台で運べるのは8人。全員を乗せるには残りの3人にも1台必要になる。'];
+      case 'proposal-constraints':
+        return ['必須条件を確認','予算内で定員を満たす案を選ぶ。最安でも定員に足りない案は？','候補から外す','最安なので採用','最初に必須条件を満たす案だけを残し、その中で費用や効果を比較する。'];
+      case 'binary-search':
+        return ['探索の条件','中央の値との大小で候補の半分を除くためには？','値を順に並べる','順序は不要','大小が整列していれば、探す値を含まない側をまとめて除ける。'];
+      case 'data-cleaning':
+      case 'missing-reading':
+        return ['記録のない日','気温の記録がない日を0度としてよい？','よくない','よい','0度は測った結果を表す。記録がないことと、値が0であることを分けよう。'];
+      case 'evaluation-split':
+      case 'classification-metric':
+      case 'evaluation-metric':
+        return ['評価の条件','初めて見るデータでの性能を知るには？','学習に使わなかったデータで調べる','学習した例だけで調べる','覚えた例への正解と、新しい例への正解を分けて評価する。'];
+      case 'database-structure':
+      case 'relational-link':
+        return ['表の対応','同姓同名の生徒を別々に識別するには？','一人ずつ異なる番号','名前だけ','同じ値が複数ある列では一人を特定できない。他の表と結ぶときも共通の番号を使う。'];
+      case 'visual-scale':
+        return ['目盛りと変化','縦軸を途中から始めた棒グラフ。最初に確かめるのは？','目盛りの値','棒の色だけ','棒の見た目の長さと、数値の比が一致しないことがある。数値に戻って比べる。'];
+    }
+    return null;
+  }
+""";
+}

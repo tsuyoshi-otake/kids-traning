@@ -6,6 +6,8 @@ internal static partial class LearningMarkupPatcher
     // Add ambiguous words with their context/okurigana, never by changing a component kanji.
     private static string BuildFuriganaVocabularyScript() => """
   furiganaVocabulary(){return `
+""" + "\n" + StudioLessonVocabulary + "\n" + StudioExamVocabulary + "\n" + """
+4秒分=よんびょうぶん 5往復分=ごおうふくぶん 1往復分=いちおうふくぶん 不足分=ふそくぶん 有権者=ゆうけんしゃ 事件=じけん
 見当=けんとう 旗=はた 合奏=がっそう 片面=かためん 入場料=にゅうじょうりょう 予備=よび 豆電球=まめでんきゅう 方眼紙=ほうがんし 館長=かんちょう 獣医=じゅうい 票=ひょう 両手=りょうて
 加減法=かげんほう 平方数=へいほうすう
 何点=なんてん お話会=おはなしかい 配ります=くばります 肉=にく 色画用紙=いろがようし 何台=なんだい 何箱=なんばこ 花屋=はなや 放送係=ほうそうがかり

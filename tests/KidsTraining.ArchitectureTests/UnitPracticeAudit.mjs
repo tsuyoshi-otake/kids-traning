@@ -10,10 +10,15 @@ export function auditUnitPractice(source) {
   const profile = app.ensureLearningProfile({ name: 'テスト', grade: 6, stars: 17, xp: 85, mastery: {} });
   app.setState({ profiles: [profile], profileIdx: 0, screen: 'start', muted: true });
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
-  const writes = [];
+  const writes = [], storage = new Map();
+  const store = {
+    getItem: key => storage.get(key) ?? null,
+    setItem(key, value) { writes.push(key); storage.set(key, String(value)); },
+    removeItem(key) { writes.push(key); storage.delete(key); },
+  };
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
-    value: { getItem: () => null, setItem: key => writes.push(key), removeItem: key => writes.push(key) },
+    value: store,
   });
   try {
     const picker = () => app.renderVals().unitPicker;
@@ -37,6 +42,7 @@ export function auditUnitPractice(source) {
     assert.equal(app.state.unitChoice.grade, 6);
     const visited = new Set();
     const peerGrades = new Set();
+    const foundationPairs = [];
     const highSubjects = {
       math: '数学', japanese: '国語', science: '理科', english: '英語',
       social: '地理歴史・公民', technology: '情報', integrated: '総合的な探究',
@@ -99,8 +105,20 @@ export function auditUnitPractice(source) {
             }
             if (grade >= 10) assert.equal(skills.size, 0, 'no unseen skill peer for ' + id + ' level ' + run.stage);
             const unit = app.curriculumUnit(id);
-            if (unit.generatorKey === 'curriculum-bank' && skills.size) {
+            if (unit.generatorKey === 'curriculum-bank') {
               const pool = app.curriculumBankPool(unit, run.stage).map(item => app.genFor(id, profile, run.stage, item));
+              const pairs = new Map();
+              for (const q of pool) {
+                const skill = app.practiceSkill(q);
+                if (!skill) continue;
+                if (!pairs.has(skill)) pairs.set(skill, []);
+                pairs.get(skill).push(q);
+              }
+              for (const pair of pairs.values()) {
+                if (pair.length !== 2 || pair[0].prompt === pair[1].prompt) continue;
+                const q = pair[1], reason = app.practiceDiagnosis(q, 'assisted', { userAnswer: q.answer });
+                if (app.foundationCard(q, reason)) foundationPairs.push(pair);
+              }
               for (const skill of skills) {
                 const distinct = new Set(pool.filter(q => app.practiceSkill(q) === skill).map(q => app.unitPracticeKey(q)));
                 assert.ok(distinct.size <= 1, 'used every example of ' + skill + ' in ' + id + ' level ' + run.stage);
@@ -350,7 +368,14 @@ export function auditUnitPractice(source) {
     assert.equal(app.state.session, null);
     assert.ok(!app._autoAdvanceTimer);
 
+    const stats = app.unitReviewStats(profile);
+    for (const grade of grades) {
+      const math = items.find(unit => unit.grade === grade && unit.subjectId === 'math');
+      assert.ok(stats[math.id].attempts >= 2 && stats[math.id].independent >= 1, math.id);
+    }
     settings.topics = Object.fromEntries(items.map(item => [item.topicId, false]));
+    assert.deepEqual(app.unitReviewStats(profile), {});
+    assert.equal(app.openUnitReview(id), false);
     app.openUnitPicker(1, 'math', id);
     assert.equal(picker().empty, true);
     app.startUnitPractice(id, 1);
@@ -358,10 +383,158 @@ export function auditUnitPractice(source) {
     picker().back();
     assert.equal(app.state.screen, 'start');
     assert.equal(JSON.stringify(profile), original, 'unit practice changed mastery or rewards');
-    assert.deepEqual(writes, [], 'practice wrote persistent state');
+    assert.deepEqual([...new Set(writes)], ['kt_unit_review_v1'], 'practice leaked into daily or fixed-course storage');
+    assert.ok(foundationPairs.length > 0);
+    verifyReviewProgress(source, foundationPairs, storage, store);
   } finally {
     app.clearAutoAdvance();
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
     else delete globalThis.localStorage;
   }
+}
+
+function verifyReviewProgress(source, pairs, storage, store) {
+  const create = (name = '検査プロフィール甲', grade = 1) => {
+    const app = new source.constructor();
+    app.props ??= {};
+    app.state.settings = { ...app.defaultSettings(), topics: {}, preferSchoolGrade: true, schoolGrade: grade };
+    const profile = app.ensureLearningProfile({ name, grade, mastery: {}, stars: 2, xp: 5 });
+    app.setState({ profiles: [profile], profileIdx: 0, screen: 'start', muted: true });
+    return app;
+  };
+  const key = 'kt_unit_review_v1', day = 86400000;
+  const stats = app => app.unitReviewStats(app.curP());
+  const begin = (app, q) => {
+    const unit = app.curriculumUnit(q.unitId);
+    app.openUnitPicker(unit.grade, unit.subjectId, unit.id);
+    app.startUnitPractice(unit.id, q.difficulty, [q]);
+    assert.equal(app.cur(), q);
+  };
+  // These banks can supply only one prompt in the set and one on the
+  // variant button. A previous miss must travel across that boundary.
+  for (const [a, b] of pairs) {
+    storage.clear();
+    const app = create();
+    begin(app, a);
+    app.finishScoredQuestion(a, 1, {});
+    assert.equal(app.renderVals().foundation, null);
+    app.next();
+    app.renderVals().unitPicker.onPeers();
+    assert.equal(app.cur().prompt, b.prompt);
+    app.finishScoredQuestion(app.cur(), 1, {});
+    app.finishScoredQuestion(app.cur(), 1, {});
+    const check = app.renderVals().foundation;
+    assert.equal(check?.type, 'button', b.unitId + ' / ' + app.practiceSkill(b));
+    check.props.onClick();
+    const options = app.renderVals().foundation.children[2].children;
+    assert.equal(options.length, 2);
+    options[0].props.onClick();
+    assert.equal(stats(app)[b.unitId].attempts, 2);
+    app.next();
+    assert.equal(app.renderVals().unitPicker.review.pages.length, 1);
+    app.renderVals().unitPicker.onRetry();
+    app.finishScoredQuestion(app.cur(), 0, {});
+    assert.equal(app.renderVals().foundation, null);
+  }
+
+  const [first, peer] = pairs[0], id = first.unitId;
+  const clock = Date.now;
+  const clockStart = clock();
+  let now = clockStart;
+  Date.now = () => now;
+  try {
+    storage.clear();
+    const app = create();
+    assert.deepEqual(app.unitReviewStats(null), {});
+    storage.set(key, '{');
+    assert.deepEqual(stats(app), {});
+    begin(app, first);
+    app.finishScoredQuestion(first, 1, {});
+    app.quitQuiz(); // Leaving after a terminal answer must keep its review.
+    assert.deepEqual(stats(app)[id], { attempts: 1, independent: 0, dueAt: now, stage: first.difficulty });
+    const bytes = storage.get(key);
+    for (const text of [first.prompt, app.curP().name, '"answer"', '"choices"', '"explanation"']) {
+      assert.ok(!bytes.includes(text), 'sensitive detail in practice history: ' + text);
+    }
+    assert.deepEqual(stats(create('検査プロフィール乙')), {});
+    const after = create('検査プロフィール甲', 12);
+    after.renderVals().openUnits();
+    after.renderVals().unitPicker.progress.plan.onReview();
+    assert.equal(after.cur().prompt, peer.prompt);
+    after.finishScoredQuestion(after.cur(), 1, {});
+    assert.equal(after.renderVals().foundation?.type, 'button', 'restart did not retain the earlier gap');
+    after.next();
+    after.renderVals().unitPicker.onRetry();
+    after.finishScoredQuestion(after.cur(), 0, {});
+    after.next();
+    assert.equal(stats(after)[id].dueAt, now + day);
+    for (const [elapsed, expected] of [[0, 1], [1, 3], [3, 7], [7, null]]) {
+      now = clockStart + elapsed * day;
+      const restarted = create();
+      assert.ok(restarted.openUnitReview(id));
+      assert.equal(restarted.practiceCode(restarted.cur()), restarted.practiceCode(first));
+      restarted.finishScoredQuestion(restarted.cur(), 0, {});
+      restarted.next();
+      assert.equal(stats(restarted)[id].dueAt, expected === null ? null : clockStart + expected * day);
+    }
+
+    const anonymous = create('');
+    begin(anonymous, first);
+    anonymous.finishScoredQuestion(first, 1, {});
+    assert.equal(stats(create(''))[id].attempts, 1);
+    const before = stats(create())[id].attempts;
+    assert.ok(anonymous.applyLearningReset('history'));
+    assert.deepEqual(stats(create('')), {});
+    assert.equal(stats(create())[id].attempts, before);
+
+    // A failed write leaves a visible retry; saving twice cannot double-count.
+    const interrupted = create();
+    begin(interrupted, first);
+    const write = store.setItem;
+    store.setItem = () => { throw new Error('full'); };
+    interrupted.finishScoredQuestion(first, 1, {});
+    interrupted.next();
+    store.setItem = write;
+    const plan = interrupted.renderVals().unitPicker.progress;
+    assert.ok(plan.saveError);
+    assert.equal(stats(create())[id].attempts, before);
+    plan.onRetrySave();
+    plan.onRetrySave();
+    assert.equal(stats(create())[id].attempts, before + 1);
+    assert.equal(interrupted.renderVals().unitPicker.progress.saveError, '');
+    assert.ok(interrupted.applyLearningReset('full'));
+    assert.deepEqual(stats(create()), {});
+
+    for (let i = 0; i < 10; i++) {
+      const child = create('利用者' + i);
+      begin(child, first);
+      child.finishScoredQuestion(first, 0, {});
+    }
+    const saved = JSON.parse(storage.get(key));
+    assert.ok(saved.profiles.length <= 8);
+    assert.ok(saved.profiles.every(p => p.units.length <= 256 && p.units.every(u => u.checks.length <= 12)));
+    assert.deepEqual(stats(create('利用者0')), {});
+  } finally {
+    Date.now = clock;
+  }
+
+  // The fixed-course log should open existing short practice, preserving
+  // saved corrections, locks and results until a scored run is started.
+  storage.clear();
+  const course = create();
+  const run = { at: '2026-01-02T03:04:05Z', course: 'g2', stage: 0, missed: [{ q: '1 × 5', a: '5' }] };
+  storage.set('kt_drill_log_v1', JSON.stringify({ runs: [run, run] }));
+  const original = [...storage];
+  course.openUnitPicker();
+  course.renderVals().unitPicker.progress.onLog();
+  const rows = course.renderVals().drillLogView.rows;
+  assert.equal(rows[0].review, true);
+  assert.equal(rows[1].review, false);
+  rows[0].onReview();
+  assert.equal(course.state.screen, 'drill-mode');
+  assert.equal(course.renderVals().drillModeView.practicePressed, 'true');
+  course.renderVals().drillModeView.onSecond();
+  assert.equal(course.state.drill.practice[0].no, 5);
+  course.exitDrill();
+  assert.deepEqual([...storage], original);
 }

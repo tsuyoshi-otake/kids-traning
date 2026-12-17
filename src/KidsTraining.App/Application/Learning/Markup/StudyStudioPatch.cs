@@ -1,0 +1,151 @@
+namespace KidsTraining.App.Application.Learning.Markup;
+
+internal static partial class LearningMarkupPatcher
+{
+    private static string PatchStudyStudio(string markup)
+    {
+        var methods = string.Join("\n", StudyStudioScript, StudyPlanningScript, StudyPlanViewScript,
+            EnglishStudioScript, WritingStudioScript, DiscoveryStudioScript, ExamStudioScript,
+            ResponseStudioScript, PracticalStudioScript, AdaptiveCoachScript);
+        markup = ReplaceRequired(markup, "\n  learningView(){", "\n" + methods + "\n  learningView(){", StringComparison.Ordinal);
+        markup = ReplaceRequired(markup, "      isProfile:sc===",
+            "      studyEntry:sc==='start'?this.studyEntryView():null,studio:sc==='studio'?this.studioView():null,\n      isProfile:sc===",
+            StringComparison.Ordinal);
+        markup = ReplaceRequired(markup, "            <!-- とっくんモード -->",
+            """
+            <div class="kt-study-launch">{{ studyEntry }}</div>
+            <!-- とっくんモード -->
+""", StringComparison.Ordinal);
+        markup = ReplaceRequired(markup, "  <!-- ============ QUIZ ============ -->",
+            """
+  <sc-if value="{{ studio }}" hint-placeholder-val="{{ false }}">
+    <section class="kt-study-shell">{{ studio }}</section>
+  </sc-if>
+  <!-- ============ QUIZ ============ -->
+""", StringComparison.Ordinal);
+        markup = ReplaceRequired(markup, "componentDidUpdate(prevProps,prevState){",
+            "componentDidUpdate(prevProps,prevState){this.syncStudyStudio(prevState);", StringComparison.Ordinal);
+        markup = ReplaceRequired(markup, "componentWillUnmount(){",
+            "componentWillUnmount(){this.stopStudyMedia();", StringComparison.Ordinal);
+        return ReplaceRequired(markup, "</head>", StudyStudioStyle + "\n</head>", StringComparison.Ordinal);
+    }
+
+    private const string StudyStudioScript = """
+  studyModes(grade){
+    const young=grade<=3,secondary=grade>=7;
+    const modes={
+      plan:[young?'きょうの よてい':'今日の学習計画',young?'がっこうの つづき・にがて':'学校の進み具合・復習・試験日'],
+      response:[young?'じぶんで こたえる':'自分で答える',young?'かず・ことば・ならべかえ':'数値入力・穴埋め・並べ替え'],
+      writing:[young?'よむ・かく':'読解と作文',young?'よんで じぶんの ことばに':'文章を読み、根拠を示して書き直す'],
+      english:[young?'えいごを はなす':'英語を話す',young?'きく・まねする・くらべる':'会話・シャドーイング・録音の比較']
+    };
+    if(secondary)modes.exam=['時間を計って演習',grade===12?'共通テスト形式・資料の読み取り':grade===9?'高校入試形式・弱点の確認':'教科をまたいだ資料問題'];
+    else modes.discovery=[young?'うごかして まなぶ':'動かして学ぶ',young?'よそうして ためそう':'予想して、図や資料で確かめる'];
+    if(grade>=7&&grade<=9)modes.practical=['実技教科の試験対策','音楽・美術・保健体育・技術・家庭'];
+    return modes;
+  }
+  openStudio(mode='home',grade=this.effectiveGrade(this.curP())){
+    if(!['start','studio'].includes(this.state.screen))return;
+    if(!Number.isInteger(grade)||grade<1||grade>12)return;
+    if(mode!=='home'&&!Object.hasOwn(this.studyModes(grade),mode))return;
+    this.setState({screen:'studio',studioGrade:grade,studioMode:mode,studioData:{}});
+  }
+  setStudioData(data){
+    if(this.state.screen==='studio')this.setState({studioData:data});
+  }
+  closeStudio(){
+    if(this.state.screen!=='studio')return;
+    this.setState({screen:'start',studioData:null,studioMode:null,studioGrade:null});
+  }
+  syncStudyStudio(prev){
+    const s=this.state;
+    if(this._readingVoice&&!this.readingVoiceOpen())this.stopReadingVoice();
+    if(s.screen==='studio'&&(prev?.screen!=='studio'||prev.studioMode!==s.studioMode||prev.studioGrade!==s.studioGrade))
+      globalThis.window?.scrollTo?.(0,0);
+    if(prev?.screen!=='studio')return;
+    const leave=s.screen!=='studio'||prev.studioMode!==s.studioMode||prev.studioGrade!==s.studioGrade;
+    if(prev.studioMode==='english'&&(leave||s.muted&&!prev.muted))this.stopEnglishStudio();
+    if(prev.studioMode==='exam'&&leave)this.stopExamStudio();
+  }
+  stopStudyMedia(){
+    if(this._readingVoice)this.stopReadingVoice();
+    if(this.state.studioMode==='english')this.stopEnglishStudio();
+    if(this.state.studioMode==='exam')this.stopExamStudio();
+  }
+  studyEntryView(){
+    const e=React.createElement,g=this.effectiveGrade(this.curP()),young=g<=3;
+    const start=this.activeCurriculumGrade(this.curP());
+    return e('button',{className:'kt-study-entry',type:'button',onClick:()=>this.openStudio()},
+      e('strong',null,young?'きょうの よてい と まなびの へや':'学習計画と実践練習'),
+      e('span',null,young?'うごかす・かく・はなす  ›':g<=6?'図・作文・英会話  ›':'試験対策・記述・英会話  ›'),
+      start&&start!==g?e('small',{className:'kt-study-start'},this.gradeText(g,
+        '通常学習は'+this.schoolGradeName(start)+'から。ここでは'+this.schoolGradeName(g)+'を選べます。')):null);
+  }
+  studioView(){
+    const e=React.createElement,{studioMode:mode,studioGrade:g}=this.state;
+    const home=mode==='home',young=g<=3,labels=this.studyModes(g);
+    const button=(label,fn,props={})=>e('button',{type:'button',onClick:fn,...props},label);
+    let panel;
+    switch(mode){
+      case 'plan':panel=this.studyPlanView(g);break;
+      case 'writing':panel=this.writingStudioView(g);break;
+      case 'discovery':panel=this.discoveryStudioView(g);break;
+      case 'english':panel=this.englishStudioView(g);break;
+      case 'exam':panel=this.examStudioView(g);break;
+      case 'practical':panel=this.practicalStudioView(g);break;
+      case 'response':panel=this.responseStudioView(g);break;
+      default:panel=e(React.Fragment,null,
+        e('label',{className:'kt-study-field'},young?'がくねんを えらぶ':'練習する学年',
+          e('select',{value:String(g),onChange:event=>this.openStudio('home',Number(event.target.value))},
+            ...Array.from({length:12},(_,i)=>e('option',{key:i,value:String(i+1)},this.schoolGradeName(i+1))))),
+        this.studyDayView(g,true),
+        e('div',{className:'kt-study-tools'},...Object.entries(labels).map(([key,[label,description]])=>
+          button(e(React.Fragment,null,e('strong',null,label),e('span',null,description)),()=>this.openStudio(key,g),{key}))));
+    }
+    const heading=home?(young?'まなびの へや':'学習計画と実践練習'):labels[mode][0];
+    return e('div',{className:'kt-study-wrap',key:g+mode},
+      e('header',null,button(home?(young?'もどる':'ホーム'):(young?'もくじ':'一覧に戻る'),
+        ()=>home?this.closeStudio():this.openStudio('home',g),{className:'kt-mobile-back'}),
+        e('h1',null,heading),e('span',null,this.schoolGradeName(g))),
+      this._studyStorageError?e('p',{role:'alert'},'保存できませんでした。空き容量を確認してください。'):null,panel);
+  }
+""";
+
+    private const string StudyStudioStyle = """
+<style id="kt-study-studio">
+.kt-study-launch{flex:1 0 100%;min-width:0;max-width:100%}
+.kt-study-entry{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 16px;
+  width:100%;box-sizing:border-box;cursor:pointer;text-align:left;background:#155954;color:white;
+  padding:14px 20px;border:0;border-radius:15px;font:inherit;font-size:19px;line-height:1.5}
+.kt-study-entry span{font-size:16px;font-weight:600}
+.kt-study-entry .kt-study-start{flex-basis:100%;font-size:15px}
+.kt-study-shell{min-height:100dvh;box-sizing:border-box;padding:clamp(10px,3vw,32px);padding-bottom:82px;background:#f2f7fb;color:#193b54;
+  line-height:1.65;font-size:clamp(16px,1.6vw,19px);overflow-wrap:anywhere;text-align:left;user-select:text}
+.kt-study-wrap{margin:auto;width:min(100%,960px);display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.kt-study-wrap *{box-sizing:border-box;min-width:0}
+.kt-study-wrap>header{display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px}
+.kt-study-wrap>header h1{font-size:clamp(20px,3vw,30px);margin:0;flex:1 1 200px}
+.kt-study-wrap :is(button,select,input,textarea){max-width:100%;font:inherit;color:inherit;min-height:44px;padding:8px 12px;border:2px solid #b8cddd;border-radius:12px;background:#fff}
+.kt-study-wrap :is(input,textarea){user-select:text}
+.kt-study-wrap button{cursor:pointer;font-weight:700;line-height:1.55}
+.kt-study-wrap button:disabled{cursor:default;opacity:.6}
+.kt-study-wrap button:not(:disabled):hover{border-color:#06857e}
+.kt-study-wrap :focus-visible,.kt-study-entry:focus-visible{outline:3px solid #2271c1;outline-offset:2px}
+.kt-study-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:12px}
+.kt-study-tools button{text-align:left;display:grid;gap:5px;padding:18px;color:#135954;align-content:start}
+.kt-study-tools strong{font-size:1.12em}
+.kt-study-tools span{font-size:.92em;font-weight:500;color:#3e566b}
+.kt-study-field,.kt-study-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kt-study-panel{background:white;border:1px solid #ccdeea;border-radius:16px;padding:clamp(12px,2vw,23px);display:grid;gap:12px}
+.kt-study-panel :is(h2,h3,p){margin:0}
+.kt-study-panel h2{font-size:1.15em}
+.kt-study-panel .kt-study-main{color:white;background:#155954;border-color:#155954}
+.kt-study-task{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center;border-top:1px solid #deebef;padding:12px 0 0}
+.kt-study-task>div{flex:1 1 225px}
+.kt-study-task small{display:block;font-size:.9em;color:#37586c}
+.kt-study-config{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(216px,100%),1fr));gap:10px}
+.kt-study-config label{display:grid;gap:4px;font-weight:600}
+.kt-study-config select{width:100%}
+</style>
+""";
+}

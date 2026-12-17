@@ -41,6 +41,14 @@ import { auditEarlyReadingApplications } from './EarlyReadingApplicationsAudit.m
 import { auditHighSchoolPresentation } from './HighSchoolPresentationAudit.mjs';
 import { auditFoundation } from './FoundationAudit.mjs';
 import { auditApplications } from './ApplicationsAudit.mjs';
+import { auditStudyPlanning } from './StudyPlanningAudit.mjs';
+import { auditEnglishStudio } from './EnglishStudioAudit.mjs';
+import { auditWritingStudio } from './WritingStudioAudit.mjs';
+import { auditDiscoveryStudio } from './DiscoveryStudioAudit.mjs';
+import { auditPracticalStudio } from './PracticalStudioAudit.mjs';
+import { auditExamStudio } from './ExamStudioAudit.mjs';
+import { auditResponseStudio } from './ResponseStudioAudit.mjs';
+import { auditAdaptiveCoach } from './AdaptiveCoachAudit.mjs';
 import { auditDrillLanguages } from './DrillLanguageAudit.mjs';
 import { auditElementaryLearning } from './ElementaryLearningAudit.mjs';
 import { auditLearningActivities } from './LearningActivityAudit.mjs';
@@ -3705,14 +3713,15 @@ for (const check of [
   auditGeometryExtension, auditSpacedPractice, auditParentAnalysis, auditUnitPractice,
   auditDrillReflection, auditEnglishCoach, auditNumberCoach, auditLearningSound, auditRegularEncouragement, auditHighMathIllustration, auditHighSchool,
   auditEarlyMathRegression, auditEarlyLanguageRegression, auditUpperPrimaryRegression, auditJuniorRegression, auditSessionRecovery,
-  auditEarlyMathApplications, auditEarlyReadingApplications, auditHighSchoolPresentation, auditFoundation, auditApplications
+  auditEarlyMathApplications, auditEarlyReadingApplications, auditHighSchoolPresentation, auditFoundation, auditApplications,
+  auditStudyPlanning, auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach
 ]) {
   const instance = new app.constructor();
   instance.props = instance.props || {};
   instance.state.muted = true;
   drillStorage.clear();
   try {
-    check(instance);
+    await check(instance);
     observe(check.name);
   } catch (error) {
     violated(check.name, error.message, String(error.stack));

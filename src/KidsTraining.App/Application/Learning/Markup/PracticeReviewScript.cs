@@ -46,10 +46,8 @@ internal static partial class LearningMarkupPatcher
     if(topic==='div')return q.byGroup?'group':Number(q.n)%q.d?'remainder':'share';
     if(topic==='dokkai'){
       const task=text.split('もんだい：').pop();
-      if(/なぜ|わけ|どうして/.test(task))return 'reason';
-      if(/気もち|きもち/.test(task))return 'feeling';
-      if(/さき|あと|さいご|はじめ|じゅん/.test(task))return 'sequence';
-      if(/「そ|「こ[れの]/.test(task))return 'reference';
+      const skill=this.readingTaskSkill(task);
+      if(q.grade<=3||skill!=='read-details')return skill;
     }
     if(topic==='order'&&/\(.+\)/.test(text))return 'parentheses';
     if(q.grade<=3){
@@ -74,7 +72,6 @@ internal static partial class LearningMarkupPatcher
         if(/あわせて|ぜんぶで/.test(text))return 'total';
       }
       if(topic==='sub'&&/\d+\s*[-−]\s*\d+\s*[+−-]/.test(text))return 'two-steps';
-      if(topic==='dokkai')return 'read-details';
       if(topic==='bun'||topic==='goi'){
         if(/しゅご|主語/.test(text))return '主語';
         if(/じゅつご|述語/.test(text))return '述語';
@@ -109,10 +106,22 @@ internal static partial class LearningMarkupPatcher
     }
     return builders[scope.practiceOrder.pop()]();
   }
+  validFirstReason(code){
+    return ['conditions','calculation','input','concept','support'].includes(code)?code:'';
+  }
+  firstMissReason(q,answer){
+    // Store a coarse category only. The final answer and points still describe
+    // the terminal attempt. A later correction must not erase the earlier cue.
+    return this.validFirstReason(this.state.firstReason)||
+      this.practiceDiagnosis(q,'incorrect',{userAnswer:answer});
+  }
   practiceDiagnosis(q,outcome,meta){
     // Codes describe what to practise. A wrong choice alone cannot establish
     // why a child chose it, and assisted events often contain the final answer.
     if(!q||!['assisted','incorrect','revealed'].includes(outcome))return '';
+    const s=this.state,first=this.validFirstReason(s.firstReason);
+    if(first&&((s.screen==='quiz'&&s.session?.questions?.[s.session.idx]===q)||
+      (s.screen==='feedback'&&s.lastResult?.q===q)))return first;
     if(q.topic==='keyboard'||q.mode==='type')return 'input';
     if(outcome==='revealed')return 'concept';
     const text=String(q.prompt||''),response=String(meta?.userAnswer??'').trim();
@@ -122,6 +131,10 @@ internal static partial class LearningMarkupPatcher
       const amount=response.match(/^(\d+(?:\.\d+)?)(?:人|円|ページ|個|本|枚|冊|点|m|g)?$/)?.[1];
       if(amount&&response!==String(q.answer)&&text.match(/\d+(?:\.\d+)?/g)?.includes(amount))return 'conditions';
       return 'calculation';
+    }
+    if(outcome==='incorrect'&&response&&q.choices?.includes(response)&&response!==String(q.answer)){
+      const reason=this.adaptiveChoiceReason(q,response);
+      if(this.validFirstReason(reason))return reason;
     }
     const copiedNumber=outcome==='incorrect'&&response!==String(q.answer)&&
       (text.match(/\d+(?:\.\d+)?/g)||[]).includes(response);

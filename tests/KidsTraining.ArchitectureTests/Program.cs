@@ -997,12 +997,29 @@ internal static class Program
             "the secure-origin transition can discard or overwrite legacy learning progress");
         Assert(
             !trainingFormSource.Contains("CoreWebView2PermissionKind.Camera", StringComparison.Ordinal) &&
-            !trainingFormSource.Contains("PermissionRequested", StringComparison.Ordinal) &&
-            !html.Contains("getUserMedia(", StringComparison.Ordinal) &&
+            trainingFormSource.Contains("args.PermissionKind != CoreWebView2PermissionKind.Microphone", StringComparison.Ordinal) &&
+            trainingFormSource.Contains("args.State = CoreWebView2PermissionState.Deny", StringComparison.Ordinal) &&
+            trainingFormSource.Contains("args.SavesInProfile = false", StringComparison.Ordinal) &&
+            trainingFormSource.Contains("!args.IsUserInitiated", StringComparison.Ordinal) &&
+            trainingFormSource.Contains("string.Equals(core.Source, secureRuntimeUri", StringComparison.Ordinal) &&
+            trainingFormSource.Contains("consent == DialogResult.Yes", StringComparison.Ordinal) &&
+            html.Contains("getUserMedia({audio:true,video:false})", StringComparison.Ordinal) &&
             !html.Contains("FaceDetector", StringComparison.Ordinal) &&
             !html.Contains("attentionEnabled", StringComparison.Ordinal) &&
             !html.Contains("kt-attention-video", StringComparison.Ordinal),
-            "camera-based attention monitoring or its permission/UI hooks remain");
+            "media capture must require an explicit microphone grant on the trusted learning page, with no camera access");
+        var androidMain = Path.Combine(repositoryRoot, "android", "app", "src", "main");
+        var manifest = File.ReadAllText(Path.Combine(androidMain, "AndroidManifest.xml"));
+        var activity = File.ReadAllText(Path.Combine(androidMain, "java", "com", "kidstraining", "drill", "MainActivity.java"));
+        Assert(
+            manifest.Contains("android.permission.RECORD_AUDIO", StringComparison.Ordinal) &&
+            !manifest.Contains("android.permission.CAMERA", StringComparison.Ordinal) &&
+            activity.Contains("LEARNING_PAGE_URL.equals(webView.getUrl())", StringComparison.Ordinal) &&
+            activity.Contains("resources.length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resources[0])", StringComparison.Ordinal) &&
+            activity.Contains("trustedEnglishRecording(request)", StringComparison.Ordinal) &&
+            activity.Contains("finishRecordingRequest(false)", StringComparison.Ordinal) &&
+            activity.Contains("request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE})", StringComparison.Ordinal),
+            "Android must accept only the current packaged page's microphone request after confirmation");
         Assert(
             !trainingFormSource.Contains("CompletionBridgeScript", StringComparison.Ordinal) &&
             !trainingFormSource.Contains("document.body.innerText", StringComparison.Ordinal),

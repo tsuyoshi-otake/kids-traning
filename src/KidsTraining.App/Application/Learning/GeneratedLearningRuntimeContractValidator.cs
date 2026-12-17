@@ -185,8 +185,8 @@ internal static class GeneratedLearningRuntimeContractValidator
         ("speech-stop", "if(m){this.stopLearningCues();this.stopEnglishSpeech();this.stopDrillSpeech();}"),
         ("sound-effects", "toggleCues:()=>this.toggleLearningCues()"),
         ("speech-api", "SpeechSynthesisUtterance"),
-        ("speech-language", "utterance.lang='en-US'"),
-        ("speech-rate", "utterance.rate=.85"),
+        ("speech-language", "const tag=english?'en-US':'ja-JP'"),
+        ("speech-rate", "utterance.rate=slow?0.6:english?0.85:0.95"),
         ("speech-choice-state", "speakChoices:!!speak"),
         ("speech-button", "class=\"kt-speech-button\""),
         ("choice-button", "<button type=\"button\" class=\"kt-choice-button\""),
@@ -254,7 +254,7 @@ internal static class GeneratedLearningRuntimeContractValidator
         ("avatar-finish-action", "finishAvatar"),
         ("avatar-fallback-markup", "<div style=\"{{ avatarStyle }}\">{{ profileInitial }}</div>"),
         ("avatar-fallback-state", "profileInitial:p.name.charAt(0), avatarStyle"),
-        ("camera-media-api", "getUserMedia("),
+        ("camera-media-api", "video:true"),
         ("camera-face-detector", "FaceDetector"),
         ("camera-preview", "kt-attention-video"),
         ("camera-setting", "attentionEnabled"),
@@ -270,6 +270,15 @@ internal static class GeneratedLearningRuntimeContractValidator
         {
             failures.Add(new("runtime-empty", "The generated learning runtime is empty."));
             return failures;
+        }
+
+        // Exactly one entry point may ask for capture. It must request only audio.
+        const string microphone = "getUserMedia({audio:true,video:false})";
+        var capture = html.IndexOf(microphone, StringComparison.Ordinal);
+        if (capture < 0 || html.IndexOf("getUserMedia(", StringComparison.Ordinal) != capture ||
+            html.LastIndexOf("getUserMedia(", StringComparison.Ordinal) != capture)
+        {
+            failures.Add(new("microphone-only", "Expected one explicit audio-only capture request."));
         }
 
         foreach (var (code, marker) in RequiredMarkers)

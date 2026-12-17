@@ -328,6 +328,7 @@ internal sealed class TrainingForm : Form
             webView.Visible = false;
             var runtimePageName = Uri.EscapeDataString(Path.GetFileName(preparation.RuntimePagePath));
             var secureRuntimeUri = $"https://{LearningVirtualHostName}/{runtimePageName}";
+            ConfigureEnglishMicrophone(webView.CoreWebView2, secureRuntimeUri);
             string? legacyMigrationScriptId = null;
             var migrationPrepared = false;
 
@@ -424,6 +425,50 @@ internal sealed class TrainingForm : Form
             UpdateLogger.Error("Learning page preparation failed on the startup worker", exception);
             return LearningPagePreparationResult.Failed(exception.Message);
         }
+    }
+
+    private void ConfigureEnglishMicrophone(CoreWebView2 core, string secureRuntimeUri)
+    {
+        // PermissionRequested reports an origin. Check the loaded document as
+        // well so even the legacy storage migration page cannot record.
+        var checking = false;
+        core.PermissionRequested += async (_, args) =>
+        {
+            args.State = CoreWebView2PermissionState.Deny;
+            args.SavesInProfile = false;
+            if (args.PermissionKind != CoreWebView2PermissionKind.Microphone ||
+                !args.IsUserInitiated || checking || canExit || IsDisposed ||
+                !string.Equals(core.Source, secureRuntimeUri, StringComparison.Ordinal) ||
+                !Uri.TryCreate(args.Uri, UriKind.Absolute, out var origin) ||
+                !string.Equals(origin.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) ||
+                !string.Equals(origin.Host, LearningVirtualHostName, StringComparison.OrdinalIgnoreCase) ||
+                !origin.IsDefaultPort)
+            {
+                return;
+            }
+
+            // Leave the WebView2 event handler before displaying modal UI.
+            using var deferral = args.GetDeferral();
+            checking = true;
+            try
+            {
+                await Task.Yield();
+                if (canExit || IsDisposed || !Visible) return;
+                var consent = MessageBox.Show(this,
+                    "英語の練習で、今回だけマイクを使いますか？\n最長15秒です。録音は送信せず、練習を閉じると消えます。\n許可しなくても練習できます。",
+                    "保護者の方へ ・ 英語の録音", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                    MessageBoxDefaultButton.Button2);
+                if (consent == DialogResult.Yes && !canExit && !IsDisposed && Visible &&
+                    string.Equals(core.Source, secureRuntimeUri, StringComparison.Ordinal))
+                {
+                    args.State = CoreWebView2PermissionState.Allow;
+                }
+            }
+            finally
+            {
+                checking = false;
+            }
+        };
     }
 
     private void ConfigureWebView(CoreWebView2 core)
