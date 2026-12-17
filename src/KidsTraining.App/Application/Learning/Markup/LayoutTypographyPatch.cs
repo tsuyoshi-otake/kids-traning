@@ -19,7 +19,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "isPlainEq=modeNumeric;",
-            "isPlainEq=modeNumeric&&q.topic!=='story';",
+            "isPlainEq=modeNumeric&&q.topic!=='story'&&!/[=＝?？□]/.test(q.prompt);",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(

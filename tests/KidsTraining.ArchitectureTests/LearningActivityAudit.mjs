@@ -86,6 +86,32 @@ export function auditLearningActivities(Component, observe, violated) {
     assert.ok(lessons.size>=55, 'lesson variants: '+lessons.size);
   });
 
+  check('count one piece at a time from the requested edge without submitting', app => {
+    const p=profile(app,1),before=JSON.stringify(p);
+    for(const direction of ['ひだり','みぎ'])for(let position=1;position<=8;position++){
+      const q={grade:1,topic:'kazu',isOrder:true,oc:8,od:direction,op:position};
+      for(let step=0;step<=position;step++){
+        const model=app.learningActivity(q,step),cells=marks(model.visual,'data-counted');
+        const ordered=direction==='みぎ'?cells.reverse():cells;
+        assert.equal(ordered.length,8);
+        assert.deepEqual(ordered.map(c=>c.props['data-counted']),ordered.map((_,i)=>i<step));
+        assert.equal(ordered.findIndex(c=>c.props.fill==='#ffb64e'),position-1);
+        assert.equal(model.actions[0].disabled,step===position);
+        assert.equal(model.actions[1].disabled,step===0);
+      }
+    }
+    const coins={grade:2,topic:'money',isMoney:true,moneyPieces:[100,100,10,10,10]};
+    assert.match(app.learningActivity(coins,5).guide,/220えん と 10えん/);
+    assert.doesNotMatch(app.learningActivity(coins,5).guide,/230/);
+    const circles={grade:1,topic:'kazu',isCount:true,count:7};
+    const dots=marks(app.learningActivity(circles,6).visual,'data-counted');
+    assert.equal(dots.length,7);
+    assert.equal(dots.filter(c=>c.props['data-counted']).length,6);
+    assert.equal(dots[0].props.cx,dots[5].props.cx);
+    assert.equal(app.state.screen,'start');
+    assert.equal(JSON.stringify(p),before);
+  });
+
   check('punctuation trials put the selected symbol in the sentence without submitting it', app => {
     const text = tree=>Array.isArray(tree)?tree.map(text).join(''):tree?.type?
       (tree.type==='rt'?'':text(tree.children)):String(tree??'');

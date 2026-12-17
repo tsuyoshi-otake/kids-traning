@@ -7,6 +7,7 @@ using KidsTraining.App.Domain.Updates;
 using KidsTraining.App.Infrastructure.Lifecycle;
 using KidsTraining.App.Infrastructure.Learning;
 using KidsTraining.App.Infrastructure.ParentControl;
+using KidsTraining.App.Presentation.WinForms;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
@@ -37,6 +38,7 @@ internal static class Program
         Run("Arithmetic drill mode is selectable from the start screen", () => TestDrillModeMarkup(repositoryRoot));
         Run("Drill runs are logged and listed on the child's record screen", () => TestDrillRecordMarkup(repositoryRoot));
         Run("Sound toggle sits at the top right of every child screen", () => TestSoundToggleMarkup(repositoryRoot));
+        Run("Windows question speech distinguishes text, cancellation and unrelated messages", TestWindowsQuestionSpeech);
         Run("Learning hot paths retain bounded-work performance contracts", () => TestPerformanceContracts(repositoryRoot));
         Run("Generated learning algorithms keep bounded operation counts", () => TestAlgorithmPerformanceAudit(repositoryRoot));
         Run("Generated questions satisfy curriculum invariants", () => TestGeneratedQuestionAudit(repositoryRoot));
@@ -597,6 +599,21 @@ internal static class Program
             "the drill-only phone page hides the record screen entry");
     }
 
+    private static void TestWindowsQuestionSpeech()
+    {
+        const string prefix = "kidsTraining.read:";
+        Assert(WindowsQuestionSpeech.TryParse(prefix + "18:いま 9:30 です。", out var id, out var text)
+            && id == 18 && text == "いま 9:30 です。", "speech lost the time in a question");
+        Assert(WindowsQuestionSpeech.TryParse(prefix + "18:", out id, out text)
+            && id == 18 && text == "", "stop must address the original request");
+        foreach (var message in new[] { "kidsTraining.unlock", prefix, prefix + "-1:文", prefix + "1", prefix + "?:文" })
+            Assert(!WindowsQuestionSpeech.TryParse(message, out _, out _), "invalid speech request accepted");
+        using var speaker = new WindowsQuestionSpeech();
+        Assert(speaker.HandleAsync(1, "").GetAwaiter().GetResult() is null, "stale stop triggered a reply");
+        Assert(speaker.HandleAsync(2, new string('あ', 2049)).GetAwaiter().GetResult() is false,
+            "oversized speech request accepted");
+    }
+
     private static void TestSoundToggleMarkup(string repositoryRoot)
     {
         var (template, appDefinition) = ReadLearningSource(repositoryRoot);
@@ -958,6 +975,7 @@ internal static class Program
         var bootstrapSource = trainingFormSource[bootstrapStart..];
         Assert(
             bootstrapSource.Contains("window.__kidsTrainingHost = {", StringComparison.Ordinal) &&
+            bootstrapSource.Contains("nativeJapaneseSpeech: true", StringComparison.Ordinal) &&
             bootstrapSource.Contains("profileName: __PROFILE_NAME__", StringComparison.Ordinal) &&
             bootstrapSource.Contains("parentPin: __PARENT_PIN__", StringComparison.Ordinal) &&
             bootstrapSource.Contains("questionCount: __QUESTION_COUNT__", StringComparison.Ordinal) &&
@@ -1056,9 +1074,9 @@ internal static class Program
             html.Contains("answer:'封筒が 9枚 おおい'", StringComparison.Ordinal),
             "requested people or stationery story question is missing");
         Assert(
-            html.Contains("isPlainEq=modeNumeric&&q.topic!=='story';", StringComparison.Ordinal) &&
+            html.Contains("isPlainEq=modeNumeric&&q.topic!=='story'&&!/[=＝?？□]/.test(q.prompt);", StringComparison.Ordinal) &&
             html.Contains("""<sc-if value="{{ isPlainEq }}" hint-placeholder-val="{{ true }}"> = ?</sc-if>""", StringComparison.Ordinal),
-            "numeric story questions do not conditionally suppress the equation suffix");
+            "numeric stories and equations with blanks must suppress the equation suffix");
         Assert(
             html.Contains("it.t+'\\nもんだい： '+it.q", StringComparison.Ordinal) &&
             !html.Contains("it.t+'　◆　'+it.q", StringComparison.Ordinal),

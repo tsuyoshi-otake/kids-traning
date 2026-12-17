@@ -167,7 +167,7 @@ this._drillKeyHandler=e=>{
       if(choiceIndex>=0&&choiceIndex<choices.length){e.preventDefault();this.drillChoose(choices[choiceIndex]);}
       return;
     }
-    if(/^[0-9]$/.test(e.key)){e.preventDefault();this.drillPress(e.key);return;}
+    if(/^[0-9]$/.test(e.key)){e.preventDefault();this.releaseReaderFocus(e);this.drillPress(e.key);return;}
     if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();this.del();return;}
     if(e.key!=='Enter'||!this.state.input)return;
     e.preventDefault();this.drillSubmit();
@@ -754,37 +754,70 @@ this._drillKeyHandler=e=>{
     return line.replace(/\)\s*(?=[＋−×÷\-])/g,'かっことじ、').replace(/[()＋−×÷＝\-]/g,ch=>words[ch]).replace(/\s+/g,'');
   }
   drillSpeechEngine(){
-    // The Android drill app reads aloud through its TextToSpeech bridge (MainActivity.AndroidBridge);
-    // everywhere else the Web Speech API does, when it exists.
+    // Default backends. Windows also offers local Japanese speech for questions.
     try{if(typeof KtAndroid!=='undefined'&&KtAndroid&&typeof KtAndroid.speak==='function')return 'android';}catch(e){}
     return typeof window!=='undefined'&&window.speechSynthesis&&typeof SpeechSynthesisUtterance!=='undefined'?'web':'';
   }
-  drillSpeak(text,done,english=false,slow=false){
+  drillSpeak(text,done,english=false,slow=false,question=false){
     // Returns true when the reading started; done then runs once, when it ends or fails. A newer
     // reading or stopDrillSpeech retires the token, so a stale end never advances the drill.
     this.stopDrillSpeech();
-    const value=String(text||''),engine=value&&!this.state.muted?this.drillSpeechEngine():'';
+    const desktop=question&&!english&&typeof window!=='undefined'&&window.__kidsTrainingHost?.nativeJapaneseSpeech&&window.chrome?.webview;
+    const value=String(text||''),engine=value&&!this.state.muted?(desktop?'windows':this.drillSpeechEngine()):'';
     if(!engine)return false;
     const token=this._drillSpeechToken=(this._drillSpeechToken||0)+1,end=success=>{if(this._drillSpeechToken!==token||!this._drillSpeechActive)return;this._drillSpeechActive=false;this._drillSpeechFinish=null;if(typeof done==='function')done(success);};
     this._drillSpeechActive=true;this._drillSpeechFinish=done;
+    const web=()=>this.playWebSpeech(value,english,slow,question,end);
     try{
+      if(desktop)return this.playDesktopQuestion(desktop,token,value,end,web);
       if(engine==='android'){
         window.__ktDrillSpeechEnd=(id,success)=>{if(String(id)===String(token))end(success!==false);};
         const accepted=english?KtAndroid.speakEnglish(value,String(token),!!slow):
           typeof KtAndroid.speakJapanese==='function'?KtAndroid.speakJapanese(value,String(token),!!slow):KtAndroid.speak(value,String(token));
-        if(accepted!==true){this._drillSpeechActive=false;return false;}
-        return true;
-      }
+        if(accepted===true)return true;
+      }else if(web())return true;
+    }catch(e){ /* A missing or unavailable backend is a failed start. */ }
+    this._drillSpeechActive=false;
+    this._drillSpeechFinish=null;
+    return false;
+  }
+  playDesktopQuestion(desktop,token,value,end,web){
+    const prefix='kidsTraining.read:'+token+':';
+    const receive=event=>{
+      if(token!==this._drillSpeechToken||typeof event.data!=='string'||!event.data.startsWith(prefix))return;
+      desktop.removeEventListener('message',receive);
+      this._desktopSpeechStop=null;
+      if(event.data===prefix+'ok')end(true);
+      else if(!web())end(false);
+    };
+    desktop.addEventListener('message',receive);
+    this._desktopSpeechStop=()=>{
+      desktop.removeEventListener('message',receive);
+      desktop.postMessage(prefix);
+    };
+    try{desktop.postMessage(prefix+value);}
+    catch(e){receive({data:prefix+'error'});}
+    return true;
+  }
+  playWebSpeech(value,english,slow,question,end){
+    try{
+      if(!window.speechSynthesis||typeof SpeechSynthesisUtterance==='undefined')return false;
       const synth=window.speechSynthesis,voices=typeof synth.getVoices==='function'?(synth.getVoices()||[]):[];
       const tag=english?'en-US':'ja-JP',matches=voices.filter(v=>(english?/^en([-_]|$)/i:/^ja([-_]|$)/i).test(String(v&&v.lang||'')));
       const voice=matches.find(v=>v.localService&&v.lang===tag)||matches.find(v=>v.lang===tag)||matches[0];
       // Do not pronounce the question with a voice for another language.
-      if(voices.length&&!voice){this._drillSpeechActive=false;return false;}
+      if(voices.length&&!voice)return false;
       const utterance=new SpeechSynthesisUtterance(value);utterance.lang=voice?voice.lang:tag;if(voice)utterance.voice=voice;
-      utterance.rate=slow?0.6:english?0.85:0.95;utterance.onend=()=>end(true);utterance.onerror=()=>end(false);
+      // Some desktop engines report end within milliseconds without ever starting.
+      let started=false;
+      const requested=Date.now();
+      utterance.onstart=()=>{started=true;};
+      utterance.rate=slow?0.6:english?0.85:0.95;
+      utterance.onend=()=>end(!question||started||Date.now()-requested>=100);
+      utterance.onerror=()=>end(false);
       synth.speak(utterance);
       return true;
-    }catch(e){this._drillSpeechActive=false;return false;}
+    }catch(e){return false;}
   }
   stopDrillSpeech(){
     // A stopped reading counts as ended, so a pair waiting on it (muting mid-sentence) moves on
@@ -792,7 +825,8 @@ this._drillKeyHandler=e=>{
     if(!this._drillSpeechActive)return;
     const finish=this._drillSpeechFinish;this._drillSpeechFinish=null;
     this._drillSpeechActive=false;this._drillSpeechToken=(this._drillSpeechToken||0)+1;
-    try{if(this.drillSpeechEngine()==='android'){if(typeof KtAndroid.stopSpeaking==='function')KtAndroid.stopSpeaking();}else if(typeof window!=='undefined'&&window.speechSynthesis)window.speechSynthesis.cancel();}catch(e){}
+    const stopDesktop=this._desktopSpeechStop;this._desktopSpeechStop=null;
+    try{if(stopDesktop)stopDesktop();else if(this.drillSpeechEngine()==='android'){if(typeof KtAndroid.stopSpeaking==='function')KtAndroid.stopSpeaking();}else if(typeof window!=='undefined'&&window.speechSynthesis)window.speechSynthesis.cancel();}catch(e){}
     if(typeof finish==='function')finish(null);
   }
   drillHissanParts(d,q){return (d&&(d.id==='h2'||d.id==='h2n')&&q)?/^(\d+) (＋|−) (\d+)$/.exec(String(q.text)):null;}
@@ -996,6 +1030,7 @@ this._drillKeyHandler=e=>{
         context:dWriting&&dq&&dq.context?dq.context:'',showContext:!!(dWriting&&dq&&dq.context),
         voice:voice,language:course.format?'true':'false',showVoice:!!voice?.active,kind:d.id,letters:letters?this.drillLetterView(d,dq):null,showLetters:letters,
         prompt:voice?voice.prompt:dq?show(dq.text):'', ansBox:S.input||'?',
+        reader:this.drillPromptAction(d,baseQuestion),readError:!voice&&S.drillSound==='unavailable',
         showHissan:!!hissan, showPlainPrompt:!hissan, hissanLeft:hissan?hissan[1]:'',hissanOp:hissan?hissan[2]:'',hissanRight:hissan?hissan[3]:'',
         hissanAria:hissan?hissan[1]+' '+hissan[2]+' '+hissan[3]+' の筆算':'',showHissanInput:hissanColumns>0,
         hissanCells:hissanCells, hissanCellsAria:'こたえ '+(typed?typed.split('').reverse().join(''):'まだ ない'),
@@ -1166,7 +1201,7 @@ this._drillKeyHandler=e=>{
         <div class="kt-drill-body">
           <div class="kt-drill-stage" data-course="{{ drillView.kind }}" data-language="{{ drillView.language }}">
             <sc-if value="{{ drillView.showHissan }}" hint-placeholder-val="{{ false }}">
-              <div class="kt-drill-hissan" aria-label="{{ drillView.hissanAria }}">
+              <div class="kt-drill-hissan" aria-label="{{ drillView.hissanAria }}" data-read-prompt role="{{ drillView.reader.role }}" tabindex="{{ drillView.reader.tabIndex }}" title="{{ drillView.reader.title }}" onclick="{{ drillView.reader.onClick }}">
                 <div class="kt-drill-hissan-row"><span aria-hidden="true"></span><span>{{ drillView.hissanLeft }}</span></div>
                 <div class="kt-drill-hissan-row"><span>{{ drillView.hissanOp }}</span><span>{{ drillView.hissanRight }}</span></div>
                 <div class="kt-drill-hissan-rule" aria-hidden="true"></div>
@@ -1181,7 +1216,10 @@ this._drillKeyHandler=e=>{
               <div class="kt-drill-ask">{{ drillView.columnAsk }}</div>
             </sc-if>
             <sc-if value="{{ drillView.showPlainPrompt }}" hint-placeholder-val="{{ true }}">
-              <div class="kt-drill-prompt">{{ drillView.prompt }}</div>
+              <div class="kt-drill-prompt" data-read-prompt role="{{ drillView.reader.role }}" tabindex="{{ drillView.reader.tabIndex }}" title="{{ drillView.reader.title }}" onclick="{{ drillView.reader.onClick }}">{{ drillView.prompt }}</div>
+            </sc-if>
+            <sc-if value="{{ drillView.readError }}" hint-placeholder-val="{{ false }}">
+              <span role="status">おとが でないよ。もじで みてね。</span>
             </sc-if>
             <sc-if value="{{ drillView.showContext }}" hint-placeholder-val="{{ false }}">
               <div class="kt-drill-context">{{ drillView.context }}</div>

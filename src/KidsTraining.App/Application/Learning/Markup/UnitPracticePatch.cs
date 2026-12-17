@@ -13,7 +13,7 @@ internal static partial class LearningMarkupPatcher
             "\n" + UnitReviewProgressScript + "\n" + BuildUnitPracticeMethods() + "\n  renderVals(){", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "      isProfile:sc===",
             "      unitPicker:this.unitPracticeView(S), unitKeys:this.unitPracticeKeys(S), unitGarden:this.unitPracticeGarden(S),\n" +
-            "      unitSession:S.session?.unitPractice?'true':'false',unitBack:S.session?.unitPractice?'kt-drill-mode-back':'',\n" +
+            "      unitSession:S.session?.unitPractice?'true':'false',unitBack:S.session?.unitPractice?'kt-drill-mode-back':'',fromHome:!!S.session?.unitPractice?.fromHome,\n" +
             "      unitEntry:S.screen==='start'?this.unitPracticeEntry(p.grade):null,openUnits:()=>this.openUnitPicker(),\n      isProfile:sc===", StringComparison.Ordinal);
 
         // Keep the existing first-answer checks for each mode. Intercept terminal
@@ -40,7 +40,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, "activeSession:s?{attempt:",
             "activeSession:s&&!s.unitPractice?{attempt:", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "questionRoleLabel(q,s){",
-            "questionRoleLabel(q,s){if(s?.unitPractice)return q?.grade>=7?'単元別練習':'たんげん とっくん';", StringComparison.Ordinal);
+            "questionRoleLabel(q,s){if(s?.unitPractice)return s.unitPractice.fromHome?'おまかせ':q?.grade>=7?'単元別練習':'たんげん とっくん';", StringComparison.Ordinal);
         // The optional worked example counts as help for this item. Exploring a
         // diagram or replaying audio alone still allows an independent answer.
         markup = ReplaceRequired(markup, "if(show)this._introQuestions.add(q);",
@@ -67,7 +67,7 @@ internal static partial class LearningMarkupPatcher
             " class=\"kt-unit-meter\"><span style=\"{{ progressStyle }}\"></span>{{ unitGarden }}", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "aria-live=\"polite\" style=\"{{ feedbackBgStyle }}\">",
             """
-aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSession }}">
+aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSession }}" data-primary-practice="{{ fromHome }}">
       <sc-if value="{{ unitBack }}" hint-placeholder-val="{{ false }}">
         <div class="kt-unit-feedback-line">
           <button type="button" class="kt-drill-mode-back kt-unit-quit" onclick="{{ quitQuiz }}">✕ やめる</button>
@@ -110,7 +110,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     this.sfx('select');
     this.setState({screen:'unit-picker',unitChoice:{grade:g,subject:selected,id:chosen?.id},unitSummary:null});
   }
-  unitPracticeSet(unit,stage){
+  unitPracticeSet(unit,stage,size=5){
     // Never register these examples with the daily recency or review queues.
     // Some generated stages (e.g. soroban) have fewer than five different items.
     const items=unit.generatorKey==='curriculum-bank'?this.shuffle(this.curriculumBankPool(unit,stage)):null;
@@ -119,7 +119,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     // Keep an unseen example at the same level unless it is the only one.
     const reserved=items?new Map():null;
     const limit=items?items.length:20;
-    for(let i=0;i<limit&&questions.length<5;i++){
+    for(let i=0;i<limit&&questions.length<size;i++){
       const q=this.genFor(unit.id,p,stage,items?.[i]),key=this.unitPracticeKey(q);
       if(seen.has(key))continue;
       seen.add(key);
@@ -132,7 +132,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       questions.push(q);
     }
     if(reserved)for(const single of reserved.values()){
-      if(questions.length===5)break;
+      if(questions.length===size)break;
       if(single)questions.push(single);
     }
     return questions;
@@ -180,13 +180,13 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     const questions=retry?this.shuffle(retry.slice()):this.unitPracticeSet(unit,stage);
     this.beginUnitSet(unit,stage,questions,retry?this.state.unitSummary:null);
   }
-  beginUnitSet(unit,stage,questions,previous,example=false){
+  beginUnitSet(unit,stage,questions,previous,{example=false,fromHome=previous?.fromHome||false}={}){
     const id=unit.id;
     if(!questions.length||questions.some(q=>q.unitId!==id||q.difficulty!==stage))return;
     const seen=new Set(previous?.seen),prior=new Map(previous?.prior);
     for(const q of questions)seen.add(this.unitPracticeKey(q));
     const session={idx:0,attempt:1,rolePlan:questions.map(()=>'mixed'),questions:questions,
-      unitPractice:{id:id,stage:stage,missed:[],seen:seen,prior}};
+      unitPractice:{id:id,stage:stage,missed:[],seen:seen,prior,fromHome}};
     this.sfx('select');
     this.setState({...this.freshQ(),session:session,screen:'quiz',combo:0,answerCopy:null,lastResult:null,
       studioGrade:null,studioMode:null,studioData:null,
@@ -230,7 +230,9 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
   }
   leaveUnitPractice(){
     this.stopEnglishSpeech();
-    this.setState({...this.freshQ(),session:null,lastResult:null,combo:0,answerCopy:null,screen:'unit-picker'});
+    const home=this.state.session?.unitPractice?.fromHome||this.state.unitSummary?.fromHome;
+    this.setState({...this.freshQ(),session:null,lastResult:null,combo:0,answerCopy:null,unitSummary:null,
+      unitChoice:home?null:this.state.unitChoice,screen:home?'start':'unit-picker'});
   }
   unitReviewVisual(q){
     const diagram=this.workedDiagram(q);
@@ -283,9 +285,15 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     };
     const progress=this.unitReviewPresentation(unit,grade,onPage);
     wording.progress=progress;
-    const back=onPage(()=>{if(summary||unit)this.openUnitPicker(pick.grade,pick.subject);
+    if(summary?.fromHome){
+      wording.backLabel='← ホーム';
+      progress.plan=null;
+    }
+    const back=onPage(()=>{if(summary?.fromHome)this.leaveUnitPractice();
+      else if(summary||unit)this.openUnitPicker(pick.grade,pick.subject);
       else{this.sfx('select');this.setState({screen:'start',unitChoice:null});}});
-    if(summary)return {...wording,finished:true,title:secondary?'練習の結果':'れんしゅう できたね！',back:back,unit:this.gradeText(grade,unit.label),
+    if(summary)return {...wording,finished:true,title:secondary?'練習の結果':'れんしゅう できたね！',back:back,
+      unit:summary.fromHome?this.studyUnitLabel(unit):this.gradeText(grade,unit.label),
       scoreLabel:secondary?'初回に自力で正解':'ひとりで 1かいめに できた',
       score:(summary.total-summary.missed.length)+' / '+summary.total+(secondary?'問':'もん'),retry:summary.missed.length>0,
       review:this.unitPracticeReview(summary),hasPeers:summary.peers.length>0,
@@ -294,8 +302,8 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       peerLabel:secondary?'同じ考え方で別の問題に挑戦（'+summary.peers.length+'問）':'にた もんだいを ひとりで とく（'+summary.peers.length+'もん）',
       onPeers:onPage(()=>this.startUnitPractice(summary.id,summary.stage,summary.peers)),
       retryLabel:secondary?'振り返った '+summary.missed.length+'問を解き直す':'おなじ '+summary.missed.length+'もんを もういちど',
-      restartLabel:secondary?'同じレベルでもう一度':'おなじ レベルで もういちど',
-      selectLabel:secondary?'別の単元を選ぶ':'ほかの たんげんを えらぶ',
+      restartLabel:summary.fromHome?'':secondary?'同じレベルでもう一度':'おなじ レベルで もういちど',
+      selectLabel:summary.fromHome?'おしまい ・ ホームへ':secondary?'別の単元を選ぶ':'ほかの たんげんを えらぶ',
       onRetry:onPage(()=>this.startUnitPractice(summary.id,summary.stage,summary.missed.map(row=>row.q))),
       onRestart:onPage(()=>this.startUnitPractice(summary.id,summary.stage))};
     if(unit&&this.unitPracticeAvailable(unit))return {...wording,chooseLevel:true,title:secondary?'レベルを選ぶ':'レベルを えらぼう',unit:this.gradeText(grade,unit.label),back:back,
@@ -484,7 +492,9 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
               <button type="button" class="kt-unit-peer" onclick="{{ unitPicker.onPeers }}">{{ unitPicker.peerLabel }}</button>
             </sc-if>
           </sc-if>
-          <button type="button" onclick="{{ unitPicker.onRestart }}">{{ unitPicker.restartLabel }}</button>
+          <sc-if value="{{ unitPicker.restartLabel }}" hint-placeholder-val="{{ false }}">
+            <button type="button" onclick="{{ unitPicker.onRestart }}">{{ unitPicker.restartLabel }}</button>
+          </sc-if>
           <button type="button" onclick="{{ unitPicker.back }}">{{ unitPicker.selectLabel }}</button>
         </div>
       </sc-if>
@@ -553,6 +563,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
   .kt-unit-dots .target,.kt-unit-dots .round{background:#f2a03d;border-color:#aa650c;}
   .kt-unit-dots .round{border-radius:50%;}
   [data-unit-practice="true"] :is(.kt-feedback-xp,.kt-feedback-rewards){display:none!important;}
+  [data-primary-practice="true"] .kt-feedback-score{display:none!important;}
   [data-screen-label="出題"][data-unit-practice="true"] .kt-drill-mode-back{padding:0;}
   [data-unit-practice="true"] .kt-unit-quit{align-self:flex-start;justify-self:start;font-size:16px;min-height:40px;}
   .kt-unit-keys{display:flex;flex-direction:column;gap:6px;width:min(100%,580px);margin:8px auto;}

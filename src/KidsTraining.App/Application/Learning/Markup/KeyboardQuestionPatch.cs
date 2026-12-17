@@ -13,7 +13,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "componentDidMount(){this._keyActivate=e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button'){e.preventDefault();e.target.click();}};document.addEventListener('keydown',this._keyActivate);\n    let profiles=this.state.profiles;",
-            "componentDidMount(){this._keyActivate=e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button'){e.preventDefault();e.target.click();}};document.addEventListener('keydown',this._keyActivate);this._typeKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlKey||e.altKey||e.metaKey)return;if(!/^[a-zA-Z]$/.test(e.key))return;if(this.state.screen!=='quiz'||!this.state.session)return;const q=this.cur();if(!q||q.mode!=='type')return;e.preventDefault();this.typeKey(e.key);};document.addEventListener('keydown',this._typeKeyHandler);this._mathKeyHandler=e=>{if(e.target?.closest?.('.kt-tool-launch')&&e.key==='Enter'||e.repeat||e.isComposing||e.key==='Process'||e.ctrlKey||e.altKey||e.metaKey||this.state.screen!=='quiz'||!this.state.session)return;if(this.state.learningTool?.question===this.cur())return;const roleButton=!!(e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button');if(roleButton&&(e.key==='Enter'||e.key===' '))return;const q=this.cur(),written=q&&typeof this.writtenArithmeticPlan==='function'?this.writtenArithmeticPlan(q):null,hissan=q&&q.mode==='hissan-steps',numeric=q&&q.mode==='num';if(!written&&!hissan&&!numeric)return;if(/^[0-9]$/.test(e.key)||(e.key==='.'&&written&&written.steps[Number(this.state.waStep)||0]?.phase==='decimal-result')){e.preventDefault();this.press(e.key);return;}if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();this.del();return;}if(e.key!=='Enter'||!this.state.input)return;e.preventDefault();if(written)this.submitWrittenStep();else if(hissan)this.submitHissanStep();else this.submitNum();};document.addEventListener('keydown',this._mathKeyHandler);\n    let profiles=this.state.profiles;",
+            "componentDidMount(){this._keyActivate=e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button'){e.preventDefault();e.target.click();}};document.addEventListener('keydown',this._keyActivate);this._typeKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.ctrlKey||e.altKey||e.metaKey)return;if(!/^[a-zA-Z]$/.test(e.key))return;if(this.state.screen!=='quiz'||!this.state.session)return;const q=this.cur();if(!q||q.mode!=='type')return;e.preventDefault();this.typeKey(e.key);};document.addEventListener('keydown',this._typeKeyHandler);this._mathKeyHandler=e=>{if(e.target?.closest?.('.kt-tool-launch,.kt-primary-reader,.kt-lesson-open')&&e.key==='Enter'||e.repeat||e.isComposing||e.key==='Process'||e.ctrlKey||e.altKey||e.metaKey||this.state.screen!=='quiz'||!this.state.session)return;if(this.state.learningTool?.question===this.cur())return;const roleButton=!!(e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button');if(roleButton&&(e.key==='Enter'||e.key===' '))return;const q=this.cur(),written=q&&typeof this.writtenArithmeticPlan==='function'?this.writtenArithmeticPlan(q):null,hissan=q&&q.mode==='hissan-steps',numeric=q&&q.mode==='num';if(!written&&!hissan&&!numeric)return;if(/^[0-9]$/.test(e.key)||(e.key==='.'&&written&&written.steps[Number(this.state.waStep)||0]?.phase==='decimal-result')){e.preventDefault();this.releaseReaderFocus(e);this.press(e.key);return;}if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();this.del();return;}if(e.key!=='Enter'||!this.state.input)return;e.preventDefault();if(written)this.submitWrittenStep();else if(hissan)this.submitHissanStep();else this.submitNum();};document.addEventListener('keydown',this._mathKeyHandler);\n    let profiles=this.state.profiles;",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -36,8 +36,8 @@ internal static partial class LearningMarkupPatcher
 
         markup = ReplaceRequired(
             markup,
-            "modeNumeric=q.mode==='num';modeChoices=q.mode==='choices';modeHissan=q.mode==='hissan-steps';isPlainEq=modeNumeric&&q.topic!=='story';isClock=!!q.isClock;",
-            "modeNumeric=q.mode==='num';modeChoices=q.mode==='choices';modeHissan=q.mode==='hissan-steps';modeTyping=q.mode==='type';isPlainEq=modeNumeric&&q.topic!=='story';isClock=!!q.isClock;" + BuildKeyboardRenderScript(),
+            "isClock=!!q.isClock;",
+            "isClock=!!q.isClock;modeTyping=q.mode==='type';" + BuildKeyboardRenderScript(),
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -93,8 +93,10 @@ if(modeTyping){const canonical=String(q.answer||'').toLowerCase(),typed=String(S
       <!-- PHYSICAL KEYBOARD TYPING -->
       <sc-if value="{{ modeTyping }}" hint-placeholder-val="{{ false }}">
         <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; margin-top:8px;">
-          <div style="font-size:22px; color:#0f766e; font-weight:900;">キーボードで じゅんばんに うとう</div>
-          <div style="font-size:56px; line-height:1.2; font-weight:900; color:#3a3326; min-height:68px;">{{ typeKana }}</div>
+          <div data-read-prompt role="{{ primaryReader.role }}" tabindex="{{ primaryReader.tabIndex }}" title="{{ primaryReader.title }}" onclick="{{ primaryReader.onClick }}" style="text-align:center;">
+            <div style="font-size:22px; color:#0f766e; font-weight:900;">キーボードで じゅんばんに うとう</div>
+            <div style="font-size:56px; line-height:1.2; font-weight:900; color:#3a3326; min-height:68px;">{{ typeKana }}</div>
+          </div>
           <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
             <sc-for list="{{ typeSlots }}" as="slot" hint-placeholder-count="5"><div style="{{ slot.style }}">{{ slot.text }}</div></sc-for>
           </div>

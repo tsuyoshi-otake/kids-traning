@@ -24,6 +24,7 @@ internal sealed class TrainingForm : Form
     private static readonly TimeSpan NavigationRetryInitialDelay = TimeSpan.FromMilliseconds(125);
 
     private readonly WebView2 webView = new();
+    private readonly WindowsQuestionSpeech questionSpeech = new();
     private readonly System.Windows.Forms.Timer lockTimer = new();
     private readonly CancellationTokenSource initializationCancellation = new();
     private readonly ILearningPagePreparer learningPagePreparer;
@@ -310,7 +311,6 @@ internal sealed class TrainingForm : Form
                 options: environmentOptions);
             await webView.EnsureCoreWebView2Async(environment);
 
-            ConfigureWebView(webView.CoreWebView2);
             var preparation = await preparationTask.WaitAsync(cancellationToken);
             if (!preparation.IsSuccess || preparation.RuntimePagePath is null)
             {
@@ -328,6 +328,7 @@ internal sealed class TrainingForm : Form
             webView.Visible = false;
             var runtimePageName = Uri.EscapeDataString(Path.GetFileName(preparation.RuntimePagePath));
             var secureRuntimeUri = $"https://{LearningVirtualHostName}/{runtimePageName}";
+            ConfigureWebView(webView.CoreWebView2, secureRuntimeUri);
             ConfigureEnglishMicrophone(webView.CoreWebView2, secureRuntimeUri);
             string? legacyMigrationScriptId = null;
             var migrationPrepared = false;
@@ -471,7 +472,7 @@ internal sealed class TrainingForm : Form
         };
     }
 
-    private void ConfigureWebView(CoreWebView2 core)
+    private void ConfigureWebView(CoreWebView2 core, string secureRuntimeUri)
     {
         core.Settings.AreBrowserAcceleratorKeysEnabled = false;
         core.Settings.AreDefaultContextMenusEnabled = false;
@@ -482,9 +483,26 @@ internal sealed class TrainingForm : Form
         core.Settings.IsStatusBarEnabled = false;
         core.Settings.IsZoomControlEnabled = false;
 
+        core.NavigationStarting += (_, _) => questionSpeech.Stop();
         core.WebMessageReceived += async (_, args) =>
         {
             var message = args.TryGetWebMessageAsString();
+            if (WindowsQuestionSpeech.TryParse(message, out var id, out var text))
+            {
+                if (canExit || IsDisposed || args.Source != secureRuntimeUri || core.Source != secureRuntimeUri) return;
+                try
+                {
+                    var spoken = await questionSpeech.HandleAsync(id, text);
+                    if (spoken.HasValue && !canExit && !IsDisposed && core.Source == secureRuntimeUri)
+                        core.PostWebMessageAsString($"{WindowsQuestionSpeech.Prefix}{id}:{(spoken.Value ? "ok" : "error")}");
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+                {
+                    // If WebView2 has closed, the page's pending request is retired on navigation.
+                    questionSpeech.Stop();
+                }
+                return;
+            }
             if (string.Equals(message, UnlockMessage, StringComparison.Ordinal) ||
                 string.Equals(message, PauseMessage, StringComparison.Ordinal))
             {
@@ -586,6 +604,7 @@ internal sealed class TrainingForm : Form
         {
             // Also covers a failed Show() that never raises FormClosed.
             canExit = true;
+            questionSpeech.Dispose();
             lockTimer.Dispose();
             initializationCancellation.Cancel();
             initializationCancellation.Dispose();
@@ -861,6 +880,7 @@ internal sealed class TrainingForm : Form
             """
         (() => {
           window.__kidsTrainingHost = {
+            nativeJapaneseSpeech: true,
             profileName: __PROFILE_NAME__,
             parentPin: __PARENT_PIN__,
             questionCount: __QUESTION_COUNT__,

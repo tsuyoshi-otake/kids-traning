@@ -22,6 +22,40 @@ internal static partial class LearningMarkupPatcher
       ]
     });
 
+    if(q.isCount||q.isOrder||q.isMoney){
+      // Count in the same order as the question. The orange square is a
+      // stopping point, not necessarily the last cell on the screen.
+      const money=!!q.isMoney,order=!!q.isOrder,right=order&&q.od==='みぎ';
+      const n=money?q.moneyPieces.length:order?q.oc:q.count,limit=order?q.op:n;
+      const index=position(limit),columns=order?n:5,rows=Math.ceil(n/columns);
+      const dx=Math.min(76,416/columns),dy=Math.min(76,212/rows),r=Math.min(dx,dy)*.42;
+      for(let i=0;i<n;i++){
+        const rank=right?n-i:i+1,visited=rank<=index,here=rank===index;
+        const cx=220+(i%columns-(columns-1)/2)*dx,cy=120+(Math.floor(i/columns)-(rows-1)/2)*dy;
+        const fill=order?(rank===limit?'#ffb64e':'#dbeafe'):visited?'#a7e8d7':'#ffe0a1';
+        const props={fill,stroke:here?ink:visited?teal:'#9b896a',strokeWidth:here?5:2,'data-counted':visited};
+        if(order)draw('rect',{...props,x:cx-r,y:cy-r,width:r*2,height:r*2,rx:7});
+        else draw('circle',{...props,cx,cy,r});
+        if(money)label(cx,cy+8,q.moneyPieces[i],ink);
+        if(visited){
+          const y=money?cy-r+2:cy;
+          draw('path',{d:'M'+(cx-9)+' '+y+'l6 6 13 -14',fill:'none',stroke:teal,strokeWidth:5,strokeLinecap:'round'});
+        }
+      }
+      const finished=index===limit,back='1つ もどす';
+      if(money){
+        // Leave the current addition to the learner, including the last one.
+        const sum=q.moneyPieces.slice(0,Math.max(0,index-1)).reduce((a,b)=>a+b,0);
+        const guide=!index?'ひだりうえから、1まいずつ たそう。':
+          sum+'えん と '+q.moneyPieces[index-1]+'えん。'+(finished?'ぜんぶで いくら？':'あわせて いくら？');
+        return activity('おかねを かぞえよう',guide,'おかね。'+index+'まいに しるし。',index,limit,'1まい すすむ',back);
+      }
+      const guide=order?(finished?'オレンジで とまったね。なんばんめ だった？':
+        q.od+'から、オレンジまで ひとつずつ かぞえよう。'):
+        finished?'みんなに しるしが ついたね。いくつ あった？':'しるしが つくたびに、こえに だして かぞえよう。';
+      return activity(order?'なんばんめかな？':'いくつかな？',guide,
+        (order?q.od+'から ':'')+index+'こに しるし。',index,limit,'1つ すすむ',back);
+    }
     if(q.topic==='add'||q.topic==='sub'){
       const add=q.topic==='add',a=add?q.n1:q.a,b=add?q.n2:q.b;
       // Three-term and parenthesized questions may store a partial sum in n1 or n2.

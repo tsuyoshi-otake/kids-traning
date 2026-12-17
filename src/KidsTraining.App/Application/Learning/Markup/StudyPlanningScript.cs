@@ -86,11 +86,11 @@ internal static partial class LearningMarkupPatcher
     const id=q.unitId,plan=this.studyPlan();
     if(plan.targets[id]||plan.results[id])this.recordStudyResult(q.unitGrade||q.grade,id,q.difficulty,first,q.skill);
   }
-  studyRecommendations(grade){
+  studyRecommendations(grade,{sameGradeOnly=false}={}){
     const now=Date.now(),day=this.studyDay(),today=this.studyDateNumber(day),p=this.curP();
     const plan=this.studyPlan(),reviews=this.unitReviewStats(p),rows=[];
     for(const unit of this.curriculumCatalog()){
-      if(!this.unitPracticeAvailable(unit))continue;
+      if(sameGradeOnly&&unit.grade!==grade||!this.unitPracticeAvailable(unit))continue;
       const id=unit.id,t=plan.targets[id],practice=reviews[id],stat=p.unitStats?.[id];
       const results=plan.results[id]||[],last=results.at(-1);
       const overdue=!!practice?.dueAt&&practice.dueAt<=now;
@@ -117,6 +117,7 @@ internal static partial class LearningMarkupPatcher
         exam&&days<=3?'試験直前の確認':mockGap?'外部模試から確認したい範囲':need?'目標に向けた練習':done?'今日は練習済み':
         t?'学校で学んでいる範囲':practice?.attempts||stat?.attempts?'前に学んだ内容を確認':'初めての単元に挑戦';
       rows.push({id,unit,stage,days,exam,priority,rate,count,alone,reason,missed,due,done,target:t,
+        reviewLater:practice?.dueAt>now,
         review:overdue&&!t&&!missed,phase:exam?(days<=2?'直前確認':days<=7?'自力で演習':'要点と例題'):''});
     }
     rows.sort((a,b)=>b.priority-a.priority||a.unit.order-b.unit.order);
@@ -148,21 +149,37 @@ internal static partial class LearningMarkupPatcher
     }
     return week;
   }
+  studyQuestions(unit,stage,skill,limit=5){
+    if(!skill)return this.unitPracticeSet(unit,stage,limit);
+    const items=unit.questions.filter(item=>item.stage===stage&&item.skill===skill);
+    return this.shuffle(items).slice(0,Math.min(limit,Math.max(1,items.length-1))).map(item=>({
+      ...this.genFor(unit.id,this.curP(),stage,item),sessionRole:'mixed'}));
+  }
+  get primaryPracticeLimit(){return 3;}
+  startPrimaryPractice(row,p,grade){
+    const {unit,stage,target}=row;
+    if(this.state.screen!=='start'||this.curP()!==p||this.effectiveGrade(p)!==grade||unit.grade!==grade||
+      !this.unitPracticeAvailable(unit)||!this.unitStages(unit).includes(stage))return;
+    const record=row.due&&!target?this.unitReviewPage(p).profile.units.find(u=>u.id===unit.id):null;
+    const check=record?.checks[0];
+    const questions=check?.stage===stage&&check.dueAt<=Date.now()?this.unitReviewSet(unit,record,this.primaryPracticeLimit):
+      this.studyQuestions(unit,stage,target?.skill,this.primaryPracticeLimit);
+    if(!questions.length)return this.openUnitPicker(unit.grade,unit.subjectId,unit.id);
+    this.beginUnitSet(unit,stage,questions,null,{fromHome:true});
+  }
   openStudyUnit(id,stage,review=false,skill='',example=false){
     const unit=this.curriculumUnit(id);
     if(this.state.screen!=='studio'||!this.unitPracticeAvailable(unit))return false;
     stage=this.canonicalUnitStage(unit,stage);
-    const items=skill?unit.questions.filter(item=>item.stage===stage&&item.skill===skill):null;
-    if(items&&!items.length)return false;
     if(review){
+      if(skill&&!unit.questions.some(item=>item.stage===stage&&item.skill===skill))return false;
       this.setState({screen:'start',studioData:null,studioMode:null,studioGrade:null},()=>{
         if(!this.openUnitReview(id))this.openUnitPicker(unit.grade,unit.subjectId,id);
       });
     }else{
-      const questions=items?this.shuffle(items).slice(0,Math.min(5,Math.max(1,items.length-1))).map(item=>({
-        ...this.genFor(id,this.curP(),stage,item),sessionRole:'mixed'})):this.unitPracticeSet(unit,stage);
+      const questions=this.studyQuestions(unit,stage,skill);
       if(!questions.length)return false;
-      this.beginUnitSet(unit,stage,questions,null,example);
+      this.beginUnitSet(unit,stage,questions,null,{example});
     }
     return true;
   }

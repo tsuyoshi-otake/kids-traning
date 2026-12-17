@@ -16,7 +16,13 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "const total=this.total();\n    const prog=S.session?Math.round(S.session.idx/total*100):0;",
-            "const total=S.session&&Array.isArray(S.session.rolePlan)?S.session.rolePlan.length:this.total();\n    const questionMistakes=modeWrittenSteps?(S.waMistakes||0):modeNumeric?(S.numMiss||0):modeChoices?(S.choiceMiss||0):modeHissan?(S.hsMistakes||0):modeTyping?(S.typeMiss||0):0;\n    const attemptScore=this.formatScore(this.scoreForMistakes(questionMistakes));\n    const attemptNotice=questionMistakes>0?((modeChoices?(S.retryHint||this.upperRetryHint(q,questionMistakes)):'')+'あと '+(3-questionMistakes)+'かい・いま せいかいで '+attemptScore+'てん'):'';\n    const prog=S.session?Math.round(S.session.idx/total*100):0;",
+            """
+const total=S.session&&Array.isArray(S.session.rolePlan)?S.session.rolePlan.length:this.total();
+    const questionMistakes=modeWrittenSteps?(S.waMistakes||0):modeNumeric?(S.numMiss||0):modeChoices?(S.choiceMiss||0):modeHissan?(S.hsMistakes||0):modeTyping?(S.typeMiss||0):0;
+    const attemptNotice=questionMistakes>0?
+      (modeChoices?(S.retryHint||this.upperRetryHint(q,questionMistakes)):'')+this.remainingAttemptsLabel(questionMistakes):'';
+    const prog=S.session?Math.round(S.session.idx/total*100):0;
+""",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -76,6 +82,12 @@ internal static partial class LearningMarkupPatcher
 
     private static string BuildFractionalTypingScript() => """
 scoreForMistakes(misses){const n=Math.max(0,Math.min(3,Number(misses)||0));return n===0?1:(n===1?0.5:(n===2?0.25:0));}
+  remainingAttemptsLabel(mistakes){
+    const left=3-mistakes,practice=this.state.session?.unitPractice;
+    const score=this.formatScore(this.scoreForMistakes(mistakes));
+    if(this.highSchoolSurface())return '残り'+left+'回'+(practice?'':'・次の正解で'+score+'点');
+    return 'あと '+left+'かい'+(practice?.fromHome?'':'・いま せいかいで '+score+'てん');
+  }
   formatScore(value){const n=Math.max(0,Number(value)||0);return Number.isInteger(n)?String(n):n.toFixed(2).replace(/0+$/,'').replace(/\.$/,'');}
   currentQuestionToken(){const s=this.state.session;return s?String(s.attempt||1)+':'+String(s.idx||0):'';}
   claimQuestionTerminal(){const token=this.currentQuestionToken();if(!token||this._terminalQuestionToken===token)return false;this._terminalQuestionToken=token;return true;}

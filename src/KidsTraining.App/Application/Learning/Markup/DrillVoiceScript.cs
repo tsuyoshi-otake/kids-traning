@@ -19,6 +19,28 @@ internal static partial class LearningMarkupPatcher
     if(!q||!q.speech)return;
     this.drillPlayClip(q,extra||q.speech,q.kind!=='typing'||!!q.spokenAnswer,slow);
   }
+  drillPromptAction(d,q){
+    if(!q||d.done||d.echo||d.revealed||this.state.muted)return null;
+    // Read only the question. The answer echo owns its own playback and
+    // cursor. A tap from a previous card must never stop or replace it.
+    const playing=this.state.drillSound==='playing';
+    return {role:'button',tabIndex:0,title:playing?'とめる':'もんだいを きく',onClick:()=>{
+      if(this.state.screen!=='drill'||this.state.drill!==d||d.echo||d.revealed||
+        this.drillQuestion()!==q||this.state.muted)return;
+      if(this.state.drillSound==='playing'){
+        this.stopDrillSpeech();
+        this.setState({drillSound:''});
+        return;
+      }
+      if(q.speech){this.drillPlayPrompt(false);return;}
+      let text;
+      if(q.kind==='num')text=this.primarySpokenText(q,q.text);
+      if(q.kind==='japanese')text=this.primarySpokenText(q,q.text+'。'+q.ask);
+      if(q.kind==='pick')text=d.answerMode==='writing'?'あう かんじを えらぼう。':
+        (q.kanjiWord?'ことばの よみかた':this.drillReadingLabel(q))+'を えらぼう。';
+      if(text)this.drillPlayClip(q,text,false,false);
+    }};
+  }
   // Reading a completed answer has no effect on the listening evidence.
   drillPlayClip(q,text,english,slow,echo){
     if(!q||this.state.muted||this.state.screen!=='drill'||this.drillQuestion()!==q||
@@ -30,7 +52,7 @@ internal static partial class LearningMarkupPatcher
       if(!success&&!echo)this.drillSawText();
       this.setState({drillSound:success?'':'unavailable'});
     };
-    const started=this.drillSpeak(text,finish,english,slow);
+    const started=this.drillSpeak(text,finish,english,slow,!q.speech&&!echo);
     if(!started){finish(false);return;}
     if(!this._drillSpeechActive)return;
     this.setState({drillSound:'playing'});

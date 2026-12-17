@@ -42,6 +42,7 @@ import { auditHighSchoolPresentation } from './HighSchoolPresentationAudit.mjs';
 import { auditFoundation } from './FoundationAudit.mjs';
 import { auditApplications } from './ApplicationsAudit.mjs';
 import { auditStudyPlanning } from './StudyPlanningAudit.mjs';
+import { auditPrimaryPractice } from './PrimaryPracticeAudit.mjs';
 import { auditEnglishStudio } from './EnglishStudioAudit.mjs';
 import { auditWritingStudio } from './WritingStudioAudit.mjs';
 import { auditDiscoveryStudio } from './DiscoveryStudioAudit.mjs';
@@ -3714,7 +3715,7 @@ for (const check of [
   auditDrillReflection, auditEnglishCoach, auditNumberCoach, auditLearningSound, auditRegularEncouragement, auditHighMathIllustration, auditHighSchool,
   auditEarlyMathRegression, auditEarlyLanguageRegression, auditUpperPrimaryRegression, auditJuniorRegression, auditSessionRecovery,
   auditEarlyMathApplications, auditEarlyReadingApplications, auditHighSchoolPresentation, auditFoundation, auditApplications,
-  auditStudyPlanning, auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach
+  auditStudyPlanning, auditPrimaryPractice, auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach
 ]) {
   const instance = new app.constructor();
   instance.props = instance.props || {};

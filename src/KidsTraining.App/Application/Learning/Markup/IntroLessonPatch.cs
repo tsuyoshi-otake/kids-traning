@@ -71,8 +71,7 @@ internal static partial class LearningMarkupPatcher
     this.stopLessonVoice();
     const text=(example.voice||[example.prompt,example.why,example.result].join('。')).replace(/[。？！?!]+。/g,'。')
       .replace(/[＋+]/g,' たす ').replace(/[−－]/g,' ひく ').replace(/×/g,' かける ').replace(/÷/g,' わる ').replace(/＝/g,' は ');
-    const parts=(q.topic==='eigo'?text.split(/([A-Za-z]+(?:[’' -][A-Za-z]+)*[.!?]?)/):[text])
-      .map(value=>value.trim()).filter(value=>/[A-Za-z0-9一-龯ぁ-んァ-ン]/.test(value));
+    const parts=this.questionVoiceParts(q,text);
     const playback={timer:null};
     this._lessonVoice=playback;
     const finish=status=>{
@@ -86,7 +85,7 @@ internal static partial class LearningMarkupPatcher
       if(!value){finish('');return;}
       const read=this.drillSpeak(value,ok=>{
         if(ok)next();else finish(ok===null?'':'error');
-      },q.topic==='eigo'&&/^[A-Za-z]/.test(value));
+      },q.topic==='eigo'&&/^[A-Za-z]/.test(value),false,q.grade<=3);
       if(!read)finish('error');
     };
     this.setState({lessonVoiceStatus:'playing'});
@@ -100,9 +99,15 @@ internal static partial class LearningMarkupPatcher
     const sample=this.introLessonExample(unit,q),status=this.state.lessonVoiceStatus;
     const render=text=>this.gradeText(unit.grade,text);
     const flow=sample.flow.split('|').map((part,i)=>({text:render(part),arrow:i>0}));
+    const reader=unit.grade<=3&&!this.state.muted?{role:'button',tabIndex:0,
+      title:status==='playing'?'とめる':'れいを きく',onClick:()=>{
+        if(q!==this.introLessonQuestion()||!this.introLessonOpen())return;
+        if(this._lessonVoice){this.stopLessonVoice();this.setState({lessonVoiceStatus:''});}
+        else this.playLessonVoice(q,sample);
+      }}:null;
     return {
       open:true,available:false,title:render(unit.label),
-      prompt:render(sample.prompt),why:render(sample.why),
+      prompt:render(sample.prompt),reader,why:render(sample.why),
       result:render(sample.result),flow:flow,diagram:sample.diagram||null,
       hasDiagram:!!sample.diagram,onStart:()=>this.setIntroLesson(q,false),
       canListen:!this.state.muted,
@@ -123,7 +128,7 @@ internal static partial class LearningMarkupPatcher
       </div>
       <div class="kt-lesson-body">
         <div class="kt-lesson-topic">{{ introLesson.title }}</div>
-        <h2>{{ introLesson.prompt }}</h2>
+        <h2><span data-read-prompt role="{{ introLesson.reader.role }}" tabindex="{{ introLesson.reader.tabIndex }}" title="{{ introLesson.reader.title }}" onclick="{{ introLesson.reader.onClick }}">{{ introLesson.prompt }}</span></h2>
         <div class="kt-lesson-board">
           <sc-if value="{{ introLesson.hasDiagram }}" hint-placeholder-val="{{ false }}"><div class="kt-lesson-art">{{ introLesson.diagram }}</div></sc-if>
           <div class="kt-lesson-flow">

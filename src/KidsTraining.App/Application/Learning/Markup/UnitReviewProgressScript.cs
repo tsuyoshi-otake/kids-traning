@@ -130,11 +130,11 @@ internal static partial class LearningMarkupPatcher
     return stats;
   }
 
-  unitReviewSet(unit,record){
+  unitReviewSet(unit,record,limit=5){
     const stage=record.checks[0]?.stage??record.stage;
-    const focus=record.checks.filter(c=>c.stage===stage&&c.dueAt<=Date.now()).slice(0,5);
+    const focus=record.checks.filter(c=>c.stage===stage&&c.dueAt<=Date.now()).slice(0,limit);
     if(!focus.length&&record.checks.length)focus.push(record.checks[0]);
-    if(!focus.length)return this.unitPracticeSet(unit,stage);
+    if(!focus.length)return this.unitPracticeSet(unit,stage,limit);
     const p=this.curP(),selected=[],seen=new Set();
     const candidates=new Map(focus.map(c=>[c.skill,[]]));
     const collect=q=>{
@@ -156,7 +156,7 @@ internal static partial class LearningMarkupPatcher
       q.sessionRole='mixed';
       selected.push(q);
     }
-    return selected.length?selected:this.unitPracticeSet(unit,stage);
+    return selected.length?selected:this.unitPracticeSet(unit,stage,limit);
   }
   unitReviewPresentation(unit,grade,onPage){
     const page=this.unitReviewPage(this.curP()),now=Date.now(),secondary=grade>=7;

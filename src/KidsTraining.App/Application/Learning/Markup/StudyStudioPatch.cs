@@ -9,10 +9,12 @@ internal static partial class LearningMarkupPatcher
             ResponseStudioScript, PracticalStudioScript, AdaptiveCoachScript);
         markup = ReplaceRequired(markup, "\n  learningView(){", "\n" + methods + "\n  learningView(){", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "      isProfile:sc===",
+            "      primaryPractice:sc==='start'?this.primaryPracticeEntry():null,\n" +
             "      studyEntry:sc==='start'?this.studyEntryView():null,studio:sc==='studio'?this.studioView():null,\n      isProfile:sc===",
             StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "            <!-- とっくんモード -->",
             """
+            {{ primaryPractice }}
             <div class="kt-study-launch">{{ studyEntry }}</div>
             <!-- とっくんモード -->
 """, StringComparison.Ordinal);
@@ -113,6 +115,29 @@ internal static partial class LearningMarkupPatcher
 
     private const string StudyStudioStyle = """
 <style id="kt-study-studio">
+.kt-primary-practice{flex:1 0 100%;min-width:0;box-sizing:border-box;display:flex;align-items:center;gap:8px 18px;
+  justify-content:space-between;flex-wrap:wrap;padding:12px 18px;border:3px solid #65ac93;border-radius:20px;background:#e7faf0;
+  color:#164d42;box-shadow:0 4px #b3dccb;font:inherit;font-weight:800;text-align:left;line-height:1.45;cursor:pointer}
+.kt-primary-practice strong{display:block;font-size:clamp(20px,3vw,25px)}
+.kt-primary-practice small{font-size:16px}
+.kt-primary-practice b{border-radius:14px;padding:9px 15px;color:white;background:#096b58;font-size:19px;text-align:center}
+.kt-primary-practice:focus-visible{outline:4px solid #185b92;outline-offset:3px}
+.kt-primary-practice:active{box-shadow:none;transform:translateY(2px)}
+@media(max-width:520px){.kt-primary-practice b{flex:1 0 100%;box-sizing:border-box;font-size:17px;padding-inline:5px}}
+/* Keep the desktop mascot next to the greeting, even when the courses
+   below it span several screens. The drill-only layout has its own header. */
+@media(min-width:900px){
+  .kt-home-body:has(.kt-primary-practice):not(:has(.kt-mobile-panel)){
+    position:relative;width:min(100%,1000px);margin:12px auto 0;align-items:flex-start!important;
+    & > :first-child{position:absolute!important;left:0;top:3px;width:78px!important;height:78px!important}
+    & > :nth-child(2){width:100%;min-width:0}
+    & > :nth-child(2)>:first-child{padding-left:100px;font-size:36px!important;overflow-wrap:anywhere}
+    & > :nth-child(2)>:nth-child(2){padding-left:100px;font-size:21px!important}
+    & .kt-hero-row{margin-top:14px;gap:12px}
+    & :is(.kt-study-launch,.kt-unit-entry){flex:1 1 0;min-width:0}
+    & .kt-study-entry{height:100%}
+  }
+}
 .kt-study-launch{flex:1 0 100%;min-width:0;max-width:100%}
 .kt-study-entry{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px 16px;
   width:100%;box-sizing:border-box;cursor:pointer;text-align:left;background:#155954;color:white;

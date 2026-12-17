@@ -12,6 +12,21 @@ internal static partial class LearningMarkupPatcher
       筆算:'ひっさん',式の順序:'しきの じゅんじょ',かけ算:'かけざん',分数:'ぶんすう',わり算:'わりざん',
       社会:'しゃかい',理科:'りか',外国語:'がいこくご',総合:'そうごう'})[label]||label;
   }
+  primaryPracticeEntry(){
+    const p=this.curP(),grade=this.effectiveGrade(p);
+    if(![1,2,3].includes(grade))return null;
+    // The planner also offers overdue work from other years. Keep the
+    // shortcut in the year printed on the home screen.
+    const rows=this.studyRecommendations(grade,{sameGradeOnly:true});
+    const row=rows.find(r=>!r.reviewLater||r.due||r.missed||r.target)||rows[0];
+    if(!row)return null;
+    const e=React.createElement,unit=row.unit,subject=this.unitSubjectLabels(grade)[unit.subjectId];
+    const why=row.missed?'もういちど':row.due?'ふくしゅう':row.target?'がっこうの つづき':'おすすめ';
+    const label=this.studyUnitLabel(unit);
+    return e('button',{type:'button',className:'kt-primary-practice',onClick:()=>this.startPrimaryPractice(row,p,grade)},
+      e('span',null,e('small',null,grade+'ねん　'+(label===subject?'':subject+' ・ ')+why),e('strong',null,label)),
+      e('b',null,this.primaryPracticeLimit+'もんまで　やってみる ▶'));
+  }
   studyDayView(g,compact,all=this.studyRecommendations(g)){
     const e=React.createElement,young=g<=3;
     const rows=compact?all.slice(0,2):all.filter((r,i)=>i<3||r.missed||r.due||r.target);

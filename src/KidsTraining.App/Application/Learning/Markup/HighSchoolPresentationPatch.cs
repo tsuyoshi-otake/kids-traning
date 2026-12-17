@@ -25,10 +25,6 @@ internal static partial class LearningMarkupPatcher
 
         markup = markup[..start] + screens + markup[end..];
         markup = ReplaceRequired(markup, "  renderVals(){", HighSchoolView + "\n  learningView(){", StringComparison.Ordinal);
-        markup = ReplaceRequired(markup,
-            "'あと '+(3-questionMistakes)+'かい・いま せいかいで '+attemptScore+'てん'",
-            "(this.highSchoolSurface()?'残り'+(3-questionMistakes)+'回'+(S.session?.unitPractice?'':'・次の正解で'+attemptScore+'点'):'あと '+(3-questionMistakes)+'かい・いま せいかいで '+attemptScore+'てん')",
-            StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "const quiet=this._drillSpeechActive||",
             "const quiet=this.highSchoolSurface()||this._drillSpeechActive||", StringComparison.Ordinal);
         return ReplaceRequired(markup, "</head>", HighSchoolStyle + "\n</head>", StringComparison.Ordinal);

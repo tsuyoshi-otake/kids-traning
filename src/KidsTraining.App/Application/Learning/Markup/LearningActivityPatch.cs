@@ -7,10 +7,11 @@ internal static partial class LearningMarkupPatcher
         var scripts = string.Join("\n", LearningActivityScript, NumberActivityScript, ShapeActivityScript,
             PolygonActivityScript, GeometryOverlayScript,
             SolidActivityScript, FractionActivityScript, AreaActivityScript, DataActivityScript, ScienceActivityScript,
-            ReadingActivityScript, PunctuationScript, RetryGuidanceScript,
+            ReadingActivityScript, PrimaryPromptScript, PunctuationScript, RetryGuidanceScript,
             MathCoachScript, ElementaryMathCoachScript, LanguageCoachScript, InquiryCoachScript,
             EarlyMathCoachScript, EarlyEnglishCoachScript, ScienceCoachScript, ActivityCoachScript, SocialCoachScript);
         markup = ReplaceRequired(markup, "\n  renderVals(){", "\n" + scripts + "\n  renderVals(){", StringComparison.Ordinal);
+        markup = PatchPrimaryReader(markup);
         return ReplaceRequired(markup, "<style id=\"kt-data-figures\">", LearningActivityStyles + "\n<style id=\"kt-data-figures\">", StringComparison.Ordinal);
     }
 
@@ -26,6 +27,7 @@ internal static partial class LearningMarkupPatcher
     if(q.topic==='rika')return this.scienceActivity(q,step);
     if(['dokkai','bun','goi'].includes(q.topic))return this.readingActivity(q,step);
     if(q.topic==='chart')return this.dataActivity(q,step);
+    if(q.isCount||q.isOrder||q.isMoney)return this.numberActivity(q,step);
     if(q.topic==='frac'||q.topic==='kazu')return this.fractionActivity(q,step);
     if(['add','sub','mul','div'].includes(q.topic))return this.numberActivity(q,step);
     return null;
@@ -42,7 +44,8 @@ internal static partial class LearningMarkupPatcher
       if(!current()||!Number.isSafeInteger(next)||next<0||model.slider&&next>model.slider.max||next===step&&opened)return;
       this.setState({learningTool:{question:q,step:next}});
     };
-    const reading=['dokkai','bun','goi'].includes(q.topic),label=reading?'よんでみる':'うごかしてみる';
+    const reading=['dokkai','bun','goi'].includes(q.topic);
+    const label=reading?'よんでみる':q.isCount||q.isOrder||q.isMoney?'かぞえる':'うごかしてみる';
     const icon=e('svg',{viewBox:'0 0 24 24',width:22,height:22,'aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
       e('path',{d:reading?'M12 6Q7 2 2 5V19Q7 16 12 20Q17 16 22 19V5Q17 2 12 6V20':'M4 3H20Q22 3 22 5V19Q22 21 20 21H4Q2 21 2 19V5Q2 3 4 3M8 3V21M8 12H22'}),
       reading?null:e('circle',{cx:15,cy:8,r:2,fill:'currentColor'}));
@@ -81,6 +84,14 @@ internal static partial class LearningMarkupPatcher
 
     private const string LearningActivityStyles = """
 <style id="kt-learning-activities">
+  [data-read-prompt][role=button]{cursor:pointer;touch-action:manipulation;border-radius:10px;}
+  [data-read-prompt][role=button]:hover{background-color:#e5f4ff;}
+  [data-read-prompt][role=button]:focus-visible{outline:3px solid #23679f;outline-offset:2px;}
+  .kt-primary-reader{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;vertical-align:middle;}
+  .kt-question-metadata>.kt-primary-reader{padding:0!important;}
+  .kt-primary-reader .kt-speech-button{font:inherit;font-size:17px;font-weight:800;cursor:pointer;
+    border:2px solid #80afd9;background:#edf6ff;color:#16497c;border-radius:15px;padding:6px 12px;min-height:44px;}
+  .kt-primary-reader small{font-size:15px;color:#7c4000;white-space:normal;}
   .kt-tool-launch, .kt-tool button {
     display: inline-flex;
     justify-content: center;
@@ -161,6 +172,9 @@ internal static partial class LearningMarkupPatcher
   .kt-tool input[type=range] { display: block; margin: 4px auto 0; width: min(95%, 440px); min-height: 42px; accent-color: #067870; }
   .kt-tool-footer { padding-top: 12px; border-top: 2px solid #efe0c6; }
   @media (max-width: 640px) {
+    .kt-question-metadata:has(.kt-primary-reader) :is(.kt-lesson-open,.kt-speech-button,.kt-tool-launch){
+      min-height:44px;padding:6px 8px;font-size:16px;gap:4px;}
+    .kt-question-metadata:has(.kt-primary-reader) .kt-tool-launch svg{display:none;}
     .kt-tool { padding: 10px 10px 16px; font-size: 17px; }
     .kt-tool-launch, .kt-tool button:not([aria-label]) { font-size: 16px; padding: 7px 10px; min-height: 44px; }
     .kt-tool-actions, .kt-tool-footer { gap: 8px; }
