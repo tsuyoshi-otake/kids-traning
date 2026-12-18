@@ -95,16 +95,19 @@ export function auditPrimaryPractice(runtime) {
     assert.equal(a.state.screen,'feedback');
     assert.equal(a.state.lastResult.perfect,false);
     const feedback=reader(a);
+    assert.equal(a._primaryVoice,null);
     feedback.onClick();
     assert.equal(spoken.at(-1).text,a.primarySpokenText(a.cur(),a.cur().explanation));
     a.next();
     a.syncPrimaryVoice();
+    assert.equal(reader(a).title,'とめる');
+    assert.equal(spoken.at(-1).text,a.primaryPromptText(a.cur()));
     const before=spoken.length;
     listen.onClick();
     feedback.onClick();
     assert.equal(spoken.length,before);
-    reader(a).onClick();
     spoken.at(-1).end(true);
+    assert.equal(reader(a).title,'もんだいを きく');
     a.submit(a.cur().answer);
     assert.equal(a.state.lastResult.perfect,true);
     a.next();
@@ -238,6 +241,8 @@ export function auditPrimaryPractice(runtime) {
       assert.equal(spoken.length,count);
     }
     verifyWindowsSpeech(desktop);
+    store.clear();
+    verifyAutomaticReading(create(2));
   } finally {
     for(const app of instances){ app.stopPrimaryVoice(); app.clearDrillEcho(); app.stopDrillSpeech(); }
     Math.random=random;
@@ -267,6 +272,102 @@ function verifyDesktopSubmission(app) {
   keydown('Enter');
   assert.equal(app.state.screen,'feedback');
   assert.ok(app.state.lastResult.perfect);
+}
+
+function verifyAutomaticReading(app) {
+  const messages=[], events=new Map(), replies=new Set();
+  const add=(event,fn,capture)=>{if(!capture)events.set(event,fn);};
+  const remove=(event,fn)=>{if(events.get(event)===fn)events.delete(event);};
+  const bridge={
+    postMessage:data=>{if(/^kidsTraining\.read/.test(data))messages.push(data);},
+    addEventListener:(_,fn)=>replies.add(fn), removeEventListener:(_,fn)=>replies.delete(fn)
+  };
+  globalThis.window={__kidsTrainingHost:{nativeJapaneseSpeech:true},chrome:{webview:bridge},
+    addEventListener:add,removeEventListener:remove};
+  globalThis.document={hidden:false,hasFocus:()=>true,addEventListener:add,removeEventListener:remove};
+  // The desktop view commits before running a setState callback. Simulate
+  // those updates too, including the reader's own status updates.
+  app.setState=(patch,callback)=>{
+    const previous=app.state;
+    app.state={...previous,...patch};
+    app.componentDidUpdate(app.props,previous);
+    callback?.();
+  };
+  app.componentDidMount();
+  const prompt='10時45分 から 11時10分 まで 何分？';
+  const q={...app.genFor('math.g2.clock',app.curP(),2),prompt,answer:'25分',
+    mode:'choices',choices:['10分','20分','25分','35分'],sessionRole:'mixed'};
+  const show=item=>app.setState({...app.freshQ(),screen:'quiz',session:{idx:0,questions:[item],rolePlan:['mixed']}});
+  const reader=()=>app.renderVals().primaryReader;
+  try {
+    app.beginUnitSet(app.curriculumUnit(q.unitId),2,[q],null,{example:true});
+    assert.ok(app.introLessonOpen());
+    assert.equal(app.state.session.unitPractice.example,q);
+    assert.equal(messages.length,0);
+    app.setIntroLesson(q,false);
+    assert.equal(messages.length,1);
+    const prefix=messages[0].match(/^kidsTraining\.read:\d+:/)[0],first=[...replies][0];
+    assert.equal(messages[0],prefix+prompt);
+    assert.equal(reader().title,'とめる');
+    app.setState({});
+    events.get('focus')();
+    assert.equal(messages.length,1);
+    reader().onClick();
+    assert.equal(messages.at(-1),prefix);
+    assert.equal(messages.length,2);
+    reader().onClick();
+    first({data:prefix+'ok'});
+    assert.equal(reader().title,'とめる');
+    app.submit('10分');
+    assert.equal(app._primaryVoice,null);
+    assert.equal(messages.length,4);
+    app.submit('25分');
+    assert.equal(app.state.screen,'feedback');
+    assert.equal(messages.length,4);
+
+    window.__kidsTrainingHost.aiSpeech=true;
+    document.hidden=true;
+    show({...q});
+    assert.equal(messages.length,4);
+    document.hidden=false;
+    events.get('visibilitychange')();
+    assert.match(messages.at(-1),/^kidsTraining\.readAi:\d+:10時45分/);
+    events.get('blur')();
+    assert.match(messages.at(-1),/^kidsTraining\.readAi:\d+:$/);
+    events.get('focus')();
+    assert.equal(messages.length,6);
+    show({grade:2,topic:'add',mode:'num',prompt:'12 − 4 − 4',answer:'4'});
+    assert.match(messages.at(-1),/:12 ひく 4 ひく 4$/);
+    app.press('1');
+    assert.equal(app.state.input,'1');
+    assert.equal(app._primaryVoice,null);
+    app.setState({input:''});
+    assert.equal(messages.length,8);
+
+    show({...q,grade:4});
+    app.setState({muted:true});
+    show(q);
+    assert.equal(messages.length,8);
+    app.setState({muted:false,session:null,screen:'calib',calib:{idx:0,items:[{q},{q}],results:{}}});
+    const read=messages.at(-1);
+    assert.equal(messages.length,9);
+    [...replies][0]({data:read.slice(0,-prompt.length)+'ok'});
+    app.setState({});
+    assert.equal(messages.length,9);
+    app.calibAnswer(q.answer);
+    assert.equal(messages.length,10);
+    assert.equal(app.state.calib.idx,1);
+    const second=messages.at(-1);
+    [...replies][0]({data:second.slice(0,-prompt.length)+'error'});
+    assert.equal(app._primaryVoice.failed,true);
+    app.setState({});
+    assert.equal(messages.length,10);
+    app.playPrimaryVoice(q,'calib');
+    assert.equal(messages.length,11);
+  } finally { app.componentWillUnmount(); }
+  assert.equal(replies.size,0);
+  assert.equal(events.has('visibilitychange'),false);
+  assert.match(messages.at(-1),/^kidsTraining\.readAi:\d+:$/);
 }
 
 function verifyWindowsSpeech(app) {

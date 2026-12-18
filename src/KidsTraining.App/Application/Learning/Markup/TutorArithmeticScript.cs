@@ -3,12 +3,16 @@ namespace KidsTraining.App.Application.Learning.Markup;
 internal static partial class LearningMarkupPatcher
 {
     private const string TutorArithmeticScript = """
+  tutorExpression(q){
+    // q.a and q.b can combine two subtractions. The printed expression
+    // preserves their order in both current and historical questions.
+    if(q?.writtenArithmetic||q?.mode==='hissan-steps'||typeof q?.prompt!=='string'||q.prompt.length>1200)return null;
+    const source=q.prompt.normalize('NFKC').trim().replace(/[−–]/g,'-');
+    return source.match(/^(\d{1,2})\s*([+\-×÷])\s*(\d{1,2})(?:\s*([+\-])\s*(\d{1,2}))?(?:\s*=\s*\?)?$/);
+  }
   tutorArithmetic(q,variant=0){
-    // For a three-term question q.a and q.b may describe the combined
-    // subtraction. Only the printed expression preserves both operations.
-    const grade=Number(q?.grade),source=String(q?.prompt??'').normalize('NFKC').trim().replace(/[−–]/g,'-');
-    const match=source.match(/^(\d{1,2})\s*([+\-×÷])\s*(\d{1,2})(?:\s*([+\-])\s*(\d{1,2}))?(?:\s*=\s*\?)?$/);
-    if(!match||!Number.isInteger(grade)||grade<1||grade>6||q.writtenArithmetic||q.mode==='hissan-steps'||
+    const grade=Number(q?.grade),match=this.tutorExpression(q);
+    if(!match||!Number.isInteger(grade)||grade<1||grade>6||
        !Number.isInteger(variant)||variant<0||variant>3)return null;
     const [,first,op,second,last,third]=match,ops=last?[op,last]:[op];
     let nums=last?[+first,+second,+third]:[+first,+second];

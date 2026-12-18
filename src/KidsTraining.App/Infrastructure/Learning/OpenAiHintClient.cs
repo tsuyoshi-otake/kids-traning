@@ -52,6 +52,22 @@ internal sealed class OpenAiHintClient(IOpenAiSettingsStore settings, HttpClient
         今の問いの答えも元の問題の答えも言わず、類題や新しい問題は作らないでください。
         """;
 
+    // Select a fixed instruction locally. The model never receives the
+    // approach code or the learner data used to choose it.
+    private static string TeachingApproach(string? approach)
+    {
+        if (approach == null) return "";
+        const string guidance = "\n本人の今の質問を最優先してください。言い切り、過去の学習への言及、本人へのラベル付けは禁止です。\n";
+        return guidance + (approach switch
+        {
+            "brief" => "自分で考えられるよう、説明を足さず、notice と step はそれぞれ短い問いだけにしてください。",
+            "concrete" => "図を指す、丸を動かすなど、手元で試せる図の操作を一つだけ提案してください。",
+            "remainder" => "二度目に引くとき、元の数に戻さず残った分から動かすことに気づけるよう、どこから始めるか尋ねてください。",
+            "clue" => "文章から手がかりを一つ本人が探せるよう、どこを読み返せばよいか問いかけてください。",
+            _ => throw new ArgumentOutOfRangeException(nameof(approach))
+        });
+    }
+
     public OpenAiHintClient(IOpenAiSettingsStore settings) : this(settings, Transport) { }
 
     public OpenAiSettings? ReadSettings()
@@ -98,10 +114,14 @@ internal sealed class OpenAiHintClient(IOpenAiSettingsStore settings, HttpClient
                 store = false,
                 reasoning = new { effort = "low" },
                 max_output_tokens = 1024,
-                instructions = tutor == null ? Instructions : Instructions + TutorInstructions,
+                instructions = tutor == null ? Instructions : Instructions + TutorInstructions + TeachingApproach(tutor.Approach),
                 input = tutor == null
                     ? JsonSerializer.Serialize(new { grade, prompt, question }, InputJson)
-                    : JsonSerializer.Serialize(new { grade, prompt, question, tutor }, InputJson),
+                    : JsonSerializer.Serialize(new
+                    {
+                        grade, prompt, question,
+                        tutor = new { tutor.Index, tutor.Count, tutor.Task, tutor.Previous }
+                    }, InputJson),
                 text = new
                 {
                     format = new

@@ -36,6 +36,11 @@ internal static partial class LearningMarkupPatcher
   offerIntroLesson(p,s,q){
     const stat=p.unitStats?.[q.unitId];
     if(s.unitPractice||!stat||stat.attempts||stat.retentionStartedAt||stat.masteredAt||!['mixed','target'].includes(q.sessionRole))return;
+    this.markIntroLesson(q);
+  }
+  markIntroLesson(q,practice){
+    // A worked example counts as help in unit practice. Audio alone does not.
+    if(practice)practice.example=q;
     // Object identity deliberately does not survive checkpoint serialization.
     // A restored question resumes directly with the same partial answer.
     if(!this._introQuestions)this._introQuestions=new WeakSet();
@@ -55,8 +60,7 @@ internal static partial class LearningMarkupPatcher
     if(!q||q!==this.introLessonQuestion())return;
     this.stopEnglishSpeech();
     this.stopLessonVoice();
-    if(!this._introQuestions)this._introQuestions=new WeakSet();
-    if(show)this._introQuestions.add(q);else this._introQuestions.delete(q);
+    if(show)this.markIntroLesson(q,this.state.session?.unitPractice);else this._introQuestions?.delete(q);
     this.setState({lessonVoiceStatus:''});
   }
   stopLessonVoice(){

@@ -41,11 +41,6 @@ internal static partial class LearningMarkupPatcher
             "activeSession:s&&!s.unitPractice?{attempt:", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "questionRoleLabel(q,s){",
             "questionRoleLabel(q,s){if(s?.unitPractice)return s.unitPractice.fromHome?'おまかせ':q?.grade>=7?'単元別練習':'たんげん とっくん';", StringComparison.Ordinal);
-        // The optional worked example counts as help for this item. Exploring a
-        // diagram or replaying audio alone still allows an independent answer.
-        markup = ReplaceRequired(markup, "if(show)this._introQuestions.add(q);",
-            "if(show&&this.state.session?.unitPractice)this.state.session.unitPractice.example=q;if(show)this._introQuestions.add(q);",
-            StringComparison.Ordinal);
 
         markup = ReplaceRequired(markup, "            <!-- とっくんモード -->",
             """
@@ -188,10 +183,12 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     const session={idx:0,attempt:1,rolePlan:questions.map(()=>'mixed'),questions:questions,
       unitPractice:{id:id,stage:stage,missed:[],seen:seen,prior,fromHome}};
     this.sfx('select');
+    // The reader runs when the view commits, before a setState callback.
+    // An example must already cover the first question at that point.
+    if(example)this.markIntroLesson(questions[0],session.unitPractice);
     this.setState({...this.freshQ(),session:session,screen:'quiz',combo:0,answerCopy:null,lastResult:null,
       studioGrade:null,studioMode:null,studioData:null,
-      unitChoice:{grade:unit.grade,subject:unit.subjectId,id},unitSummary:null},
-      ()=>{if(example&&this.state.session===session)this.setIntroLesson(questions[0],true);});
+      unitChoice:{grade:unit.grade,subject:unit.subjectId,id},unitSummary:null,lessonVoiceStatus:''});
   }
   finishUnitItem(q,misses,outcome,answer,options){
     const s=this.state.session;

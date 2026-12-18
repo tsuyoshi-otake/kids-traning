@@ -113,21 +113,49 @@ internal static class LearningHintTests
                 data.GetProperty("question").GetString() == edited, "The confirmed wording must reach the model verbatim.");
         }
         var turn = new TutorTurn(2, 2, "のこりから、もう 4こ とると？", "あめを うごかして みよう。");
-        var followUp = prefix + JsonSerializer.Serialize(new { Id = 13, Grade = 2, Prompt = "12 − 4 − 4",
-            Question = spoken, Tutor = turn });
+        // Older lessons omit Approach. Explicit null and every supported
+        // approach must produce the exact same model input as those lessons.
+        string FollowUp(object tutor) => prefix + JsonSerializer.Serialize(new { Id = 13, Grade = 2, Prompt = "12 − 4 − 4",
+            Question = spoken, Tutor = tutor });
+        var followUp = FollowUp(new { turn.Index, turn.Count, turn.Task, turn.Previous });
         var response = await host.HandleAsync(followUp);
+        string originalInput, originalInstructions;
         using (var payload = JsonDocument.Parse(handler.Body))
         using (var input = JsonDocument.Parse(payload.RootElement.GetProperty("input").GetString()!))
         {
+            originalInput = payload.RootElement.GetProperty("input").GetString()!;
+            originalInstructions = payload.RootElement.GetProperty("instructions").GetString()!;
             var data = input.RootElement;
             Require(response != null && data.EnumerateObject().Count() == 4 &&
                 data.GetProperty("question").GetString() == spoken &&
                 data.GetProperty("tutor").EnumerateObject().Count() == 4 &&
                 data.GetProperty("tutor").Deserialize<TutorTurn>() == turn &&
-                payload.RootElement.GetProperty("instructions").GetString()!.Contains("家庭教師モード"),
+                originalInstructions.Contains("家庭教師モード"),
                 "The tutor must receive only the current step and the previous teacher message as context.");
         }
+        foreach (var (approach, expected) in new (string? Code, string Instruction)[]
+        {
+            (null, ""), ("brief", "短い問いだけ"), ("concrete", "図の操作を一つだけ"),
+            ("remainder", "残った分から"), ("clue", "文章から手がかりを一つ")
+        })
+        {
+            var before = handler.Calls;
+            var reply = await host.HandleAsync(FollowUp(turn with { Approach = approach }));
+            using var payload = JsonDocument.Parse(handler.Body);
+            var instructions = payload.RootElement.GetProperty("instructions").GetString()!;
+            Require(reply != null && handler.Calls == before + 1 &&
+                payload.RootElement.GetProperty("input").GetString() == originalInput &&
+                (approach == null ? instructions == originalInstructions :
+                    instructions.StartsWith(originalInstructions, StringComparison.Ordinal) &&
+                    instructions.Contains(expected) && instructions.Contains("本人の今の質問を最優先") &&
+                    instructions.Contains("言い切り、過去の学習への言及、本人へのラベル付けは禁止") &&
+                    !instructions.Contains(approach, StringComparison.Ordinal)),
+                "Tutor adaptation must change only the fixed teaching instruction.");
+        }
         var prior = handler.Calls;
+        foreach (var code in new[] { "", "BRIEF", " concrete", "remainder\n", "clue: private", "unknown" })
+            Require((await client.RequestAsync(2, "12 − 4 − 4", default, spoken, turn with { Approach = code })).Status == "unavailable" &&
+                handler.Calls == prior, "An invalid teaching approach reached the provider.");
         foreach (var invalid in new[] { turn with { Index = 0 }, turn with { Index = 3 }, turn with { Task = "" },
                      turn with { Previous = new string('あ', 401) } })
             Require((await client.RequestAsync(2, "12 − 4 − 4", default, spoken, invalid)).Status == "unavailable",

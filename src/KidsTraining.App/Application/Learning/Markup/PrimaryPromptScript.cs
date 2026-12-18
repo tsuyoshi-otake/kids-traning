@@ -20,9 +20,12 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, "{{ learningActivity }}", "{{ primaryReader.control }}\n        {{ learningActivity }}", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "{{ calibDifficultyLabel }}</span>",
             "{{ calibDifficultyLabel }}</span>\n        {{ primaryReader.control }}", StringComparison.Ordinal);
+        markup = ReplaceRequired(markup, "componentDidMount(){",
+            "componentDidMount(){this.mountPrimaryVoice();", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "componentDidUpdate(prevProps,prevState){",
             "componentDidUpdate(prevProps,prevState){this.syncPrimaryVoice();", StringComparison.Ordinal);
-        return ReplaceRequired(markup, "componentWillUnmount(){", "componentWillUnmount(){this.stopPrimaryVoice();", StringComparison.Ordinal);
+        return ReplaceRequired(markup, "componentWillUnmount(){",
+            "componentWillUnmount(){this._disposePrimaryVoice?.();this.stopPrimaryVoice();", StringComparison.Ordinal);
     }
 
     private const string PrimaryPromptScript = """
@@ -97,11 +100,53 @@ internal static partial class LearningMarkupPatcher
     if(s.screen!==screen||s.muted)return false;
     if(screen==='calib')return s.calib?.items[s.calib.idx]?.q===q;
     if(screen==='feedback')return s.lastResult?.q===q;
-    return screen==='quiz'&&s.session&&this.cur()===q&&!this.introLessonOpen()&&!s.learningTool;
+    return screen==='quiz'&&s.session&&this.cur()===q&&!this.introLessonOpen()&&!s.learningTool&&
+      !this._aiHint?.open&&!this._tutor;
   }
-  syncPrimaryVoice(){
-    const v=this._primaryVoice;
-    if(v&&(!this.primaryReaderCurrent(v.q,v.screen)||v.text!==this.primaryReading(v.q,v.screen)))this.stopPrimaryVoice();
+  mountPrimaryVoice(){
+    const sync=()=>this.syncPrimaryVoice(),suspend=()=>this.syncPrimaryVoice(false);
+    // Listen on the window without capture. Moving between answer buttons
+    // also fires blur on each button, but the question is still visible.
+    const events=[[document,'visibilitychange',sync],[window,'focus',sync],[window,'pageshow',sync],
+      [window,'blur',suspend],[window,'pagehide',suspend]];
+    for(const [target,event,handler] of events)target.addEventListener?.(event,handler);
+    this._disposePrimaryVoice=()=>{
+      for(const [target,event,handler] of events)target.removeEventListener?.(event,handler);
+    };
+  }
+  primaryAnswerProgress(){
+    const s=this.state;
+    if(s.screen!=='quiz')return '';
+    // Replays are allowed after a miss or partial input. Stop them on the
+    // next change to the answer, even when the retry hint stays the same.
+    const fields=[s.input,s.typed,s.choiceMiss,s.numMiss,s.typeMiss,s.hsStep,s.hsMistakes,
+      s.waStep,s.waMistakes,s.sbStep,s.sbMiss,s.sbMoved,s.usedAiHint];
+    return fields.some(Boolean)?fields.join('|'):'';
+  }
+  syncPrimaryVoice(visible=true){
+    const s=this.state,{screen}=s,quiz=screen==='quiz';
+    const slot=quiz?s.session:screen==='calib'?s.calib:null;
+    const q=quiz?slot&&this.cur():slot?.items[slot.idx]?.q;
+    const v=this._primaryVoice,seen=this._primaryShown;
+    const eligible=[1,2,3].includes(q?.grade);
+    const same=eligible&&seen?.q===q&&seen.screen===screen&&seen.index===slot.idx;
+    if(!eligible)this._primaryShown=null;
+    if(!v&&(!eligible||same))return;
+    const foreground=visible&&(typeof document==='undefined'||(!document.hidden&&document.hasFocus?.()!==false));
+    if(v){
+      const current=this.primaryReaderCurrent(v.q,v.screen);
+      const advanced=eligible&&seen?.q===q&&!same;
+      if(!current||advanced||(!foreground&&!v.failed)||v.progress!==this.primaryAnswerProgress()||
+        v.text!==this.primaryReading(v.q,v.screen)){
+        this.stopPrimaryVoice();
+        if(current)this.setState({});
+      }
+    }
+    if(!eligible||same||!foreground||!this.primaryReaderCurrent(q,screen))return;
+    // Claim the display before playback can synchronously fail or re-render.
+    // A retry, a hint or a manual stop must never trigger a second request.
+    this._primaryShown={q,screen,index:slot.idx};
+    if(!this._primaryVoice&&!this.primaryAnswerProgress())this.playPrimaryVoice(q,screen);
   }
   stopPrimaryVoice(){
     const request=this._primaryVoice;
@@ -117,7 +162,7 @@ internal static partial class LearningMarkupPatcher
     const active=this._primaryVoice;
     this.stopPrimaryVoice();
     if(active&&!active.failed&&active.q===q&&active.screen===screen){this.setState({});return;}
-    const request=this._primaryVoice={q,screen,text};
+    const request=this._primaryVoice={q,screen,text,progress:this.primaryAnswerProgress()};
     const finish=ok=>{
       if(this._primaryVoice!==request)return;
       clearTimeout(request.timer);

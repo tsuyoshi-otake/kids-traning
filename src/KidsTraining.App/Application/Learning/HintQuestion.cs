@@ -5,11 +5,12 @@ namespace KidsTraining.App.Application.Learning;
 
 // One current task and at most one prior teacher message. Grading, raw
 // conversation history and the solution stay out of the API request.
-internal sealed record TutorTurn(int Index, int Count, string Task, string? Previous)
+internal sealed record TutorTurn(int Index, int Count, string Task, string? Previous, string? Approach = null)
 {
     public bool IsValid() => Count is >= 1 and <= 12 && Index >= 1 && Index <= Count &&
         !string.IsNullOrWhiteSpace(Task) && Task.Length <= 400 &&
-        (Previous is null || Previous.Length <= 400);
+        (Previous is null || Previous.Length <= 400) &&
+        Approach is null or "brief" or "concrete" or "remainder" or "clue";
 }
 
 // Check the confirmed text locally. Recognizable contact details should never

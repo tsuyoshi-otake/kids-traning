@@ -93,7 +93,7 @@ internal static partial class LearningMarkupPatcher
           e('strong',null,heading),
           e('div',{className:'kt-tutor-problem','data-math':t.math?'yes':'no'},problem),
           visual?e('div',{className:'kt-tutor-picture'},visual):null,
-          guide&&!t.line.includes(step.say)?e('div',{className:'kt-tutor-task'},this.gradeText(t.q.grade,step.say)):null,
+          guide&&t.line!==t.guideCue&&!t.line.includes(step.say)?e('div',{className:'kt-tutor-task'},this.gradeText(t.q.grade,step.say)):null,
           done?e('div',{className:'kt-tutor-medal','aria-hidden':true},'★'):null,
           guide?e('div',{className:'kt-tutor-dots','aria-hidden':true},...t.plan.steps.map((_,i)=>
             e('i',{key:i,'data-on':i<=t.index?'yes':'no'}))):null),

@@ -27,7 +27,8 @@ internal static partial class LearningMarkupPatcher
       this.setState({});
       return;
     }
-    this.tutorTell(t,t.plan.steps[0].say);
+    t.guidance=this.tutorGuidance(q,t.plan);
+    this.tutorGuideStep(t);
   }
   tutorCurrent(t){
     return this._tutor===t&&this.aiHintCurrent(t.q)&&!this.state.learningTool;
@@ -169,7 +170,7 @@ internal static partial class LearningMarkupPatcher
       }else if(t.index+1<t.plan.steps.length){
         t.index++;
         t.misses=0;
-        this.tutorTell(t,'そうだね！ '+t.plan.steps[t.index].say);
+        this.tutorGuideStep(t,'そうだね！ ');
       }else this.tutorCheck(t);
       return;
     }
@@ -190,6 +191,7 @@ internal static partial class LearningMarkupPatcher
     const local=t.math&&!t.split?this.tutorMathReply(t.plan,t.index,answer??reply):null;
     if(attempt||/^(?:わからない|わかんない|分からない|ヒント|たすけて|むずかしい)[。！!]*$/.test(reply)){
       t.misses++;
+      if(t.guidance?.[t.index]==='brief')t.guidance[t.index]=t.math?'concrete':'clue';
       if(step.split&&(!attempt||t.misses>=2)){
         t.split=step.split();
         t.misses=0;
@@ -207,6 +209,8 @@ internal static partial class LearningMarkupPatcher
     t.notice='';
     const payload={Grade:t.q.grade,Prompt:t.plan.prompt,Question:reply,
       Tutor:{Index:t.index+1,Count:t.plan.steps.length,Task:step.say,Previous:t.line}};
+    const approach=t.guidance?.[t.index];
+    if(approach)payload.Tutor.Approach=approach;
     this.tutorRequest(t,payload,data=>{
       if(data.status==='private'||data.status==='long'||data.status==='settings'){
         t.notice=data.status==='private'?'なまえや じゅうしょを けしてね。':data.status==='long'?
@@ -232,6 +236,8 @@ internal static partial class LearningMarkupPatcher
       return;
     }
     t.tried.push(next.prompt);
+    t.guidance=null;
+    t.guideCue=null;
     t.plan=next;
     t.phase='check';
     t.index=0;

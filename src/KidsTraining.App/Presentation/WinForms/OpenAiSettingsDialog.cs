@@ -55,8 +55,8 @@ internal sealed class OpenAiSettingsDialog : Form
         hints.CheckedChanged += (_, _) => questions.Enabled = hints.Checked;
         content.Controls.Add(speech);
         content.Controls.Add(Detail(
-            "読む文章を OpenAI に送り、AI が生成した音声で読み上げます。\n" +
-            "利用できないときは、自動で Windows の音声に切り替わります。"));
+            "小1〜3の問題文は自動で読みます。オンの場合、自動再生でも文章を OpenAI に送り、課金されます。\n" +
+            "オフのときや AI 音声を利用できないときは、Windows の音声で読み上げます。"));
         status.Padding = new Padding(10, 8, 10, 8);
         status.BackColor = SystemColors.Control;
         status.Margin = new Padding(0, 6, 0, 12);
