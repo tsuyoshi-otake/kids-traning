@@ -6,14 +6,42 @@ internal static partial class LearningMarkupPatcher
     {
         markup = ReplaceRequired(
             markup,
-            "      </sc-if>\n    </div>\n  </sc-if>\n\n  <!-- ============ FEEDBACK ============ -->",
-            "      </sc-if>\n      <div onclick=\"{{ reveal }}\" aria-label=\"答えと説明を見る\" style=\"align-self:center; margin-top:12px; color:#765f3d; background:#fff; border:3px solid #d8c4a0; border-radius:18px; padding:10px 24px; font-size:17px; font-weight:700; cursor:pointer;\">わからない・こたえを みる</div>\n    </div>\n  </sc-if>\n\n  <!-- ============ FEEDBACK ============ -->",
+            "<div data-screen-label=\"出題\"",
+            "<div data-screen-label=\"出題\" sc-camel-on-click-capture=\"{{ guardNextTap }}\"",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
             markup,
-            "muted:S.muted, muteIcon:S.muted?'🔇':'🔊', toggleMute:()=>this.toggleMute(), quitQuiz:()=>this.quitQuiz(),",
-            "muted:S.muted, muteIcon:S.muted?'🔇':'🔊', toggleMute:()=>this.toggleMute(), quitQuiz:()=>this.quitQuiz(), reveal:()=>this.revealAnswer(),",
+            "      </sc-if>\n    </div>\n  </sc-if>\n\n  <!-- ============ FEEDBACK ============ -->",
+            "      </sc-if>\n      <div class=\"kt-quiz-reveal\" onclick=\"{{ reveal }}\" aria-label=\"答えと説明を見る\">わからない・こたえを みる</div>\n    </div>\n  </sc-if>\n\n  <!-- ============ FEEDBACK ============ -->",
+            StringComparison.Ordinal);
+
+        markup = ReplaceRequired(
+            markup,
+            "      next:()=>this.next(),",
+            """
+      // On a small screen even an answer choice can replace Next under the finger.
+      // Keep its old hit area only for this transition, outside saved progress.
+      next:event=>{
+        if(this.state.screen!=='feedback'||this.state.lastResult!==lr||this._advanceBusy||this.answerCopyPending())return;
+        this._nextTap={idx:this.state.session.idx+1,until:performance.now()+600,box:event?.currentTarget.getBoundingClientRect()};
+        this.next();
+      },
+      guardNextTap:event=>{
+        const tap=this._nextTap,box=tap?.box;
+        if(!box||tap.idx!==this.state.session?.idx||performance.now()>=tap.until)return;
+        const {clientX:x,clientY:y}=event;
+        if(x<box.left||x>box.right||y<box.top||y>box.bottom)return;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      reveal:()=>{
+        if(!q||this.state.screen!=='quiz'||this.cur()!==q)return;
+        const tap=this._nextTap;
+        if(tap?.idx===this.state.session.idx&&performance.now()<tap.until)return;
+        this.revealAnswer();
+      },
+""",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(

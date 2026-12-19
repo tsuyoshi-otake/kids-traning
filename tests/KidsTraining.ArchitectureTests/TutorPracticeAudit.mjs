@@ -101,6 +101,8 @@ export function auditTutorPractice(app) {
   }
   let draws = 0;
   probe.genFor = () => { draws++; return join; };
-  assert.equal(probe.tutorPractice(join), null);
+  const sparse=probe.tutorPractice(join);
+  assert.equal(sparse.lesson.original,join);
+  assert.equal(sparse.check,null,'The original question must never become its own check');
   assert.equal(draws, 24, 'A repeated generator stops at the practice search limit');
 }

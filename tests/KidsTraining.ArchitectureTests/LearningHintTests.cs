@@ -91,6 +91,7 @@ internal static class LearningHintTests
         {
             var payload = document.RootElement;
             Require(payload.GetProperty("model").GetString() == "gpt-6.3-astra" &&
+                    !payload.TryGetProperty("tools", out _) && !payload.TryGetProperty("include", out _) &&
                     !payload.GetProperty("store").GetBoolean() &&
                     payload.GetProperty("text").GetProperty("format").GetProperty("strict").GetBoolean() &&
                     payload.GetProperty("max_output_tokens").GetInt32() <= 1024, "Wrong request policy.");
@@ -181,6 +182,7 @@ internal static class LearningHintTests
             handler.Reply = () => new(HttpStatusCode.OK) { Content = new StringContent(body) };
             await Expect("unavailable");
         }
+        await CheckSearchAsync(keys, handler, host, client, key);
         handler.Reply = () => new(HttpStatusCode.Unauthorized) { Content = new StringContent("private error") };
         await Expect("settings");
         handler.Reply = () => throw new HttpRequestException("private error");
@@ -205,6 +207,60 @@ internal static class LearningHintTests
         Require(handler.Calls == sent + 1, "Retry-After was ignored.");
         keys.Delete();
         Require(client.ReadSettings() == null, "Deleted key still enabled.");
+    }
+
+    private static async Task CheckSearchAsync(Keys keys, Handler handler, WindowsLearningHints host,
+        OpenAiHintClient client, string key)
+    {
+        const string url = "https://www.data.jma.go.jp/cpd/elnino/mikata/mikata3.html";
+        const string prompt = "最新の気象庁の資料で海面水温の平年差を調べたい。";
+        const string request = WindowsLearningHints.Prefix + """{"Id":71,"Grade":12,"Prompt":"海面水温の平年差とは？"}""";
+        static HttpResponseMessage Answer(string claim, string? evidence, string status = "completed")
+        {
+            var output = new List<object>();
+            if (evidence != null)
+                output.Add(new { type = "web_search_call", status,
+                    action = new { type = "search", sources = new[] { new { type = "url", url = evidence } } } });
+            var text = JsonSerializer.Serialize(new { notice = "同じ月の平均を見よう。", step = "差の符号に注目しよう。", source_url = claim });
+            output.Add(new { type = "message", role = "assistant", content = new[] { new { type = "output_text", text } } });
+            return new(HttpStatusCode.OK) { Content = JsonContent.Create(new { status = "completed", output }) };
+        }
+        handler.Reply = () => Answer(url, url);
+        Require((await client.RequestAsync(12, prompt, default)).Status == "unavailable",
+            "Disabled search must reject unsolicited search results.");
+        keys.Save(new OpenAiSettings(key, true, true, false, true));
+        var before = handler.Calls;
+        Require((await client.RequestAsync(12, prompt, default, "今は？")).Status == "settings" &&
+            (await client.RequestAsync(6, "ぼくのなまえはテスト", default)).Status == "private" &&
+            handler.Calls == before, "Search must preserve privacy and free-question consent.");
+        var reply = await host.HandleAsync(request);
+        using var parsed = JsonDocument.Parse(reply![WindowsLearningHints.Prefix.Length..]);
+        Require(parsed.RootElement.GetProperty("source").GetString() == url && host.IsSource(url) &&
+            !host.IsSource(url + "?other"), "Only a verified link can open in the source viewer.");
+        using var body = JsonDocument.Parse(handler.Body);
+        var root = body.RootElement;
+        var tool = root.GetProperty("tools")[0];
+        Require(root.GetProperty("tool_choice").GetString() == "auto" && root.GetProperty("max_tool_calls").GetInt32() == 1 &&
+            root.GetProperty("include")[0].GetString() == "web_search_call.action.sources" &&
+            tool.GetProperty("type").GetString() == "web_search" &&
+            tool.GetProperty("filters").GetProperty("allowed_domains").EnumerateArray().Any(x => x.GetString() == "jma.go.jp"),
+            "Use bounded, domain-filtered search and request source evidence.");
+        handler.Reply = () => Answer("", null);
+        Require(await client.RequestAsync(8, "3Ωと2A", default) is { Status: "ok", Source: null },
+            "A calculation does not need a source.");
+        foreach (var (claim, evidence, status) in new[] {
+            (url, (string?)null, "completed"), ("", url, "completed"), (url, url + "/other", "completed"),
+            (url, url, "failed"), ("https://jma.go.jp.invalid/path", "https://jma.go.jp.invalid/path", "completed"),
+            ("https://x@jma.go.jp/", "https://x@jma.go.jp/", "completed"),
+            ("http://jma.go.jp/", "http://jma.go.jp/", "completed"),
+            ("https://jma.go.jp:8443/", "https://jma.go.jp:8443/", "completed") })
+        {
+            handler.Reply = () => Answer(claim, evidence, status);
+            Require((await client.RequestAsync(12, prompt, default)).Status == "unavailable",
+                "A missing, fabricated or unsafe citation was accepted.");
+        }
+        keys.Save(new OpenAiSettings(key, true, true, true));
+        Require(!host.IsSource(url), "Revoking permission must also disable earlier citations.");
     }
 
     private static void Require(bool valid, string failure)

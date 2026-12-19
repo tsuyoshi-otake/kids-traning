@@ -567,8 +567,37 @@ internal static partial class LearningMarkupPatcher
     line-height: 1.5;
   }
 
+  /* Keep the two actions on opposite sides across the feedback → quiz transition. */
+  .kt-quiz-reveal, .kt-feedback-next {
+    box-sizing: border-box;
+    max-width: calc(50% - 8px);
+    text-wrap: balance;
+  }
+
+  .kt-quiz-reveal {
+    align-self: flex-start;
+    justify-self: start;
+    display: grid;
+    place-items: center;
+    margin-inline-start: max(0px, 50% - 420px);
+    margin-top: 12px;
+    min-height: 44px;
+    padding: 10px 24px;
+    border: 3px solid #d8c4a0;
+    border-radius: 18px;
+    background: #fff;
+    color: #765f3d;
+    font-size: 17px;
+    font-weight: 700;
+    text-align: center;
+    cursor: pointer;
+  }
+
   .kt-feedback-next {
-    min-width: 220px;
+    align-self: flex-end;
+    justify-self: end;
+    margin-inline-end: max(0px, 50% - 420px);
+    min-width: min(220px, 50% - 8px);
     min-height: 64px;
     margin-top: var(--kt-space-6);
     padding: var(--kt-space-3) var(--kt-space-8);
@@ -882,6 +911,18 @@ internal static partial class LearningMarkupPatcher
     .kt-feedback-screen .kt-answer-copy-choice { padding: 8px 4px; font-size: 19px; }
   }
 
+  @media (max-width: 600px) {
+    .kt-quiz-reveal {
+      padding: 4px 6px;
+      font-size: 15px;
+      line-height: 1.2;
+    }
+    .kt-feedback-next {
+      padding-inline: 8px;
+      font-size: clamp(19px, 6vw, 26px);
+    }
+  }
+
   /* Keep the clock beside the question in both practice and placement.
      A stacked face plus the two-line minute guide leaves no space for
      a retry hint and the reveal button at 125% desktop scaling. */
@@ -987,7 +1028,6 @@ internal static partial class LearningMarkupPatcher
     [data-screen-label]:has(> .kt-data-figure) > .kt-data-figure { align-self: center; }
     [data-screen-label]:has(> .kt-data-figure) > .kt-choice-stage { align-self: center; min-width: 0; }
     [data-screen-label]:has(> .kt-data-figure) .kt-question-prompt { font-size: clamp(24px, 2.2vw, 33px) !important; }
-    [data-screen-label]:has(> .kt-data-figure) > div:last-child { justify-self: center; }
     .kt-choice-stage:has(.kt-shape-visual svg[data-diagram]) {
       display: grid !important;
       grid-template-columns: minmax(300px, 35%) minmax(0, 1fr);

@@ -274,9 +274,17 @@ internal static partial class LearningMarkupPatcher
     [data-study-tone=senior] .kt-choice-grid {grid-template-columns:minmax(0,1fr)!important;gap:9px!important;margin-top:14px!important;}
     [data-study-tone=senior] .kt-question-metadata {gap:6px!important;}
     [data-study-tone=senior] .kt-feedback-row {grid-template-columns:minmax(0,1fr); justify-items:start; gap:6px;}
+    [data-study-tone=senior].kt-feedback-screen .kt-feedback-next {padding-inline:8px!important;}
     [data-study-tone=senior][data-screen-label='開始']>div>div {min-width:0;}
     [data-study-tone=senior] .kt-clear-card {width:min(40vw,170px)!important;padding:10px!important;}
     [data-study-tone=senior] .kt-clear-card>div+div {font-size:22px!important;}
+  }
+  /* Leave space for the reveal action below four stacked choices. */
+  @media(max-width:700px) and (max-height:700px) {
+    [data-study-tone=senior] .kt-question-metadata>span {font-size:14px!important; padding:4px 6px!important;}
+    [data-study-tone=senior] .kt-choice-stage .kt-question-prompt {line-height:1.5!important;}
+    [data-study-tone=senior] .kt-choice-grid {grid-auto-rows:minmax(48px,auto); gap:6px!important; margin-top:8px!important;}
+    [data-study-tone=senior] .kt-choice-grid .kt-choice-button {min-height:48px!important; padding:4px 6px!important;}
   }
 </style>
 """;

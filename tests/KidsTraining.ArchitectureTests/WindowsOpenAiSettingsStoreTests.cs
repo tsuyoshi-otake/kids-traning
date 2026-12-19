@@ -25,16 +25,16 @@ internal static class WindowsOpenAiSettingsStoreTests
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllBytes(path, System.Security.Cryptography.ProtectedData.Protect(old,
                 "KidsTraining.OpenAI.Settings.v1"u8.ToArray(), System.Security.Cryptography.DataProtectionScope.CurrentUser));
-            Assert(store.Read() is { UseHints: true, UseSpeech: true, UseFreeQuestions: false } legacy &&
+            Assert(store.Read() is { UseHints: true, UseSpeech: true, UseFreeQuestions: false, UseWebSearch: false } legacy &&
                 legacy.ApiKey == first, "Preset-question consent must not enable free text on upgrade.");
             foreach (var (hints, speech) in new[] { (false, false), (true, true), (false, true), (true, false) })
             {
-                var settings = new OpenAiSettings(first, hints, speech, true);
+                var settings = new OpenAiSettings(first, hints, speech, true, !speech);
                 Assert(settings.ToString()?.Contains(first) != true, "The settings text reveals the key.");
                 store.Save(settings);
                 var read = other.Read();
                 Assert(read is not null && read.ApiKey == first && read.UseHints == hints && read.UseSpeech == speech &&
-                    read.UseFreeQuestions == hints,
+                    read.UseFreeQuestions == hints && read.UseWebSearch == (hints && !speech),
                     "A fresh instance failed to read the independent choices with their key.");
             }
             var encrypted = File.ReadAllBytes(path);

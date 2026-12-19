@@ -594,7 +594,19 @@ internal sealed class TrainingForm : Form
             }
         };
 
-        core.NewWindowRequested += (_, args) => args.Handled = true;
+        core.NewWindowRequested += (_, args) =>
+        {
+            args.Handled = true;
+            if (!args.IsUserInitiated || core.Source != secureRuntimeUri || !learningHints.IsSource(args.Uri)) return;
+            var url = args.Uri;
+            // Leave the WebView callback before opening a modal form.
+            BeginInvoke(new Action(() =>
+            {
+                if (canExit || IsDisposed || !Enabled || core.Source != secureRuntimeUri || !learningHints.IsSource(url)) return;
+                using var reader = new LearningSourceDialog(core.Environment, url);
+                reader.ShowDialog(this);
+            }));
+        };
     }
 
     private void ApplyWindowIcon()
@@ -679,7 +691,7 @@ internal sealed class TrainingForm : Form
         {
             // Refocusing WebView2's already focused child sends a window blur
             // to the page, which cancels speech on every lock timer tick.
-            if (canExit || IsDisposed || webView.ContainsFocus) return;
+            if (canExit || IsDisposed || !Enabled || webView.ContainsFocus) return;
             Activate();
             webView.Focus();
         }));

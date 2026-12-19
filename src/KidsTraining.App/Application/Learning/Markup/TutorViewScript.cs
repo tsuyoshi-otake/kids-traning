@@ -106,7 +106,7 @@ internal static partial class LearningMarkupPatcher
               if(!t.sound)this.stopTutorVoice(t);
               this.setState({});
             },{'aria-pressed':t.sound}):null),
-          e('div',{className:'kt-tutor-line',role:'status','aria-atomic':true},this.gradeText(t.q.grade,t.line)),
+          e('div',{className:'kt-tutor-line',role:'status','aria-atomic':true},this.gradeText(t.q.grade,t.line),this.hintSource(t.source)),
           controls)),
       e('small',{className:'kt-tutor-note'},
         (host.aiSpeech&&!this.state.muted?'AIの こえで よむよ。':'')+'AIも まちがうことが あるよ。もんだいと くらべてね。'));

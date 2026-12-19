@@ -83,25 +83,19 @@ export function auditAiHints(runtime) {
 
     for(const unit of [false,true]){
       const b=lesson(unit);
+      window.__kidsTrainingHost.voiceQuestions=false;
       b.syncAnswerTiming(true,false,0);
-      const alarm=b._aiAlarm;
       assert.ok(button(b,'せんせいと とく'),'Tutor available on the unanswered question');
-      assert.equal(open(b),undefined);
+      assert.equal(open(b).type,'button','The first unanswered question offers a hint');
+      assert.equal(button(b,'🎤 しつもん'),undefined);
+      assert.ok(!b._aiAlarm,'The hint needs no timer without voice questions');
       assert.equal(b.state.usedAiHint,false);
-      b.syncAnswerTiming(true,true,35000);
-      assert.equal(b._aiAlarm,alarm,'typing must not postpone the offer');
-      b.syncAnswerTiming(false,false,40000);
-      assert.equal(b._aiAlarm,null);
-      b.syncAnswerTiming(true,false,140000);
-      b.syncAnswerTiming(false,false,159999);
-      assert.equal(open(b),undefined,'background time counted or early hint');
-      assert.ok(button(b,'せんせいと とく'));
-      b.syncAnswerTiming(true,false,200000);
-      b.syncAnswerTiming(false,false,200001);
-      b.syncAnswerTiming(true,false,200002);
-      assert.equal(sent.length,unit?2:1);
+      assert.equal(sent.length,unit?2:1,'Rendering must not request a hint');
       open(b).props.onClick();
+      assert.equal(sent.length,unit?3:2);
+      assert.equal(b.state.usedAiHint,false,'No hint has been shown yet');
       emit(reply);
+      assert.equal(b.state.usedAiHint,true);
       close(b);
       b.checkNumeric('4');
       assert.equal(b.state.lastResult.helped,true);
@@ -109,7 +103,29 @@ export function auditAiHints(runtime) {
       assert.equal(b.state.lastResult.points,1);
       b.syncAnswerTiming();
       assert.equal(b._aiHint,null);
+      assert.equal(ui(b),null,'Feedback has no hint button');
+
+      window.__kidsTrainingHost.voiceQuestions=true;
+      const mic=lesson(unit);
+      mic.syncAnswerTiming(true,false,0);
+      const alarm=mic._aiAlarm;
+      assert.ok(alarm);
+      assert.ok(open(mic));
+      assert.equal(button(mic,'🎤 しつもん'),undefined);
+      mic.syncAnswerTiming(true,true,35000);
+      assert.equal(mic._aiAlarm,alarm,'typing must not postpone the microphone');
+      mic.syncAnswerTiming(false,false,40000);
+      assert.equal(mic._aiAlarm,null);
+      mic.syncAnswerTiming(true,false,140000);
+      mic.syncAnswerTiming(false,false,159999);
+      assert.equal(button(mic,'🎤 しつもん'),undefined,'background time must not count');
+      mic.syncAnswerTiming(true,false,200000);
+      mic.syncAnswerTiming(false,false,200001);
+      mic.syncAnswerTiming(true,false,200002);
+      assert.ok(button(mic,'🎤 しつもん'));
+      assert.equal(mic.state.usedAiHint,false);
     }
+    window.__kidsTrainingHost.voiceQuestions=false;
     const c=lesson();
     c.checkNumeric('22');
     open(c).props.onClick();
@@ -191,6 +207,31 @@ export function auditAiHints(runtime) {
     assert.ok(!JSON.stringify(v.checkpointState()).includes(another));
     close(v);
     assert.equal(listeners.size,0);
+    const units=['earth-space','matter','electricity','motion-energy','physics-foundations','earth-history','earth-climate-space'];
+    for(const [i,name] of units.entries()){
+      const grade=6+i,app=lesson(),id='science.g'+grade+'.'+name;
+      const profile=app.ensureLearningProfile({name:'test',grade,mastery:{}});
+      app.setState({profiles:[profile],settings:{...app.defaultSettings(),schoolGrade:grade,preferSchoolGrade:true}});
+      const q=app.genFor(id,profile,2);
+      app.setState({...app.freshQ(),session:{idx:0,questions:[q],rolePlan:['mixed']}});
+      app.setIntroLesson(q,false);
+      assert.ok(open(app),'Immediate hint for '+id);
+      assert.equal(button(app,'🎤 しつもん'),undefined);
+      app.submit(q.choices.find(choice=>choice!==q.answer));
+      assert.ok(button(app,'🎤 しつもん'),id);
+      open(app).props.onClick();
+      assert.deepEqual(JSON.parse(sent.at(-1).slice(prefix.length)),{Id:1,Grade:grade,Prompt:q.prompt});
+      const source='https://www.data.jma.go.jp/cpd/elnino/mikata/mikata3.html';
+      emit({id:1,status:'ok',notice:'条件を整理しよう。',step:'数値の違いを比べよう。',source});
+      const link=()=>elements(ui(app)).find(n=>n.type==='a');
+      assert.equal(link()?.props.href,source);
+      assert.equal(link()?.props.rel,'noopener noreferrer');
+      button(app,'もうひとつ みる').props.onClick();
+      assert.equal(link()?.props.href,source);
+      close(app);
+      assert.ok(!JSON.stringify(app.checkpointState()).includes(source));
+      assert.equal(app.hintSource('javascript:alert(1)'),null);
+    }
     delete window.chrome;
     assert.equal(ui(f),null);
   }finally{

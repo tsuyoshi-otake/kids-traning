@@ -2,7 +2,8 @@ namespace KidsTraining.App.Application.ParentControl;
 
 // Keep the plaintext in the native application. A class avoids including
 // the key in the auto-generated ToString of a record.
-internal sealed class OpenAiSettings(string apiKey, bool useHints, bool useSpeech, bool useFreeQuestions = false)
+internal sealed class OpenAiSettings(string apiKey, bool useHints, bool useSpeech, bool useFreeQuestions = false,
+    bool useWebSearch = false)
 {
     public string ApiKey { get; } = apiKey;
     public bool UseHints { get; } = useHints;
@@ -10,6 +11,7 @@ internal sealed class OpenAiSettings(string apiKey, bool useHints, bool useSpeec
     // The previous UseVoiceQuestions consent only covered a preset label.
     // Older files keep their key and other preferences without allowing free text.
     public bool UseFreeQuestions { get; } = useHints && useFreeQuestions;
+    public bool UseWebSearch { get; } = useHints && useWebSearch;
 }
 
 // Storage or decryption failures surface as IOException. Only absent settings

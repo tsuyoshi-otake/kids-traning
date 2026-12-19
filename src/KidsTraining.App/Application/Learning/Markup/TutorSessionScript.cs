@@ -20,7 +20,7 @@ internal static partial class LearningMarkupPatcher
     const pair=math?{lesson:math,check:this.tutorArithmetic(q,1)}:this.tutorPractice(q);
     const t=this._tutor={q,math:!!math,phase:'guide',index:0,draft:'',tried:[],misses:0,
       plan:pair?.lesson,peer:pair?.check,turn:0,notice:'',sound:!this.state.muted};
-    if(!t.plan||!t.peer){
+    if(!t.plan){
       this._tutorOffer={q,available:false};
       t.phase='unsupported';
       t.line='この もんだいは「AI ヒント」で いっしょに かんがえよう。';
@@ -77,11 +77,12 @@ internal static partial class LearningMarkupPatcher
     if(!this.drillSpeak(t.reading,finish,false,false,'lesson'))finish(false);
     this.setState({});
   }
-  tutorTell(t,line,reading=line){
+  tutorTell(t,line,reading=line,source=null){
     if(!this.tutorCurrent(t))return;
     this.stopTutorVoice(t);
     t.turn++;
     t.line=line;
+    t.source=source;
     t.reading=reading;
     t.notice='';
     t.draft='';
@@ -230,7 +231,7 @@ internal static partial class LearningMarkupPatcher
       }
       const safe=data.status==='ok'&&[step.expected,t.plan.answer].every(answer=>
         this.usableAiHint({prompt,answer,isClock:clock},data));
-      if(safe)this.tutorTell(t,data.notice+' '+data.step);
+      if(safe)this.tutorTell(t,data.notice+' '+data.step,undefined,data.source);
       else{
         this.tutorTell(t,local||step.help);
         t.notice='いまは きょうざいの ヒントを だしているよ。';

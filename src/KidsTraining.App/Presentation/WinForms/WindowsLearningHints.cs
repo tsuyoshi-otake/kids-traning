@@ -11,6 +11,10 @@ internal sealed class WindowsLearningHints(OpenAiHintClient client, Func<Cancell
 {
     internal const string Prefix = "kidsTraining.hint:";
     private CancellationTokenSource? pending;
+    private readonly Queue<string> sources = new();
+
+    // Only links returned to this page by the native client can open the reader.
+    internal bool IsSource(string url) => sources.Contains(url) && client.ReadSettings()?.UseWebSearch == true;
 
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     private sealed record Request(int Id, int Grade, string Prompt, string? Question = null, bool Listen = false,
@@ -53,12 +57,18 @@ internal sealed class WindowsLearningHints(OpenAiHintClient client, Func<Cancell
                 return Reply(request.Id, new("confirm", question));
             }
             var result = await client.RequestAsync(request.Grade, request.Prompt, current.Token, request.Question, request.Tutor);
-            return current.IsCancellationRequested ? null : Reply(request.Id, result);
+            if (current.IsCancellationRequested) return null;
+            if (result.Source is { } source)
+            {
+                if (sources.Count == 16) sources.Dequeue();
+                sources.Enqueue(source.AbsoluteUri);
+            }
+            return Reply(request.Id, result);
         }
         catch (OperationCanceledException) when (current.IsCancellationRequested) { return null; }
         finally { if (pending == current) pending = null; }
     }
 
     private static string Reply(int id, HintResult result) => Prefix + JsonSerializer.Serialize(
-        new { id, status = result.Status, notice = result.Notice, step = result.Step });
+        new { id, status = result.Status, notice = result.Notice, step = result.Step, source = result.Source?.AbsoluteUri });
 }

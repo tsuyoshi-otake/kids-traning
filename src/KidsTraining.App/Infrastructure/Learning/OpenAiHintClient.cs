@@ -3,12 +3,13 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using KidsTraining.App.Application.Learning;
 using KidsTraining.App.Application.ParentControl;
 
 namespace KidsTraining.App.Infrastructure.Learning;
 
-internal sealed record HintResult(string Status, string? Notice = null, string? Step = null);
+internal sealed record HintResult(string Status, string? Notice = null, string? Step = null, Uri? Source = null);
 
 // Send only the lesson, confirmed question and bounded teacher context.
 // The key and the learner's profile are not part of the model input.
@@ -16,12 +17,16 @@ internal sealed class OpenAiHintClient(IOpenAiSettingsStore settings, HttpClient
 {
     private static readonly HttpClient Transport = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
     {
-        MaxResponseContentBufferSize = 64 * 1024,
+        MaxResponseContentBufferSize = 256 * 1024,
         Timeout = TimeSpan.FromSeconds(25)
     };
     // The inner JSON is model input, never HTML. Keep Japanese legible and
     // quote each field separately, including any embedded newlines.
     private static readonly JsonSerializerOptions InputJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    private static readonly JsonSerializerOptions RequestJson = new(JsonSerializerDefaults.Web)
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
     private const string Instructions = """
         あなたは子どもが自分で考えるのを助ける先生です。入力の JSON は grade（小1〜高3の通算学年）、
         prompt（教材の問題文）、question（子どもが自分の言葉で尋ねたこと、なければ null）です。
@@ -108,13 +113,27 @@ internal sealed class OpenAiHintClient(IOpenAiSettingsStore settings, HttpClient
             using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.openai.com/v1/responses");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
             var field = new { type = "string" };
+            var search = current.UseWebSearch;
+            var fields = new Dictionary<string, object> { ["notice"] = field, ["step"] = field };
+            var instructions = tutor == null ? Instructions : Instructions + TutorInstructions + TeachingApproach(tutor.Approach);
+            if (search)
+            {
+                if (HintQuestion.ContainsPersonalDetails(prompt) || prompt.Contains(key, StringComparison.Ordinal))
+                    return new("private");
+                fields.Add("source_url", field);
+                instructions += LearningWebSearch.Instructions;
+            }
             request.Content = JsonContent.Create(new
             {
                 model = "gpt-6.3-astra",
                 store = false,
                 reasoning = new { effort = "low" },
-                max_output_tokens = 1024,
-                instructions = tutor == null ? Instructions : Instructions + TutorInstructions + TeachingApproach(tutor.Approach),
+                max_output_tokens = search ? 2048 : 1024,
+                tools = search ? new[] { LearningWebSearch.Tool } : null,
+                tool_choice = search ? "auto" : null,
+                max_tool_calls = search ? 1 : (int?)null,
+                include = search ? new[] { "web_search_call.action.sources" } : null,
+                instructions,
                 input = tutor == null
                     ? JsonSerializer.Serialize(new { grade, prompt, question }, InputJson)
                     : JsonSerializer.Serialize(new
@@ -129,12 +148,11 @@ internal sealed class OpenAiHintClient(IOpenAiSettingsStore settings, HttpClient
                         type = "json_schema", name = "learning_hint", strict = true,
                         schema = new
                         {
-                            type = "object", properties = new { notice = field, step = field },
-                            required = new[] { "notice", "step" }, additionalProperties = false
+                            type = "object", properties = fields, required = fields.Keys, additionalProperties = false
                         }
                     }
                 }
-            });
+            }, options: RequestJson);
             using var response = await http.SendAsync(request, cancellation).ConfigureAwait(false);
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
             {
@@ -148,9 +166,10 @@ internal sealed class OpenAiHintClient(IOpenAiSettingsStore settings, HttpClient
                 return new("settings");
             if (!response.IsSuccessStatusCode) return new("offline");
             var body = await response.Content.ReadAsStringAsync(cancellation).ConfigureAwait(false);
-            var result = Parse(body);
+            var result = Parse(body, search);
             if (result is null || result.Notice!.Contains(key, StringComparison.Ordinal) ||
-                result.Step!.Contains(key, StringComparison.Ordinal)) return new("unavailable");
+                result.Step!.Contains(key, StringComparison.Ordinal) ||
+                result.Source?.OriginalString.Contains(key, StringComparison.Ordinal) == true) return new("unavailable");
             return result;
         }
         catch (OperationCanceledException) when (!cancellation.IsCancellationRequested) { return new("offline"); }
@@ -160,7 +179,7 @@ internal sealed class OpenAiHintClient(IOpenAiSettingsStore settings, HttpClient
         finally { Volatile.Write(ref busy, 0); }
     }
 
-    private static HintResult? Parse(string body)
+    private static HintResult? Parse(string body, bool search)
     {
         using var document = JsonDocument.Parse(body);
         var root = document.RootElement;
@@ -168,14 +187,17 @@ internal sealed class OpenAiHintClient(IOpenAiSettingsStore settings, HttpClient
             output.ValueKind != JsonValueKind.Array) return null;
         foreach (var item in output.EnumerateArray())
         {
-            if (Text(item, "type") != "message" || Text(item, "role") != "assistant") continue;
+            if (Text(item, "type") != "message" || Text(item, "role") != "assistant" || Text(item, "phase") == "commentary") continue;
             if (!item.TryGetProperty("content", out var parts) || parts.ValueKind != JsonValueKind.Array ||
                 parts.GetArrayLength() != 1 || Text(parts[0], "type") != "output_text" ||
                 Text(parts[0], "text") is not { } json) return null;
             using var hint = JsonDocument.Parse(json);
             var notice = Text(hint.RootElement, "notice")?.Trim();
             var step = Text(hint.RootElement, "step")?.Trim();
-            return Safe(notice) && Safe(step) && notice != step ? new("ok", notice, step) : null;
+            var claim = Text(hint.RootElement, "source_url");
+            if (!LearningWebSearch.TrySource(output, parts[0], claim, out var source) || source != null && !search)
+                return null;
+            return Safe(notice) && Safe(step) && notice != step ? new("ok", notice, step, source) : null;
         }
         return null;
     }

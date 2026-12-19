@@ -17,8 +17,7 @@ internal static partial class LearningMarkupPatcher
   aiHintBridge(){
     return typeof window!=='undefined'&&window.__kidsTrainingHost?.aiHints===true&&window.chrome?.webview;
   }
-  // One wake-up at the one-minute mark, even if the learner types nothing.
-  // Blur and worked examples pause the existing foreground clock.
+  // Only the optional microphone waits for a mistake or a minute in the foreground.
   syncAiHint(q,visible,now){
     if(this._tutor)this.syncTutor(q,visible);
     if(this._aiHint&&this._aiHint.q!==q)this.retireAiHint();
@@ -30,15 +29,16 @@ internal static partial class LearningMarkupPatcher
       this.setState({});
     }
     if(this._aiCache?.q!==q)this._aiCache=null;
-    if(this._aiHintDue!==q)this._aiHintDue=null;
+    if(this._voiceQuestionDue!==q)this._voiceQuestionDue=null;
     if(this._aiAlarm&&(!visible||this._aiAlarm.q!==q)){
       clearTimeout(this._aiAlarm.timer);
       this._aiAlarm=null;
     }
-    if(!q||!visible||this._aiAlarm||this._aiHintDue===q||this._aiHint||this._tutor||!this.aiHintBridge())return;
+    if(!q||!visible||this._aiAlarm||this._voiceQuestionDue===q||this._tutor||
+        !this.aiHintBridge()||window.__kidsTrainingHost.voiceQuestions!==true)return;
     const remaining=60000-this.answerElapsedMs(q,now);
     if(remaining<=0){
-      this._aiHintDue=q;
+      this._voiceQuestionDue=q;
       this.setState({});
       return;
     }
@@ -138,7 +138,8 @@ internal static partial class LearningMarkupPatcher
         h.notice=data.notice;
         h.step=data.step;
         h.status='ok';
-        this._aiCache.hints.set(question,{notice:h.notice,step:h.step});
+        h.source=data.source;
+        this._aiCache.hints.set(question,{notice:h.notice,step:h.step,source:h.source});
         if(this._aiCache.hints.size>4)this._aiCache.hints.delete(this._aiCache.hints.keys().next().value);
       }else{
         h.status=['settings','busy','limited','offline','unheard','private','long'].includes(data.status)?data.status:'unavailable';
@@ -150,27 +151,31 @@ internal static partial class LearningMarkupPatcher
     Object.assign(h,this.hintRequest(bridge,payload,finish));
     this.setState({});
   }
+  hintSource(source){
+    if(typeof source!=='string'||!source.startsWith('https://'))return null;
+    let url;
+    try{url=new URL(source);}catch{return null;}
+    if(url.username||url.password||url.port)return null;
+    return React.createElement('a',{href:url.href,target:'_blank',rel:'noopener noreferrer',className:'kt-hint-source'},
+      '出典　'+url.hostname);
+  }
   aiHintView(q,mistakes){
     const bridge=this.aiHintBridge();
     if(!bridge||typeof q.prompt!=='string'||!q.prompt.trim()||q.prompt.length>1200||
         !Number.isInteger(q.grade)||!this.aiHintCurrent(q))return null;
-    // The learner can ask to work together before making a first attempt.
-    // Only the separate hint and microphone buttons wait for the prompt timer.
-    const offerHint=mistakes>0||this._aiHintDue===q||this._aiHint?.q===q;
     const offerTutor=this.tutorAvailable(q);
-    if(!offerHint&&!offerTutor&&this._tutor?.q!==q)return null;
     const e=React.createElement,h=this._aiHint?.q===q?this._aiHint:null;
     const button=(label,props)=>e('button',{type:'button',...props},label);
     const keyboard=ev=>{if(ev.key==='Enter'||ev.key===' ')ev.stopPropagation();};
     const speak=()=>this.openAiHint(q,bridge,'listen');
-    const hints=offerHint&&button(h?.status==='waiting'?'まってね…':'💡 AI ヒント',{
+    const hints=button(h?.status==='waiting'?'まってね…':'💡 AI ヒント',{
       className:'kt-ai-launch','aria-haspopup':'dialog',onKeyDown:keyboard,
       onClick:()=>this.openAiHint(q,bridge)});
-    const mic=window.__kidsTrainingHost.voiceQuestions===true;
+    const mic=window.__kidsTrainingHost.voiceQuestions===true&&(mistakes>0||this._voiceQuestionDue===q);
     const tutorButton=()=>offerTutor&&button('せんせいと とく',{
       className:'kt-ai-launch kt-tutor-open','aria-haspopup':'dialog',onKeyDown:keyboard,
       disabled:h?.status==='waiting',onClick:()=>this.startTutor(q)});
-    const launch=e(React.Fragment,null,tutorButton(),hints,offerHint&&mic?button('🎤 しつもん',{
+    const launch=e(React.Fragment,null,tutorButton(),hints,mic?button('🎤 しつもん',{
       className:'kt-ai-launch kt-ai-mic','aria-haspopup':'dialog',onKeyDown:keyboard,
       disabled:h?.status==='waiting',onClick:speak}):null);
     if(this._tutor?.q===q)return e(React.Fragment,null,launch,this.tutorView(this._tutor));
@@ -240,6 +245,7 @@ internal static partial class LearningMarkupPatcher
       editor||e('div',{className:'kt-ai-card',role:'status','aria-atomic':true},
         ready?e('strong',null,h.more?'② つぎに やってみよう':'① ここに ちゅうもく'):null,
         e('div',null,ready?this.gradeText(q.grade,h.more?h.step:h.notice):status[h.status]),
+        ready?this.hintSource(h.source):null,
         h.readFailed?e('small',null,'おとが でないよ。もじで みてね。'):null),
       e('div',{className:'kt-tool-actions'},
         ready&&!this.state.muted?button(h.reading?'■ とめる':window.__kidsTrainingHost.aiSpeech?'🔊 AIの こえで きく':'🔊 きく',{onClick:read}):null,
@@ -256,6 +262,7 @@ internal static partial class LearningMarkupPatcher
 
     private const string AiHintStyles = """
 <style id="kt-ai-hints">
+  .kt-hint-source{display:block;padding:6px 0;color:#114d83;text-decoration:underline;font-size:17px;font-weight:700;overflow-wrap:anywhere}
   .kt-ai-launch{
     flex:none;min-height:42px;padding:5px 15px;border:2px solid #ca7a16;border-radius:16px;
     box-shadow:0 3px #be6b13;background:#fff3c4;color:#653509;cursor:pointer;

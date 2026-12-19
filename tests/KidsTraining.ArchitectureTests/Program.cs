@@ -1153,6 +1153,8 @@ internal static class Program
             html.Contains("""class="kt-feedback-hero kt-feedback-hero-correct""", StringComparison.Ordinal) &&
             html.Contains("""class="kt-feedback-explanation""", StringComparison.Ordinal) &&
             html.Contains("""class="kt-feedback-xp""", StringComparison.Ordinal) &&
+            html.Contains("""class="kt-quiz-reveal""", StringComparison.Ordinal) &&
+            html.Contains("sc-camel-on-click-capture=\"{{ guardNextTap }}\"", StringComparison.Ordinal) &&
             html.Contains("""class="kt-feedback-next""", StringComparison.Ordinal) &&
             html.Contains("min-height: 100dvh !important", StringComparison.Ordinal) &&
             html.Contains("justify-content: safe center !important", StringComparison.Ordinal) &&

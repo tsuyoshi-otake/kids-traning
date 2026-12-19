@@ -57,7 +57,7 @@ export function auditTutorSession(runtime) {
     app.setState({...app.freshQ(),screen:'quiz',session});
     app.setIntroLesson(app.cur(),false);
     assert.ok(button('せんせいと とく'),'No wait or deliberate error to ask the teacher');
-    assert.equal(button('💡 AI ヒント'),undefined);
+    assert.ok(button('💡 AI ヒント'),'Hints and guided tutoring are available together before answering');
     assert.equal(button('🎤 しつもん'),undefined);
     assert.equal(app.state.usedAiHint,false);
     assert.equal(messages.length,0,'Rendering an offer must not contact the host');
@@ -109,10 +109,13 @@ export function auditTutorSession(runtime) {
     assert.ok(!JSON.stringify(app.checkpointState()).includes(question));
     respond(2,'ok','おくれた','こたえ');
     assert.ok(t.request);
-    respond(3,'ok','いちど たべた あめは もどらないね。','ばつの ない あめを みよう。');
+    const source='https://www.mext.go.jp/';
+    emit(prefix+JSON.stringify({id:3,status:'ok',notice:'いちど たべた あめは もどらないね。',step:'ばつの ない あめを みよう。',source}));
+    assert.equal(nodes().find(n=>n.type==='a')?.props.href,source);
     assert.match(t.line,/たべた あめ/);
     const advice=messages.at(-1).match(/^(kidsTraining\.readAi:\d+:)(.+)$/);
     assert.equal(advice?.[2],t.line,'Auto-read the complete reply to a free question');
+    assert.ok(!t.line.includes(source),'Do not read or resend a source URL as teacher text');
     emit(advice[1]+'ok');
     assert.equal(t.voice,null);
     click('じどう オン');
@@ -122,6 +125,7 @@ export function auditTutorSession(runtime) {
     submit('じゃあ いくつ？');
     const pending=messages.length;
     respond(4,'ok','こたえは 4 だよ。','おしまい。');
+    assert.ok(!nodes().some(n=>n.type==='a'),'Do not attribute the next local tip to a previous source');
     assert.doesNotMatch(t.line,/こたえは|おしまい/);
     assert.equal(messages.length,pending,'Auto-read off must also silence fallback advice');
     click('じどう オフ');
@@ -142,7 +146,7 @@ export function auditTutorSession(runtime) {
     assert.equal(app.state.input,'');
     assert.equal(app.state.numMiss,0);
     assert.equal(app.checkpointState().usedAiHint,true);
-    assert.equal(button('💡 AI ヒント'),undefined,'Tutor use alone must not unlock the separate hint');
+    assert.ok(button('💡 AI ヒント'),'The hint remains available when returning from the tutor');
     assert.equal(button('🎤 しつもん'),undefined);
     assert.equal(listeners.size,0);
 
@@ -270,6 +274,24 @@ export function auditTutorSession(runtime) {
     assert.equal(JSON.stringify(app.state.session),original);
     assert.equal(app.state.choiceMiss,0);
     assert.equal(app.state.usedAiHint,true);
+
+    const row=app.earlyReadingApplications().find(item=>item.g===1&&item.s===1&&item.q.startsWith('けんが'));
+    const readingTask={...app.genFor('japanese.g1.dokkai',p,1),prompt:row.t+'\nもんだい： '+row.q,
+      answer:row.a,choices:[row.a,...row.c],explanation:row.e};
+    app.beginUnitSet(app.curriculumUnit(readingTask.unitId),1,[readingTask]);
+    app.setIntroLesson(app.cur(),false);
+    const sparseBefore=JSON.stringify(app.state.session);
+    const generate=app.genFor;
+    app.genFor=()=>readingTask;
+    const sparse=start();
+    app.genFor=generate;
+    assert.equal(sparse.phase,'guide','A missing check should not prevent help');
+    assert.equal(sparse.peer,null);
+    for(const step of sparse.plan.steps)submit(step.expected);
+    assert.equal(sparse.phase,'review','Only a fresh check can count as independent success');
+    click('もんだいに もどる');
+    assert.equal(JSON.stringify(app.state.session),sparseBefore);
+    assert.equal(app.state.choiceMiss,0);
   }finally{
     app.stopTutor();
     app.retireAiHint();

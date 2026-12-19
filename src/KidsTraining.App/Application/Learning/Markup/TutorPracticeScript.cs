@@ -33,7 +33,9 @@ internal static partial class LearningMarkupPatcher
       const check=this.tutorPracticePlan(other);
       if(check)return {lesson,check};
     }
-    return null;
+    // A sparse bank can still teach the original. Without a fresh problem
+    // the session finishes in review, never as an independent success.
+    return {lesson,check:null};
   }
   tutorPracticePlan(q){
     if(!q?.prompt||!q.unitId||q.answer==null||q.diagram||q.figure||q.display||q.readingTarget||

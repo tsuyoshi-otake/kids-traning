@@ -9,6 +9,7 @@ internal sealed class OpenAiSettingsDialog : Form
     private readonly IOpenAiSettingsStore settings;
     private readonly CheckBox hints = Feature("AI ヒント（GPT-6.3 Astra）");
     private readonly CheckBox questions = Feature("マイクで自由に質問する（AI ヒント用）");
+    private readonly CheckBox search = Feature("必要なときに公的機関などのウェブ情報を調べる");
     private readonly CheckBox speech = Feature("自然な日本語の読み上げ（OpenAI）");
     private readonly TextBox pin = SecretField("保護者パスワード（数字4桁）");
     private readonly TextBox key = SecretField("OpenAI API キー");
@@ -45,14 +46,16 @@ internal sealed class OpenAiSettingsDialog : Form
             "各機能の利用には、それぞれ OpenAI API の利用料がかかります。\n" +
             "マイクの音声、プロフィール、学習履歴は送りません。"));
         content.Controls.Add(hints);
-        content.Controls.Add(Detail("1回間違えるか1分考えると表示します。押すと問題文と教材の学年を送ります。"));
+        content.Controls.Add(Detail("AI ヒントは問題の開始時から表示します。家庭教師の対象問題では最初から先生も呼べます。\nヒントを押すと問題文と教材の学年を送ります。"));
+        content.Controls.Add(search);
+        content.Controls.Add(Detail("AI ヒントや質問で事実確認が必要なとき、OpenAI が作った検索語が検索サービスに送られます。\n検索には追加料金がかかります。出典を開くと、そのサイトに接続します。"));
         content.Controls.Add(questions);
         content.Controls.Add(Detail(
             "この PC で声を文字にします。お子さんは質問文を修正し、確認してから送信できます。\n" +
             "問題文と教材の学年に加え、質問文の全文（書き込んだ答えも含む）を OpenAI に送ります。\n" +
             "家庭教師では、今の問いと先生の直前の説明も送ります。名前や住所は入力しないでください。\n" +
             "13歳未満の個人情報を扱うには、事前に OpenAI の Zero Data Retention の設定が必要です。"));
-        hints.CheckedChanged += (_, _) => questions.Enabled = hints.Checked;
+        hints.CheckedChanged += (_, _) => questions.Enabled = search.Enabled = hints.Checked;
         content.Controls.Add(speech);
         content.Controls.Add(Detail(
             "小1〜3の問題文は自動で読みます。オンの場合、自動再生でも文章を OpenAI に送り、課金されます。\n" +
@@ -88,7 +91,8 @@ internal sealed class OpenAiSettingsDialog : Form
             var saved = settings.Read();
             hasSavedKey = saved is not null;
             hints.Checked = saved?.UseHints ?? true;
-            questions.Enabled = hints.Checked;
+            questions.Enabled = search.Enabled = hints.Checked;
+            search.Checked = saved?.UseWebSearch ?? false;
             questions.Checked = saved?.UseFreeQuestions ?? false;
             speech.Checked = saved?.UseSpeech ?? true;
             remove.Enabled = hasSavedKey;
@@ -145,7 +149,7 @@ internal sealed class OpenAiSettingsDialog : Form
             return false;
         }
 
-        settings.Save(new OpenAiSettings(value, hints.Checked, speech.Checked, questions.Checked));
+        settings.Save(new OpenAiSettings(value, hints.Checked, speech.Checked, questions.Checked, search.Checked));
         return true;
     }
 
