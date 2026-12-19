@@ -72,6 +72,33 @@ export function auditTutorPractice(app) {
   assert.equal(probe.tutorPractice({ ...reading, readingTarget: '音声' }), null);
   assert.equal(probe.tutorPractice({ ...change, answer: '9999' }), null);
   assert.equal(probe.tutorPractice({ ...join, isTape: true }), null);
+  // A clock's prompt stays the same. Verify the hands on the independent
+  // question, including minute ticks and the transition from 12 to 1.
+  for (const [h,m,ask] of [[12,0,'hour'],[11,30,'both'],[12,59,'both'],[1,5,'minute'],[9,40,'both']]) {
+    const q={...probe.clockReadingQuestion(h,m,ask),unitId:'math.g2.clock',grade:2,difficulty:4};
+    const before=JSON.stringify(q),used=[];
+    const answers=new Set([q.answer]);
+    for(let i=0;i<3;i++){
+      const {lesson,check}=probe.tutorPractice(q,used);
+      assert.equal(lesson.original,q);
+      assert.equal(lesson.steps.at(-1).expected,q.answer);
+      if(ask==='both')assert.equal(lesson.steps[0].expected,h+'じ');
+      assert.equal(check.original.ask,ask);
+      assert.equal(probe.practiceSkill(q),probe.practiceSkill(check.original));
+      assert.ok(!answers.has(check.answer));
+      answers.add(check.answer);
+      for(const plan of [lesson,check]){
+        const face=plan.questionVisual.children[0],dial=plan.original;
+        const rotation=part=>face.children.find(n=>n.props['data-hand']===part).props.transform;
+        assert.equal(rotation('minute'),'rotate('+dial.m*6+')');
+        assert.equal(rotation('hour'),'rotate('+(dial.h%12*30+dial.m/2)+')');
+        assert.ok(!face.children.some(n=>n.props['data-minutes']!=null));
+        for(const step of plan.steps)assert.ok(step.choices.includes(step.expected));
+      }
+      used.push(check.practiceKey);
+    }
+    assert.equal(JSON.stringify(q),before);
+  }
   let draws = 0;
   probe.genFor = () => { draws++; return join; };
   assert.equal(probe.tutorPractice(join), null);

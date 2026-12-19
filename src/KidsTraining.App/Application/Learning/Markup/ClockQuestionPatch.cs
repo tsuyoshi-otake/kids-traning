@@ -8,6 +8,15 @@ internal static partial class LearningMarkupPatcher
 // 1・3・4・6・8・10 で おわる 分は「ぷん」、それ以外は「ふん」と よむ。
   minuteWord(m){return [0,1,3,4,6,8].indexOf(m%10)>=0?'ぷん':'ふん';}
   minuteText(m){return m+this.minuteWord(m);}
+  // Compare typed clock readings and AI replies with the kana on the buttons.
+  clockReadingText(text){
+    return String(text).normalize('NFKC').replace(/\s/g,'')
+      .replace(/(\d{1,2}):(\d{2})(?!\d)/g,'$1時$2分')
+      .replace(/(\d+)(?:時|じ)(?:半|はん)/g,'$1時30分')
+      .replace(/(\d+)(?:時|じ)/g,(_,h)=>Number(h)+'じ')
+      .replace(/(\d+)(?:分|[ふぷ]ん)/g,(_,m)=>this.minuteText(Number(m)))
+      .replace(/じ0ぷん/g,'じ');
+  }
   clockExplain(h,m,ask,a){
     if(ask==='hour')return 'ながい はりが 12 に あるね。みじかい はりは '+h+' を さすから、'+a+' ちょうど。';
     const fives=Math.floor(m/5),extra=m%5;
@@ -67,22 +76,32 @@ internal static partial class LearningMarkupPatcher
     }
     if(Math.random()<(stage>=3?.3:.2))return this.pickWeekday(stage);
     if(g>=2&&timeChance&&Math.random()<timeChance)return this.pickTimeUnits(g);
-    const hourStr=x=>((x-1+12)%12+1)+'じ';
     const kinds=stage<=1?(g===1?['hour']:['hour','half']):stage===2?['hour','half','half']:
       stage===3?['hour','half','minute']:g===1?['half','minute']:['both','minute','ticks'];
     const k=kinds[this.rand(0,kinds.length-1)],h=this.rand(1,12);
-    let m=0,ask='hour',prompt='なんじ？',a='',pool=[];
-    if(k==='hour'){m=0;ask='hour';prompt='なんじ？';a=h+'じ';pool=[hourStr(h+1),hourStr(h-1),hourStr(h+2),hourStr(h+3)];}
-    else if(k==='half'){m=30;ask='both';prompt='なんじ なんぷん？';a=h+'じ30ぷん';pool=[hourStr(h+1).replace('じ','じ30ぷん'),h+'じ',hourStr(h-1).replace('じ','じ30ぷん'),hourStr(h+2).replace('じ','じ30ぷん')];}
-    else if(k==='minute'){const mins=[5,10,15,20,25,35,40,45,50,55];m=mins[this.rand(0,mins.length-1)];ask='minute';prompt='なんぷん？';a=this.minuteText(m);pool=[5,10,15,20,25,30,35,40,45,50,55].filter(x=>x!==m).map(x=>this.minuteText(x));}
-    else if(k==='ticks'){
-      m=this.rand(1,11)*5+this.rand(1,4);
-      ask='both';prompt='なんじ なんぷん？';a=h+'じ'+this.minuteText(m);
+    const mins=this.clockMinutes(k);
+    const m=k==='hour'?0:k==='half'?30:k==='ticks'?this.rand(1,11)*5+this.rand(1,4):mins[this.rand(0,mins.length-1)];
+    return this.clockReadingQuestion(h,m,k==='hour'||k==='minute'?k:'both');
+  }
+  clockMinutes(kind){return kind==='minute'?[5,10,15,20,25,35,40,45,50,55]:[10,15,20,40,45,50];}
+  clockReadingAnswer(h,m,ask){
+    return (ask==='minute'?'':h+'じ')+(ask==='hour'?'':this.minuteText(m));
+  }
+  clockReadingQuestion(h,m,ask){
+    const hourStr=x=>((x-1+12)%12+1)+'じ';
+    const prompt=ask==='hour'?'なんじ？':ask==='minute'?'なんぷん？':'なんじ なんぷん？';
+    const a=this.clockReadingAnswer(h,m,ask);
+    let pool;
+    if(ask==='hour')pool=[hourStr(h+1),hourStr(h-1),hourStr(h+2),hourStr(h+3)];
+    else if(ask==='minute')pool=[5,10,15,20,25,30,35,40,45,50,55].filter(x=>x!==m).map(x=>this.minuteText(x));
+    else if(m===30)pool=[hourStr(h+1)+'30ぷん',h+'じ',hourStr(h-1)+'30ぷん',hourStr(h+2)+'30ぷん'];
+    else if(m%5){
       pool=[m-1,m===59?m-2:m+1,m-5].map(x=>h+'じ'+this.minuteText(x));
       pool.push(hourStr(h+1)+this.minuteText(m));
     }
-    else{const mins=[10,15,20,40,45,50];m=mins[this.rand(0,mins.length-1)];ask='both';prompt='なんじ なんぷん？';a=h+'じ'+this.minuteText(m);pool=[hourStr(h+1).replace('じ','じ'+this.minuteText(m)),h+'じ'+this.minuteText(m===15?45:15),hourStr(h-1).replace('じ','じ'+this.minuteText(m)),h+'じ'];}
-    return{topic:'clock',mode:'choices',isClock:true,h:h,m:m,ask:ask,prompt:prompt,answer:a,choices:this.pick4(a,pool),explanation:this.clockExplain(h,m,ask,a)};}
+    else pool=[hourStr(h+1)+this.minuteText(m),h+'じ'+this.minuteText(m===15?45:15),hourStr(h-1)+this.minuteText(m),h+'じ'];
+    return {topic:'clock',mode:'choices',isClock:true,h,m,ask,prompt,answer:a,choices:this.pick4(a,pool),explanation:this.clockExplain(h,m,ask,a)};
+  }
   // 3本を くらべる。ときどき ぜんぶ同じにして「どれも おなじ」も 正解になるようにし、
   // 2たくの あてずっぽう（せいかい率50%）を なくす。
   measureCompare(){

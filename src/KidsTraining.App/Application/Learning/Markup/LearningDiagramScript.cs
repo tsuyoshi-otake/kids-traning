@@ -15,6 +15,11 @@ internal static partial class LearningMarkupPatcher
     return null;
   }
 
+  clockHandDescription(q){
+    const hour=Number(q.h),minute=Number(q.m);
+    const mark=Math.floor(minute/5)||12,offset=minute%5;
+    return '短い針は '+hour+(minute?' と '+(hour%12+1)+' の間':'')+'、長い針は '+mark+(offset?' から右回りに '+offset+' 目盛り進んだ位置':'')+' を指しています。';
+  }
   clockDiagram(q,worked){
     const e=React.createElement,marks=[],ink='#233e5c',blue='#246195',red='#be471b';
     const hand=(part,angle,length,width,color)=>e('path',{'data-hand':part,transform:'rotate('+angle+')',

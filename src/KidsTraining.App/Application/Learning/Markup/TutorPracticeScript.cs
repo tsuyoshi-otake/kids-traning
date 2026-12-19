@@ -8,6 +8,10 @@ internal static partial class LearningMarkupPatcher
     if(!lesson)return null;
     const unit=this.curriculumUnit(q.unitId);
     if(!unit||unit.grade!==q.grade||unit.topicId!==q.topic)return null;
+    if(q.isClock){
+      const check=this.tutorClockCheck(q,excluded.length+1);
+      return check?{lesson,check}:null;
+    }
     const key=text=>String(text).normalize('NFKC').replace(/\s+/g,'');
     const used=new Set([q.prompt,...excluded].map(key)),skill=this.practiceSkill(q);
     // Generate a sibling without allocating a session question, recording a
@@ -33,8 +37,9 @@ internal static partial class LearningMarkupPatcher
   }
   tutorPracticePlan(q){
     if(!q?.prompt||!q.unitId||q.answer==null||q.diagram||q.figure||q.display||q.readingTarget||
-      q.punctuation||q.isTape||q.isChart||q.isClock||q.speakChoices||
-      !['story','dokkai','goi','bun'].includes(q.topic))return null;
+      q.punctuation||q.isTape||q.isChart||q.speakChoices)return null;
+    if(q.isClock)return this.tutorClockPlan(q);
+    if(!['story','dokkai','goi','bun'].includes(q.topic))return null;
     const answer=String(q.answer),choices=q.mode==='choices'?q.choices?.map(String):undefined;
     if(q.mode!=='num'&&!choices?.includes(answer))return null;
     const skill=this.practiceSkill(q);
@@ -43,6 +48,47 @@ internal static partial class LearningMarkupPatcher
     if(!path)return null;
     const [first,last]=path;
     return {prompt:q.prompt,answer,choices,original:q,steps:[first,{...last,expected:answer,choices}]};
+  }
+  tutorClockCheck(q,variant){
+    // The dial, not the printed prompt, distinguishes clock questions.
+    // Keep half hours and individual ticks at the same level of precision.
+    if(variant>3)return null;
+    const h=(q.h-1+variant*3)%12+1;
+    let m=q.m;
+    if(m%5)m=5+(m-5+variant*10)%55;
+    else if(m&&m!==30){
+      const minutes=this.clockMinutes(q.ask);
+      m=minutes[(minutes.indexOf(m)+variant)%minutes.length];
+    }
+    return this.tutorClockPlan({...this.clockReadingQuestion(h,m,q.ask),
+      grade:q.grade,unitId:q.unitId,difficulty:q.difficulty});
+  }
+  tutorClockPlan(q){
+    const {h,m,ask,prompt,answer,choices}=q;
+    if(q.topic!=='clock'||q.mode!=='choices'||!Array.isArray(choices)||!choices.includes(answer)||
+       !Number.isInteger(h)||h<1||h>12||!Number.isInteger(m)||m<0||m>59||
+       !['hour','minute','both'].includes(ask)||(ask==='hour')!==(m===0)||
+       answer!==this.clockReadingAnswer(h,m,ask))return null;
+    const visual=React.createElement('div',{className:'kt-tutor-clock',role:'img',
+      'aria-label':this.clockHandDescription(q)},this.clockDiagram(q,false));
+    const steps=[];
+    if(ask==='both'){
+      const next=h%12+1;
+      steps.push({say:'みじかい はりを みよう。「じ」は いくつかな？',
+        help:'ふたつの すうじの あいだなら、もう すぎた ほうを よむよ。',
+        expected:h+'じ',choices:(h%2?[h,next]:[next,h]).map(n=>n+'じ'),visual});
+    }else{
+      const hour=ask==='hour';
+      steps.push({say:(hour?'「じ」':'「ふん」')+'を よむのは どちらの はり？',
+        help:'みじかい はりは「じ」、ながい はりは「ふん」を あらわすよ。',
+        expected:hour?'みじかい はり':'ながい はり',choices:['みじかい はり','ながい はり'],visual});
+    }
+    steps.push({say:ask==='hour'?'みじかい はりは どの すうじを さしているかな？':
+      'ながい はりを みよう。12から みぎまわりに かぞえてみよう。'+prompt,
+      help:ask==='hour'?'ながい はりが 12なら、ちょうどの じこくだよ。':
+        'すうじ ひとつぶんで 5ふんだよ。'+(m%5?'その あとの ちいさい めもりは 1ぷんずつ たそう。':'12を 0として、5ふんずつ かぞえてみよう。'),
+      expected:answer,choices,visual});
+    return {prompt,original:q,answer,choices,steps,questionVisual:visual,practiceKey:h+':'+m};
   }
   tutorClueMap(...cards){
     const e=React.createElement;

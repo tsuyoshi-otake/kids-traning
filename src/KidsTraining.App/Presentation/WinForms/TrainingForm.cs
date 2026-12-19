@@ -382,6 +382,7 @@ internal sealed class TrainingForm : Form
                 }
 
                 webView.Visible = true;
+                webView.Focus();
             }
             finally
             {
@@ -676,11 +677,11 @@ internal sealed class TrainingForm : Form
 
         BeginInvoke(new Action(() =>
         {
-            if (!canExit && !IsDisposed)
-            {
-                Activate();
-                webView.Focus();
-            }
+            // Refocusing WebView2's already focused child sends a window blur
+            // to the page, which cancels speech on every lock timer tick.
+            if (canExit || IsDisposed || webView.ContainsFocus) return;
+            Activate();
+            webView.Focus();
         }));
     }
 

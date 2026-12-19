@@ -276,8 +276,16 @@ function verifyDesktopSubmission(app) {
 
 function verifyAutomaticReading(app) {
   const messages=[], events=new Map(), replies=new Set();
-  const add=(event,fn,capture)=>{if(!capture)events.set(event,fn);};
-  const remove=(event,fn)=>{if(events.get(event)===fn)events.delete(event);};
+  const add=(event,fn,capture)=>{
+    if(capture)return;
+    if(!events.has(event))events.set(event,new Set());
+    events.get(event).add(fn);
+  };
+  const remove=(event,fn)=>{
+    const handlers=events.get(event);
+    if(handlers?.delete(fn)&&!handlers.size)events.delete(event);
+  };
+  const fire=event=>{for(const fn of events.get(event))fn();};
   const bridge={
     postMessage:data=>{if(/^kidsTraining\.read/.test(data))messages.push(data);},
     addEventListener:(_,fn)=>replies.add(fn), removeEventListener:(_,fn)=>replies.delete(fn)
@@ -310,7 +318,7 @@ function verifyAutomaticReading(app) {
     assert.equal(messages[0],prefix+prompt);
     assert.equal(reader().title,'とめる');
     app.setState({});
-    events.get('focus')();
+    fire('focus');
     assert.equal(messages.length,1);
     reader().onClick();
     assert.equal(messages.at(-1),prefix);
@@ -330,11 +338,11 @@ function verifyAutomaticReading(app) {
     show({...q});
     assert.equal(messages.length,4);
     document.hidden=false;
-    events.get('visibilitychange')();
+    fire('visibilitychange');
     assert.match(messages.at(-1),/^kidsTraining\.readAi:\d+:10時45分/);
-    events.get('blur')();
+    fire('blur');
     assert.match(messages.at(-1),/^kidsTraining\.readAi:\d+:$/);
-    events.get('focus')();
+    fire('focus');
     assert.equal(messages.length,6);
     show({grade:2,topic:'add',mode:'num',prompt:'12 − 4 − 4',answer:'4'});
     assert.match(messages.at(-1),/:12 ひく 4 ひく 4$/);

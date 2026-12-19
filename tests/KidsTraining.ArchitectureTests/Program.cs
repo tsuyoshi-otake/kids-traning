@@ -146,6 +146,12 @@ internal static class Program
             html.Contains("{{ clockAskLabel }}</div>", StringComparison.Ordinal) &&
             !html.Contains("分を示す時計。", StringComparison.Ordinal),
             "the clock should describe hand positions separately from its visible guidance");
+        Assert(
+            html.Contains(".kt-choice-stage:has(> .kt-clock-visual)", StringComparison.Ordinal) &&
+            html.Contains("div:has(> .kt-placement-figure .kt-clock-visual)", StringComparison.Ordinal) &&
+            html.Contains(".kt-clock-label { grid-area: 2 / 2;", StringComparison.Ordinal) &&
+            html.Contains(":has(.kt-clock-face) .kt-choice-grid { grid-column: 1 / -1;", StringComparison.Ordinal),
+            "clock questions need room for the two-line guide and all four choices in practice and placement");
         var figureStart = html.IndexOf("class=\"kt-placement-figure\"", StringComparison.Ordinal);
         var figureEnd = html.IndexOf("{{ calibIsWritten }}", StringComparison.Ordinal);
         Assert(figureStart > 0 && figureEnd > figureStart &&
@@ -975,6 +981,15 @@ internal static class Program
             "Presentation",
             "WinForms",
             "TrainingForm.cs"));
+        var showPage = trainingFormSource.IndexOf("webView.Visible = true;", StringComparison.Ordinal);
+        var lockStart = trainingFormSource.IndexOf("private void EnforceLock()", StringComparison.Ordinal);
+        var focusGuard = trainingFormSource.IndexOf("webView.ContainsFocus) return;", StringComparison.Ordinal);
+        Assert(
+            showPage >= 0 && lockStart > showPage &&
+            trainingFormSource[showPage..lockStart].Contains("webView.Focus()", StringComparison.Ordinal) &&
+            focusGuard > lockStart &&
+            trainingFormSource.IndexOf("webView.Focus()", lockStart, StringComparison.Ordinal) > focusGuard,
+            "focus the learning page when shown, but do not interrupt speech by refocusing it on every lock tick");
         Assert(
             html.Contains("resetToBeginner=!hasMeaningfulProgress(profile)&&!profile.progressResetAt", StringComparison.Ordinal),
             "a reset profile loses its selected grade on the next launch");

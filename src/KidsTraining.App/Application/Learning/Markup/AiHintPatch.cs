@@ -61,7 +61,7 @@ internal static partial class LearningMarkupPatcher
   // The answer stays in the lesson. Reject hints that quote it, including
   // alternate spacing or full-width digits, before displaying or speaking them.
   usableAiHint(q,data){
-    const fold=value=>String(value??'').normalize('NFKC').toLowerCase().replace(/\s/g,'');
+    const fold=value=>q.isClock?this.clockReadingText(value):String(value??'').normalize('NFKC').toLowerCase().replace(/\s/g,'');
     const answer=fold(q.answer);
     return [data.notice,data.step].every(text=>{
       if(typeof text!=='string'||!text.trim()||text.length>90)return false;
@@ -152,21 +152,25 @@ internal static partial class LearningMarkupPatcher
   }
   aiHintView(q,mistakes){
     const bridge=this.aiHintBridge();
-    if(!bridge||!(mistakes>0||this._aiHintDue===q||this.state.usedAiHint)||
-        typeof q.prompt!=='string'||!q.prompt.trim()||q.prompt.length>1200||
+    if(!bridge||typeof q.prompt!=='string'||!q.prompt.trim()||q.prompt.length>1200||
         !Number.isInteger(q.grade)||!this.aiHintCurrent(q))return null;
+    // The learner can ask to work together before making a first attempt.
+    // Only the separate hint and microphone buttons wait for the prompt timer.
+    const offerHint=mistakes>0||this._aiHintDue===q||this._aiHint?.q===q;
+    const offerTutor=this.tutorAvailable(q);
+    if(!offerHint&&!offerTutor&&this._tutor?.q!==q)return null;
     const e=React.createElement,h=this._aiHint?.q===q?this._aiHint:null;
     const button=(label,props)=>e('button',{type:'button',...props},label);
     const keyboard=ev=>{if(ev.key==='Enter'||ev.key===' ')ev.stopPropagation();};
     const speak=()=>this.openAiHint(q,bridge,'listen');
-    const hints=button(h?.status==='waiting'?'まってね…':'💡 AI ヒント',{
+    const hints=offerHint&&button(h?.status==='waiting'?'まってね…':'💡 AI ヒント',{
       className:'kt-ai-launch','aria-haspopup':'dialog',onKeyDown:keyboard,
       onClick:()=>this.openAiHint(q,bridge)});
     const mic=window.__kidsTrainingHost.voiceQuestions===true;
-    const tutorButton=()=>this.tutorAvailable(q)&&button('せんせいと とく',{
+    const tutorButton=()=>offerTutor&&button('せんせいと とく',{
       className:'kt-ai-launch kt-tutor-open','aria-haspopup':'dialog',onKeyDown:keyboard,
       disabled:h?.status==='waiting',onClick:()=>this.startTutor(q)});
-    const launch=e(React.Fragment,null,tutorButton(),hints,mic?button('🎤 しつもん',{
+    const launch=e(React.Fragment,null,tutorButton(),hints,offerHint&&mic?button('🎤 しつもん',{
       className:'kt-ai-launch kt-ai-mic','aria-haspopup':'dialog',onKeyDown:keyboard,
       disabled:h?.status==='waiting',onClick:speak}):null);
     if(this._tutor?.q===q)return e(React.Fragment,null,launch,this.tutorView(this._tutor));

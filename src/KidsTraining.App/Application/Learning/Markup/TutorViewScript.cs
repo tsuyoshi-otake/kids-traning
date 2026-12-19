@@ -152,6 +152,7 @@ internal static partial class LearningMarkupPatcher
   .kt-tutor-problem[data-math=yes]{font-size:clamp(31px,3.7vw,58px);line-height:1.4;letter-spacing:.015em;overflow:visible;max-height:none}
   .kt-tutor-focus{color:#075851;background:linear-gradient(transparent 70%,#ffe18a 70%);border-radius:6px}
   .kt-tutor-picture{width:100%;max-height:30dvh;overflow:auto;background:#ffffffdc;border-radius:18px}
+  .kt-tutor-clock svg{display:block;width:min(100%,30dvh,264px);margin:auto}
   .kt-tutor-dots i{width:48px;height:9px;border-radius:8px;background:#d4e2ee}
   .kt-tutor-dots i[data-on=yes]{background:#16907c}
   .kt-tutor-medal{font-size:70px;border:7px solid #f7b334;background:#fff2bb;color:#c3690e;border-radius:100%;line-height:1.35;width:100px}

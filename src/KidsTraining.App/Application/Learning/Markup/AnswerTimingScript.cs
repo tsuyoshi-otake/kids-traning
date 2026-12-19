@@ -14,9 +14,11 @@ internal static partial class LearningMarkupPatcher
       [window,'pagehide',suspend],[window,'pageshow',sync],
       [document,'pointerdown',activity],[document,'keydown',activity]
     ];
-    for(const [target,event,listener] of bindings)target.addEventListener?.(event,listener,true);
+    // Capture activity inside dialogs, but only suspend on window blur.
+    // Disabling the send button also blurs it while a tutor reply is pending.
+    for(const [target,event,listener] of bindings)target.addEventListener?.(event,listener,target===document);
     this._disposeAnswerTiming=()=>{
-      for(const [target,event,listener] of bindings)target.removeEventListener?.(event,listener,true);
+      for(const [target,event,listener] of bindings)target.removeEventListener?.(event,listener,target===document);
       this._answerClock=null;
     };
   }

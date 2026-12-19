@@ -12,7 +12,7 @@ internal static partial class LearningMarkupPatcher
     return this._tutorOffer.available;
   }
   startTutor(q){
-    if(this._tutor||!this.aiHintCurrent(q)||this.state.learningTool||this._aiHint?.status==='waiting')return;
+    if(this._tutor||!this.aiHintBridge()||!this.aiHintCurrent(q)||this.state.learningTool||this._aiHint?.status==='waiting')return;
     this.retireAiHint();
     this.stopPrimaryVoice();
     this.stopEnglishSpeech();
@@ -114,7 +114,7 @@ internal static partial class LearningMarkupPatcher
   }
   // Match a complete spoken answer. A number inside a follow-up question
   // ("また 12 から？") is not an attempt and must never advance the step.
-  tutorAnswer(text,choices){
+  tutorAnswer(text,choices,clock=false){
     const value=String(text).normalize('NFKC').trim();
     if(/[?？]/.test(value))return null;
     const compact=value.replace(/[\s、。!]/g,'').toLowerCase();
@@ -122,6 +122,10 @@ internal static partial class LearningMarkupPatcher
       'よん':4,'よっつ':4,'し':4,'ご':5,'いつつ':5,'ろく':6,'むっつ':6,'なな':7,'しち':7,'ななつ':7,
       'はち':8,'やっつ':8,'きゅう':9,'ここのつ':9,'じゅう':10,'とお':10};
     const clean=compact.replace(/^(?:のこり|残り|こたえ|答え)(?:は|が)?/,'').replace(/(?:だとおもう|だと思う|だよ|です|でした|だ)$/,'');
+    if(clock){
+      const time=this.clockReadingText(clean);
+      if(/^(?:\d{1,2}じ(?:\d{1,2}[ふぷ]ん)?|\d{1,2}[ふぷ]ん)$/.test(time))return time;
+    }
     const number=part=>{
       if(/^\d+$/.test(part))return String(Number(part));
       if(Object.hasOwn(kana,part))return String(kana[part]);
@@ -153,7 +157,12 @@ internal static partial class LearningMarkupPatcher
     this.stopTutorVoice(t);
     const task=this.tutorStep(t),expected=String(task.expected);
     const fold=s=>String(s).normalize('NFKC').replace(/\s/g,'').toLowerCase();
-    const answer=choice?reply:this.tutorAnswer(reply,task.choices);
+    const clock=t.plan.original?.isClock;
+    let answer=choice?reply:this.tutorAnswer(reply,task.choices,clock);
+    // A bare number suffices only when the teacher asked for a single unit.
+    if(clock&&/^\d+$/.test(answer)&&/^\d+(じ|[ふぷ]ん)$/.test(expected)){
+      answer=expected.endsWith('じ')?answer+'じ':this.minuteText(Number(answer));
+    }
     const matches=value=>fold(value)===fold(reply)||(answer!=null&&fold(answer)===fold(value));
     const originalSolved=t.split&&matches(t.plan.steps[t.index].expected);
     if(originalSolved||matches(expected)){
@@ -207,7 +216,8 @@ internal static partial class LearningMarkupPatcher
       return;
     }
     t.notice='';
-    const payload={Grade:t.q.grade,Prompt:t.plan.prompt,Question:reply,
+    const prompt=clock?this.clockHandDescription(t.plan.original)+t.plan.prompt:t.plan.prompt;
+    const payload={Grade:t.q.grade,Prompt:prompt,Question:reply,
       Tutor:{Index:t.index+1,Count:t.plan.steps.length,Task:step.say,Previous:t.line}};
     const approach=t.guidance?.[t.index];
     if(approach)payload.Tutor.Approach=approach;
@@ -219,7 +229,7 @@ internal static partial class LearningMarkupPatcher
         return;
       }
       const safe=data.status==='ok'&&[step.expected,t.plan.answer].every(answer=>
-        this.usableAiHint({prompt:t.plan.prompt,answer},data));
+        this.usableAiHint({prompt,answer,isClock:clock},data));
       if(safe)this.tutorTell(t,data.notice+' '+data.step);
       else{
         this.tutorTell(t,local||step.help);
@@ -235,7 +245,7 @@ internal static partial class LearningMarkupPatcher
       this.tutorTell(t,'いっしょに とけたね。こんどは ひとりで ためしてみよう。');
       return;
     }
-    t.tried.push(next.prompt);
+    t.tried.push(next.practiceKey||next.prompt);
     t.guidance=null;
     t.guideCue=null;
     t.plan=next;
@@ -245,7 +255,8 @@ internal static partial class LearningMarkupPatcher
     t.peer=null;
     if(t.tried.length<3){
       t.peer=t.math?this.tutorArithmetic(t.q,t.tried.length+1):this.tutorPractice(t.q,t.tried)?.check;
-      if(t.peer&&(t.peer.prompt===t.q.prompt||t.tried.includes(t.peer.prompt)))t.peer=null;
+      const key=t.peer?.practiceKey||t.peer?.prompt;
+      if(key===t.q.prompt||t.tried.includes(key))t.peer=null;
     }
     const line='いっしょに とけたね！ つぎは ひとりで やってみよう。';
     const prompt=next.spoken||this.primaryPromptText(next.original)||'もんだいを よんでね。';

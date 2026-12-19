@@ -176,9 +176,7 @@ class Component extends DCLogic {
     let clockAria='';
     if(isClock){const q=figure;
       clockAskLabel=q.ask==='hour'?'みじかい はりを みよう':q.ask==='minute'?'ながい はりを みよう':'みじかい はりは「じ」\nながい はりは「ふん」';
-      const hour=Number(q.h),minute=Number(q.m);
-      const mark=Math.floor(minute/5)||12,offset=minute%5;
-      clockAria='短い針は '+hour+(minute?' と '+(hour%12+1)+' の間':'')+'、長い針は '+mark+(offset?' から右回りに '+offset+' 目盛り進んだ位置':'')+' を指しています。'+clockAskLabel;
+      clockAria=this.clockHandDescription(q)+clockAskLabel;
     }
     if(figure&&(figure.isCount||figure.isOrder)){
       isMeasureViz=true;

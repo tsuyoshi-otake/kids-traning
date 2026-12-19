@@ -639,53 +639,6 @@ internal static partial class LearningMarkupPatcher
       margin-top: var(--kt-space-1) !important;
     }
 
-    .kt-choice-stage:has(.kt-clock-face) {
-      display: grid !important;
-      grid-template-columns: 240px minmax(0, 1fr);
-      grid-template-rows: auto auto minmax(0, auto) auto;
-      column-gap: var(--kt-space-6);
-      align-content: center;
-      align-items: center;
-    }
-
-    .kt-choice-stage:has(.kt-clock-face) > .kt-clock-visual {
-      grid-column: 1;
-      grid-row: 1 / 5;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-width: 0;
-    }
-
-    .kt-choice-stage:has(.kt-clock-face) .kt-clock-face {
-      width: 216px !important;
-      height: 216px !important;
-      margin: 0 auto !important;
-    }
-
-    .kt-choice-stage:has(.kt-clock-face) .kt-clock-label {
-      margin: var(--kt-space-2) 0 0 !important;
-      text-align: center;
-    }
-
-    .kt-choice-stage:has(.kt-clock-face) > .kt-question-prompt {
-      grid-column: 2;
-      grid-row: 1;
-    }
-
-    .kt-choice-stage:has(.kt-clock-face) > .kt-choice-instruction {
-      grid-column: 2;
-      grid-row: 2;
-    }
-
-    .kt-choice-stage:has(.kt-clock-face) > .kt-choice-grid {
-      grid-column: 2;
-      grid-row: 3 / 5;
-      width: 100% !important;
-      margin-top: var(--kt-space-3) !important;
-    }
-
     .kt-measure-visual:has(.kt-measure-row:nth-child(3)) {
       display: grid !important;
       grid-template-columns: repeat(2, max-content) !important;
@@ -892,10 +845,6 @@ internal static partial class LearningMarkupPatcher
     }
     .kt-clock-face { width: min(222px, 56vw, 30vh); }
     .kt-clock-label { font-size: 16px; margin: 2px 0; }
-    .kt-choice-stage:has(.kt-clock-face) .kt-question-prompt {
-      order: -1;
-      text-wrap: balance;
-    }
     .kt-shape-visual:has(svg) > div { width: min(264px, 72vw, 31vh); }
     .kt-choice-stage:has(.kt-clock-face, .kt-shape-visual, .kt-measure-visual) .kt-choice-grid,
     [data-screen-label]:has(.kt-placement-figure) .kt-choice-grid {
@@ -931,6 +880,84 @@ internal static partial class LearningMarkupPatcher
     .kt-feedback-screen .kt-answer-copy { width: 100%; padding: 6px 8px; }
     .kt-feedback-screen .kt-answer-copy-ask { font-size: 16px; }
     .kt-feedback-screen .kt-answer-copy-choice { padding: 8px 4px; font-size: 19px; }
+  }
+
+  /* Keep the clock beside the question in both practice and placement.
+     A stacked face plus the two-line minute guide leaves no space for
+     a retry hint and the reveal button at 125% desktop scaling. */
+  .kt-choice-stage:has(> .kt-clock-visual),
+  div:has(> .kt-placement-figure .kt-clock-visual) {
+    display: grid !important;
+    grid-template-columns: min(32vw, 280px) minmax(0, 840px);
+    grid-template-rows: auto auto auto;
+    column-gap: var(--kt-space-6);
+    justify-content: center !important;
+    align-content: center;
+    text-align: center;
+  }
+  .kt-choice-stage > .kt-clock-visual,
+  .kt-placement-figure:has(.kt-clock-visual) {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+  [data-screen-label]:has(.kt-clock-face) .kt-question-prompt {
+    font-size: clamp(22px, 3.5vw, 48px) !important;
+    padding: 0 !important;
+    word-break: keep-all !important;
+  }
+  @media (max-width: 659px) {
+    [data-screen-label]:has(.kt-clock-face) {
+      padding: 8px 10px 12px !important;
+    }
+    [data-screen-label]:has(.kt-clock-face) .kt-question-metadata > span:not(.kt-primary-reader) {
+      padding: 3px 4px !important;
+      font-size: 14px !important;
+    }
+    .kt-choice-stage:has(> .kt-clock-visual),
+    div:has(> .kt-placement-figure .kt-clock-visual) {
+      grid-template-columns: min(46%, 220px) minmax(0, 1fr);
+      column-gap: 8px;
+    }
+    .kt-placement-figure:has(.kt-clock-visual), .kt-clock-visual { display: contents; }
+    .kt-clock-visual .kt-clock-face {
+      grid-area: 1 / 1 / 4 / 2;
+      width: 100%;
+    }
+    .kt-clock-label { grid-area: 2 / 2; font-size: clamp(14px, 4vw, 16px); }
+    [data-screen-label]:has(.kt-clock-face) .kt-choice-grid { grid-column: 1 / -1; }
+    [data-screen-label]:has(.kt-clock-face) .kt-question-prompt {
+      margin-bottom: 0 !important;
+      line-height: 1.35 !important;
+    }
+    [data-screen-label]:has(.kt-clock-face) :is(.kt-choice-instruction, .kt-placement-figure + div) {
+      font-size: clamp(14px, 4vw, 16px) !important;
+    }
+    [data-screen-label]:has(.kt-clock-face) > [role="status"] {
+      margin-top: 4px !important;
+      padding: 4px 8px !important;
+      font-size: 16px !important;
+      line-height: 1.4 !important;
+    }
+  }
+  @media (max-width: 420px) {
+    /* Keep all three help actions together below the progress meter on retries. */
+    [data-screen-label]:has(.kt-clock-face) .kt-ai-launch {
+      order: 1;
+      flex: 1 1 28%;
+      white-space: normal;
+      word-break: keep-all;
+      padding-inline: 2px;
+      font-size: clamp(14px, 4.3vw, 17px);
+    }
+    [data-screen-label]:has(.kt-clock-face) .kt-tutor-open { flex-basis: 37%; }
+    [data-screen-label]:has(.kt-clock-face) .kt-question-metadata > span:not(.kt-primary-reader) {
+      padding-inline: 2px !important;
+      font-size: 13px !important;
+    }
+    [data-screen-label]:has(.kt-clock-face) .kt-question-metadata :is(.kt-speech-button, .kt-lesson-open) {
+      padding-inline: 3px;
+      font-size: 14px;
+    }
   }
 
   /* Keep a worked chart large enough to read both axes and the data table. */

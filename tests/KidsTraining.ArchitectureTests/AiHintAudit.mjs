@@ -46,6 +46,7 @@ export function auditAiHints(runtime) {
     Math.random=()=>(seed=Math.imul(seed,16807)>>>0)/2**32;
     globalThis.window={chrome:{webview:bridge},__kidsTrainingHost:{aiHints:false}};
     const a=lesson();
+    assert.equal(ui(a),null,'No tutor without the parent setting');
     a.checkNumeric('99');
     assert.equal(ui(a),null,'no key');
     window.__kidsTrainingHost.aiHints=true;
@@ -84,14 +85,17 @@ export function auditAiHints(runtime) {
       const b=lesson(unit);
       b.syncAnswerTiming(true,false,0);
       const alarm=b._aiAlarm;
-      assert.equal(ui(b),null);
+      assert.ok(button(b,'せんせいと とく'),'Tutor available on the unanswered question');
+      assert.equal(open(b),undefined);
+      assert.equal(b.state.usedAiHint,false);
       b.syncAnswerTiming(true,true,35000);
       assert.equal(b._aiAlarm,alarm,'typing must not postpone the offer');
       b.syncAnswerTiming(false,false,40000);
       assert.equal(b._aiAlarm,null);
       b.syncAnswerTiming(true,false,140000);
       b.syncAnswerTiming(false,false,159999);
-      assert.equal(ui(b),null,'background time counted or early hint');
+      assert.equal(open(b),undefined,'background time counted or early hint');
+      assert.ok(button(b,'せんせいと とく'));
       b.syncAnswerTiming(true,false,200000);
       b.syncAnswerTiming(false,false,200001);
       b.syncAnswerTiming(true,false,200002);

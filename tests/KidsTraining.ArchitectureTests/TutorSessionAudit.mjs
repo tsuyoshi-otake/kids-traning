@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 // memory-only WebView bridge. No child profile, microphone or key is needed.
 export function auditTutorSession(runtime) {
   const oldWindow=Object.getOwnPropertyDescriptor(globalThis,'window'),random=Math.random;
+  const oldDocument=Object.getOwnPropertyDescriptor(globalThis,'document');
+  const timing=new Map();
   const prefix='kidsTraining.hint:',messages=[],listeners=new Set();
   const bridge={
     postMessage:message=>messages.push(message),
@@ -37,7 +39,14 @@ export function auditTutorSession(runtime) {
   try{
     let seed=142;
     Math.random=()=>(seed=Math.imul(seed,16807)>>>0)/2**32;
-    globalThis.window={chrome:{webview:bridge},__kidsTrainingHost:host};
+    globalThis.document={hidden:false,hasFocus:()=>true};
+    globalThis.window={chrome:{webview:bridge},__kidsTrainingHost:host,
+      addEventListener:(event,fn,capture)=>timing.set(event,{fn,capture}),
+      removeEventListener:(event,fn,capture)=>{
+        const binding=timing.get(event);
+        if(binding?.fn===fn&&binding.capture===capture)timing.delete(event);
+      }};
+    app.mountAnswerTiming();
     const p=app.ensureLearningProfile({name:'private learner',grade:2,stars:0,xp:0,mastery:{}});
     app.setState({profiles:[p],profileIdx:0,screen:'start',muted:false,
       settings:{...app.defaultSettings(),schoolGrade:2,preferSchoolGrade:true}});
@@ -47,8 +56,11 @@ export function auditTutorSession(runtime) {
     session.rolePlan[0]='mixed';
     app.setState({...app.freshQ(),screen:'quiz',session});
     app.setIntroLesson(app.cur(),false);
-    assert.equal(ui(),null);
-    app.checkNumeric('99');
+    assert.ok(button('せんせいと とく'),'No wait or deliberate error to ask the teacher');
+    assert.equal(button('💡 AI ヒント'),undefined);
+    assert.equal(button('🎤 しつもん'),undefined);
+    assert.equal(app.state.usedAiHint,false);
+    assert.equal(messages.length,0,'Rendering an offer must not contact the host');
     const before=JSON.stringify([app.state.session,app.state.numMiss,p]);
     const t=start();
     assert.ok(app.state.usedAiHint);
@@ -87,6 +99,11 @@ export function auditTutorSession(runtime) {
     respond(2,'confirm',question);
     assert.equal(t.draft,question);
     click('つたえる');
+    // The focused send button blurs when disabled. Its blur reaches only
+    // capture listeners and must not cancel the pending question.
+    const blur=timing.get('blur');
+    if(blur.capture)blur.fn({target:{tagName:'BUTTON'}});
+    assert.ok(t.request,'Changing focus inside the tutor cancelled a real question');
     assert.deepEqual(requests().at(-1),{Id:3,Grade:2,Prompt:t.plan.prompt,Question:question,
       Tutor:{Index:2,Count:2,Task:t.plan.steps[1].say,Previous:previous}});
     assert.ok(!JSON.stringify(app.checkpointState()).includes(question));
@@ -94,11 +111,20 @@ export function auditTutorSession(runtime) {
     assert.ok(t.request);
     respond(3,'ok','いちど たべた あめは もどらないね。','ばつの ない あめを みよう。');
     assert.match(t.line,/たべた あめ/);
+    const advice=messages.at(-1).match(/^(kidsTraining\.readAi:\d+:)(.+)$/);
+    assert.equal(advice?.[2],t.line,'Auto-read the complete reply to a free question');
+    emit(advice[1]+'ok');
+    assert.equal(t.voice,null);
+    click('じどう オン');
+    assert.ok(button('じどう オフ'));
     assert.equal(t.index,1);
     assert.ok(!JSON.stringify(app.checkpointState()).includes('たべた あめ'));
     submit('じゃあ いくつ？');
+    const pending=messages.length;
     respond(4,'ok','こたえは 4 だよ。','おしまい。');
     assert.doesNotMatch(t.line,/こたえは|おしまい/);
+    assert.equal(messages.length,pending,'Auto-read off must also silence fallback advice');
+    click('じどう オフ');
     assert.equal(t.phase,'guide');
     click('4');
     click('つたえる');
@@ -113,6 +139,11 @@ export function auditTutorSession(runtime) {
     click('もんだいに もどる');
     assert.equal(app._tutor,null);
     assert.equal(app.cur(),q);
+    assert.equal(app.state.input,'');
+    assert.equal(app.state.numMiss,0);
+    assert.equal(app.checkpointState().usedAiHint,true);
+    assert.equal(button('💡 AI ヒント'),undefined,'Tutor use alone must not unlock the separate hint');
+    assert.equal(button('🎤 しつもん'),undefined);
     assert.equal(listeners.size,0);
 
     const coached=start();
@@ -143,7 +174,7 @@ export function auditTutorSession(runtime) {
     const paused=start();
     click('🎤 かずを いう');
     const id=requests().at(-1).Id;
-    app.syncAnswerTiming(false);
+    blur.fn({target:window});
     assert.equal(messages.at(-1),prefix+'cancel');
     respond(id,'confirm','八個');
     assert.equal(paused.draft,'');
@@ -159,6 +190,7 @@ export function auditTutorSession(runtime) {
     assert.equal(app.tutorAnswer('8こから？'),null);
     host.voiceQuestions=false;
     app.setState({muted:true});
+    app.checkNumeric('99');
     const count=messages.length;
     click('💡 AI ヒント');
     respond(requests().at(-1).Id,'ok','いちどに とらずに、','わけてみよう。');
@@ -190,13 +222,65 @@ export function auditTutorSession(runtime) {
     app.checkNumeric('4');
     assert.equal(app.state.lastResult.helped,true);
     assert.equal(app.state.lastResult.perfect,false);
+
+    const clock={...app.clockReadingQuestion(11,30,'both'),unitId:'math.g2.clock',grade:2,difficulty:2};
+    host.voiceQuestions=true;
+    app.beginUnitSet(app.curriculumUnit(clock.unitId),2,[clock]);
+    app.setIntroLesson(app.cur(),false);
+    const original=JSON.stringify(app.state.session);
+    const dial=start();
+    assert.equal(dial.phase,'guide');
+    assert.ok(diagram());
+    click('まだ わからない');
+    assert.equal(dial.index,0);
+    const sent=requests().length;
+    submit('どっちの すうじを よむの？');
+    const turn=requests().at(-1);
+    assert.equal(turn.Prompt,app.clockHandDescription(clock)+clock.prompt);
+    for(const privateValue of [clock.answer,clock.explanation,p.name,clock.unitId]){
+      assert.ok(!JSON.stringify(turn).includes(privateValue));
+    }
+    respond(turn.Id,'ok','11時30分だね。','つぎへ すすもう。');
+    assert.equal(dial.line,dial.plan.steps[0].help,'Do not give away the time in kanji');
+    submit('11');
+    assert.equal(dial.index,1);
+    submit('8:17');
+    assert.equal(dial.index,1,'Even a time absent from the choices is a local attempt');
+    assert.equal(app.tutorAnswer('11時半',[],true),'11じ30ぷん');
+    assert.equal(app.tutorAnswer('11:30',[],true),'11じ30ぷん');
+    assert.equal(app.tutorAnswer('11:00',[],true),'11じ');
+    assert.equal(app.tutorAnswer('11時でいいの？',[],true),null);
+    submit('１１時３０分です');
+    assert.equal(requests().length,sent+1,'Clock answers stay on the device');
+    assert.equal(dial.phase,'check');
+    assert.ok(diagram(),'A clock reading check needs its own dial');
+    assert.notEqual(dial.plan.original.h,clock.h);
+    submit('どこから かぞえるの？');
+    const peerTurn=requests().at(-1);
+    assert.equal(peerTurn.Prompt,app.clockHandDescription(dial.plan.original)+clock.prompt);
+    assert.notEqual(peerTurn.Prompt,turn.Prompt);
+    respond(peerTurn.Id,'ok','みじかい はりを みよう。','すぎた すうじを よもう。');
+    assert.equal(dial.phase,'guide');
+    for(const step of dial.plan.steps)submit(step.expected);
+    assert.equal(dial.phase,'check');
+    assert.notEqual(dial.tried[0],dial.tried[1]);
+    submit(dial.plan.answer);
+    assert.equal(dial.phase,'done');
+    click('もんだいに もどる');
+    assert.equal(JSON.stringify(app.state.session),original);
+    assert.equal(app.state.choiceMiss,0);
+    assert.equal(app.state.usedAiHint,true);
   }finally{
     app.stopTutor();
     app.retireAiHint();
     app.stopDrillSpeech();
     app.clearAutoAdvance();
+    app._disposeAnswerTiming?.();
+    if(oldDocument)Object.defineProperty(globalThis,'document',oldDocument);
+    else delete globalThis.document;
     if(oldWindow)Object.defineProperty(globalThis,'window',oldWindow);
     else delete globalThis.window;
     Math.random=random;
   }
+  assert.equal(timing.size,0,'Window listeners were not retired');
 }
