@@ -4,6 +4,8 @@ internal static partial class LearningMarkupPatcher
 {
     private const string SocialDiagramScript = """
   socialDiagram(q,worked){
+    const scene=this.historySceneDiagram(q.prompt,worked);
+    if(scene)return scene;
     const p=q.prompt,{box,line,label,draw,flow,bars,put,ink,blue,teal,orange}=this.diagramCanvas(q.skill);
     const description=p+(worked?' '+q.answer:'');
     const pair=(names,units)=>{
@@ -49,8 +51,6 @@ internal static partial class LearningMarkupPatcher
         label(180,86,'● は 店 1店',blue,19);
         return draw(99,description);
       }
-      case 'land-use-changes':
-        return p.includes('畑')?flow(['むかし|畑','いま|学校']):flow(['むかし|公園','いま|公園と図書館']);
       case 'change-in-counts':{
         if(p.includes('はし'))return pair(['むかし','いま'],'本');
         const records=Array.from(p.matchAll(/(\d+年)に (\d+)(けん|人)/g));
@@ -138,11 +138,7 @@ internal static partial class LearningMarkupPatcher
         }
         return draw(165,description);
       case 'read-timeline':
-        if(p.includes('1871年'))return flow(['1871年|廃藩置県','1872年|鉄道開通']);
-        if(p.includes('710年'))return flow(['710年|平城京','794年|平安京']);
         if(p.startsWith('次のうち、1947年'))return flow(['1947年|憲法施行','？','1964年|東京五輪']);
-        if(p.includes('昭和時代'))return flow(['江戸','明治','大正','昭和']);
-        if(worked&&p.startsWith('奈良時代'))return flow(['奈良','平安','江戸']);
         if(worked&&p.startsWith('第二次世界大戦'))return flow(['終戦','憲法施行','東京五輪']);
         return null;
       case 'gis-overlays':

@@ -47,4 +47,13 @@
   .kt-foundation button { width:100%; min-height:48px; padding:8px 12px; border:2px solid #42817c; border-radius:12px; background:white; font:inherit; font-weight:700; color:inherit; cursor:pointer; }
   .kt-foundation button:focus-visible { outline:3px solid #0062b9; outline-offset:2px; }
   .kt-foundation-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:10px; margin-top:8px; }
+  /* Leave enough room for all four buildings, costumes and captions in a timeline. */
+  .kt-feedback-explanation .kt-feedback-figure:has(svg[data-diagram="history-scene"][data-panels="4"]) {
+    width: min(380px, 100%, 40vw);
+  }
+  @media (max-width: 659px) {
+    .kt-feedback-explanation .kt-feedback-figure:has(svg[data-diagram="history-scene"][data-panels="4"]) {
+      width: min(380px, 100%);
+    }
+  }
   @keyframes wiggle { 0%,100%{transform:rotate(-4deg)} 50%{transform:rotate(4deg)} }

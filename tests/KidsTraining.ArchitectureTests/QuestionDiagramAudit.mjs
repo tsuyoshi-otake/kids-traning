@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { auditHistoryScenes } from './HistorySceneAudit.mjs';
 
 // #142. These skills require a diagram in every variant. Other skills mix
 // visual exercises and verbal questions about the same concept.
@@ -250,7 +251,7 @@ export function auditQuestionDiagrams(app) {
   let seed = 42;
   Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const seen = new Set(), rulerPairs = new Set(), subjects = new Set(), samples = new Set();
-  const fixedScenes = new Map(), feelingScenes = new Map();
+  const fixedScenes = new Map(), feelingScenes = new Map(), social = new Map();
   let fixed = 0, generated = 0, fixedWithDrawing = 0, generatedWithDrawing = 0, fixedExplanationOnly = 0;
   const capacity = new Map([['1L は 何dL？', '1dL'], ['1L は 何mL？', '100mL'], ['1dL は 何mL？', '10mL']]);
   try {
@@ -261,6 +262,7 @@ export function auditQuestionDiagrams(app) {
       app.setState({ profiles: [profile], profileIdx: 0, screen: 'start' });
       subjects.add(unit.subjectId);
       const check = (q, item) => {
+        if (q.topic === 'shakai') social.set(q.prompt, q);
         if (item) {
           assert.equal(q.prompt, item.prompt, unit.id);
           fixed++;
@@ -360,8 +362,9 @@ export function auditQuestionDiagrams(app) {
     assert.equal(rulerPairs.size, 35);
     const multiplicationFacts = verifyMultiplication(app);
     const readingScenes = verifyReadingScenes(app, fixedScenes, feelingScenes);
+    const historyScenes = auditHistoryScenes(app, social);
     console.log('Question diagram audit', { units: catalog.length, subjects: subjects.size, fixed, generated,
-      fixedWithDrawing, fixedExplanationOnly, generatedWithDrawing, rulerPairs: rulerPairs.size, multiplicationFacts, readingScenes });
+      fixedWithDrawing, fixedExplanationOnly, generatedWithDrawing, rulerPairs: rulerPairs.size, multiplicationFacts, readingScenes, historyScenes });
   } finally {
     Math.random = random;
   }

@@ -7,6 +7,8 @@ internal static partial class LearningMarkupPatcher
     private const string LearningDiagramScript = HighMathIllustrationScript + "\n" + EarlyMathDiagramScript + "\n" +
         MultiplicationDiagramScript + "\n" + UnitDiagramScript + "\n" + ScienceDiagramScript + "\n" +
         AppliedDiagramScript + "\n" + GeometryDiagramScript + "\n" + LanguageDiagramScript + "\n" + SocialDiagramScript + "\n" +
+        HistorySceneScript + "\n" + HistoryCatalogScript + "\n" + HistoryLandscapeScript + "\n" +
+        HistoryDressScript + "\n" + HistoryObjectsScript + "\n" +
         ReadingSceneCatalogScript + "\n" + ReadingSceneScript + "\n" + ReadingSettingScript + "\n" +
         ReadingCharacterScript + "\n" + ReadingAnimalScript + "\n" + ReadingNatureScript + "\n" +
         ReadingBuildingScript + "\n" + ReadingPropScript + "\n" + """
@@ -44,6 +46,16 @@ internal static partial class LearningMarkupPatcher
       if(illustration)return illustration;
     }
     return this.problemDiagram(q,true);
+  }
+
+  sceneShapes(){
+    const h=React.createElement;
+    const path=(d,fill='none',stroke='none',strokeWidth=2.8)=>h('path',{d,fill,stroke,strokeWidth});
+    const dot=(cx,cy,r,fill,stroke='none',strokeWidth=2.5)=>h('circle',{cx,cy,r,fill,stroke,strokeWidth});
+    const oval=(cx,cy,rx,ry,fill,stroke='none',strokeWidth=2.5)=>h('ellipse',{cx,cy,rx,ry,fill,stroke,strokeWidth});
+    const rect=(x,y,width,height,fill,stroke='none',strokeWidth=2,rx=2)=>h('rect',{x,y,width,height,fill,stroke,strokeWidth,rx});
+    const text=(x,y,value,fill,fontSize)=>h('text',{x,y,fill,fontSize,fontWeight:800,textAnchor:'middle'},value);
+    return {h,path,dot,oval,rect,text};
   }
 
   diagramCanvas(kind){
