@@ -3,7 +3,7 @@ namespace KidsTraining.App.Application.Learning.Markup;
 internal static partial class LearningMarkupPatcher
 {
     private const string SolidActivityScript = """
-  solidActivity(q,step){
+  solidActivity(q,step,worked=false){
     const kind=q?.figureKind||q?.diagram?.kind;
     if(!['sphere','box','cube','edges','vertices','volume','base','prism','cylinder','cylinderVolume'].includes(kind))return null;
     const state=Number.isSafeInteger(step)&&step>=0?step:0;
@@ -14,11 +14,11 @@ internal static partial class LearningMarkupPatcher
       put('line',{x1,y1,x2,y2,stroke,strokeWidth,strokeDasharray});
     const face=(points,fill,stroke=ink,strokeWidth=3)=>put('polygon',{points:points.join(' '),fill,stroke,strokeWidth});
     const dot=([cx,cy],fill,r=7)=>put('circle',{cx,cy,r,fill,stroke:'white',strokeWidth:2});
-    const text=(x,y,value,fill=ink)=>put('text',{x,y,fontSize:21,fontWeight:900,textAnchor:'middle',
+    const text=(x,y,value,fill=ink,fontSize=21)=>put('text',{x,y,fontSize,fontWeight:900,textAnchor:'middle',
       stroke:'#fff',paintOrder:'stroke',strokeWidth:3,fill},value);
     const finish=(title,guide,description,actions)=>({title,guide,actions,
       visual:e('svg',{viewBox:'0 0 440 240',role:'img','aria-label':description,focusable:'false',
-        strokeLinejoin:'round',strokeLinecap:'round','data-solid':kind},...parts)});
+        strokeLinejoin:'round',strokeLinecap:'round','data-solid':kind,'data-diagram':worked?'box-net':undefined},...parts)});
     const tabs=(names,current)=>names.map((label,index)=>({label,step:index,selected:current===index}));
 
     if(kind==='sphere'){
@@ -56,9 +56,10 @@ internal static partial class LearningMarkupPatcher
     };
     const lengthOK=n=>Number.isInteger(n)&&n>=1&&n<=12;
     if(['box','cube','edges','vertices'].includes(kind)){
-      const dims=q.edgeLengths??(kind==='cube'?[5,5,5]:[6,8,3]);
+      // Match the depth, width and height used by the question's shapeDiagram.
+      const dims=q.edgeLengths??[5,kind==='cube'?5:8,5];
       if(!Array.isArray(dims)||dims.length!==3||!dims.every(lengthOK))return null;
-      const foldable=kind==='box'||kind==='cube',turn=foldable?state%4:0,open=foldable&&state>=4;
+      const foldable=kind==='box'||kind==='cube',turn=foldable?state%4:0,open=foldable&&(worked||state>=4);
       const [depth,width,height]=turn%2?[dims[1],dims[0],dims[2]]:dims;
       const names=['まえ','みぎ','うしろ','ひだり'],colors=[sky,mint,sky,mint];
       const front=turn,right=(turn+1)%4,back=(turn+2)%4,left=(turn+3)%4;
@@ -72,7 +73,8 @@ internal static partial class LearningMarkupPatcher
           const x=220-width*scale,y=120-height*scale/2,W=width*scale,D=depth*scale,H=height*scale;
           const panel=(x,y,width,height,fill,name)=>{
             put('rect',{x,y,width,height,fill,stroke:ink,strokeWidth:3});
-            text(x+width/2,y+height/2+7,name);
+            const size=Math.min(21,(width-5)/name.length,height-4);
+            text(x+width/2,y+height/2+size*.34,name,ink,Math.max(1,size));
           };
           panel(x-D,y,D,H,colors[left],names[left]);
           panel(x,y,W,H,colors[front],names[front]);
@@ -90,7 +92,7 @@ internal static partial class LearningMarkupPatcher
         }
         return finish('むきを かえて みよう',open?'しろい てんせんで おると、どこと どこが むかいあうかな？':
           'まわすと、みぎの いろが まえに くるよ。ひらいて たしかめよう。',
-          open?'ひらいた かたち。よこに '+[left,front,right,back].map(i=>names[i]).join('、')+'。'+names[front]+'の うえと したにも つながっている。':
+          open?'ひらいた かたち。よこに '+[left,front,right,back].map(i=>names[i]).join('、')+'。'+names[front]+'の うえと したにも つながっている。おなじ いろの めんが むかいあうよ。':
             names[front]+'を てまえに した かたち。みぎに '+names[right]+'が みえる。',
           [{label:'まわす',step:right,disabled:open},{label:open?'おりたたむ':'ひらく',step:open?turn:turn+4}]);
       }

@@ -42,8 +42,21 @@ internal static partial class LearningMarkupPatcher
         drawings.push(path('M'+(x-18)+' '+(height*.57)+'h18m-7 -7l7 7 -7 7','none','#c45623',3.4));
       }
     }
-    return h('svg',{viewBox:'0 0 360 '+(bottom+7),role:'img',focusable:'false','data-diagram':'reading-scene',
-      'aria-label':description.join(sequence?' → ':'。'),strokeLinejoin:'round',strokeLinecap:'round'},...drawings);
+    let accessible=description.join(sequence?' → ':'。'),viewHeight=bottom+7;
+    // Keep the words and actions above the interpretation. Never expose a
+    // character's inferred feelings in the question or its accessible name.
+    if(worked&&scene.feelings){
+      const [before,after]=scene.feelings;
+      const y=viewHeight;
+      drawings.push(h('g',{'data-feelings':true},
+        rect(3,y,153,32,'#e7efff','#9cb2d3',1,12),text(79,y+22,before,'#25436f',17),
+        path('M164 '+(y+16)+'h31m-8 -7l8 7 -8 7','none','#b4471a',3),
+        rect(204,y,153,32,'#fff0c9','#ddae61',1,12),text(281,y+22,after,'#823e16',17)));
+      viewHeight+=36;
+      accessible+='。'+before+' → '+after;
+    }
+    return h('svg',{viewBox:'0 0 360 '+viewHeight,role:'img',focusable:'false','data-diagram':'reading-scene',
+      'aria-label':accessible,strokeLinejoin:'round',strokeLinecap:'round'},...drawings);
   }
   readingArt(){
     if(this._readingArt)return this._readingArt;

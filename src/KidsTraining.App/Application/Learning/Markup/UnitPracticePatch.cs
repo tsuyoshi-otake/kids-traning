@@ -108,13 +108,15 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
   unitPracticeSet(unit,stage,size=5){
     // Never register these examples with the daily recency or review queues.
     // Some generated stages (e.g. soroban) have fewer than five different items.
-    const items=unit.generatorKey==='curriculum-bank'?this.shuffle(this.curriculumBankPool(unit,stage)):null;
     const p=this.curP(),seen=new Set(),questions=[];
+    const preference=unit.id===this.readingUnitId(unit.grade)?this.readingPreference(p,unit.grade,true):0;
+    const items=unit.generatorKey==='curriculum-bank'?this.shuffle(this.curriculumBankPool(unit,stage)):null;
     // A short set can exhaust an authored skill before its first review.
     // Keep an unseen example at the same level unless it is the only one.
     const reserved=items?new Map():null;
     const limit=items?items.length:20;
-    for(let i=0;i<limit&&questions.length<size;i++){
+    const goal=preference?size*2:size;
+    for(let i=0;i<limit&&questions.length<goal;i++){
       const q=this.genFor(unit.id,p,stage,items?.[i]),key=this.unitPracticeKey(q);
       if(seen.has(key))continue;
       seen.add(key);
@@ -127,10 +129,14 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       questions.push(q);
     }
     if(reserved)for(const single of reserved.values()){
-      if(questions.length===size)break;
+      if(questions.length>=size)break;
       if(single)questions.push(single);
     }
-    return questions;
+    if(!preference)return questions;
+    // Start with three matched questions in a five-item set. Rotate the
+    // remaining two so a stable preference never fixes the same five texts.
+    const ranked=this.readingOrder(questions,preference),priority=Math.ceil(size*3/5);
+    return ranked.slice(0,priority).concat(this.shuffle(ranked.slice(priority)).slice(0,size-priority));
   }
   unitPracticeKey(q){
     // Treat reordered distractors and invisible generator metadata as the same
@@ -182,6 +188,8 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     for(const q of questions)seen.add(this.unitPracticeKey(q));
     const session={idx:0,attempt:1,rolePlan:questions.map(()=>'mixed'),questions:questions,
       unitPractice:{id:id,stage:stage,missed:[],seen:seen,prior,fromHome}};
+    if(questions.some(q=>['story','rika','shakai'].includes(q.topic)))
+      session.readingPreference=this.readingPreference(this.curP(),unit.grade,true);
     this.sfx('select');
     // The reader runs when the view commits, before a setState callback.
     // An example must already cover the first question at that point.

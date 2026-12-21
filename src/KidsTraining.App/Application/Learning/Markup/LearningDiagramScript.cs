@@ -11,8 +11,23 @@ internal static partial class LearningMarkupPatcher
         HistoryDressScript + "\n" + HistoryObjectsScript + "\n" +
         ReadingSceneCatalogScript + "\n" + ReadingSceneScript + "\n" + ReadingSettingScript + "\n" +
         ReadingCharacterScript + "\n" + ReadingAnimalScript + "\n" + ReadingNatureScript + "\n" +
-        ReadingBuildingScript + "\n" + ReadingPropScript + "\n" + """
+        ReadingBuildingScript + "\n" + ReadingPropScript + "\n" +
+        WorkedPartsScript + "\n" + StoryDiagramScript + "\n" + RegroupScript + "\n" +
+        ScienceObservationScript + "\n" + SocialSourceScript + "\n" + IndustryFlowScript + "\n" +
+        DialogueSceneScript + "\n" + EnglishSceneScript + "\n" + """
   problemDiagram(q,worked){
+    if(worked&&(q.diagram||q.topic==='shape'||q.topic==='frac'||q.topic==='kazu')){
+      const parts=this.workedPartsDiagram(q);
+      if(parts)return parts;
+    }
+    if(q.topic==='story'){
+      const story=this.storyDiagram(q,worked);
+      if(story)return story;
+    }
+    if(q.topic==='add'||q.topic==='sub'||q.topic==='money'||q.isMoney){
+      const regroup=this.regroupDiagram(q,worked);
+      if(regroup)return regroup;
+    }
     if(q.topic==='mul'){
       const facts=q.subtype==='kuku-same-product'?(worked?q.answer:''):q.prompt;
       const pair=/^([1-9]) × ([1-9])(?: |$)/.exec(facts);
@@ -30,12 +45,15 @@ internal static partial class LearningMarkupPatcher
     if(q.diagram)return this.upperMathDiagram(q,worked);
     if(q.figureKind)return worked||q.isShape?this.shapeDiagram(q,worked):null;
     if(q.topic==='measure'&&!q.isMeasure)return this.unitDiagram(q,worked);
-    if(['goi','bun','dokkai'].includes(q.topic)&&!q.figure&&q.prompt)return this.languageDiagram(q,worked);
+    if(['goi','bun','dokkai'].includes(q.topic)&&!q.figure&&q.prompt)
+      return this.dialogueSceneDiagram(q,worked)||this.languageDiagram(q,worked);
+    if(q.topic==='eigo'&&!q.figure)return this.englishSceneDiagram(q,worked)||this.appliedDiagram(q,worked);
     if(!q.skill||q.figure)return null;
-    if(q.topic==='rika')return this.scienceDiagram(q,worked);
-    if(q.topic==='shakai')return this.socialDiagram(q,worked)||this.appliedDiagram(q,worked);
+    if(q.topic==='rika')return this.scienceObservationDiagram(q,worked)||this.scienceDiagram(q,worked);
+    if(q.topic==='shakai')return this.socialSourceDiagram(q,worked)||this.industryFlowDiagram(q,worked)||
+      this.socialDiagram(q,worked)||this.appliedDiagram(q,worked);
     if(q.topic==='shape'||['quadratic-rectangle','square-area-expression','quadratic-maximum-model'].includes(q.skill))return this.geometryDiagram(q,worked);
-    if(['chart','gijutsu','sougou','eigo'].includes(q.topic))return this.appliedDiagram(q,worked);
+    if(['chart','gijutsu','sougou'].includes(q.topic))return this.appliedDiagram(q,worked);
     return null;
   }
   workedDiagram(q){

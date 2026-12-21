@@ -4,10 +4,10 @@ internal static partial class LearningMarkupPatcher
 {
     private static string PatchLearningActivities(string markup)
     {
-        var scripts = string.Join("\n", LearningActivityScript, NumberActivityScript, ShapeActivityScript,
+        var scripts = string.Join("\n", LearningActivityScript, NumberActivityScript, ClockMotionScript, ShapeActivityScript,
             PolygonActivityScript, GeometryOverlayScript,
             SolidActivityScript, FractionActivityScript, AreaActivityScript, DataActivityScript, ScienceActivityScript,
-            ReadingActivityScript, PrimaryPromptScript, AiHintScript, PunctuationScript, RetryGuidanceScript,
+            ReadingActivityScript, ReadingFitScript, ReadingSupportScript, PrimaryPromptScript, AiHintScript, PunctuationScript, RetryGuidanceScript,
             TutorSessionScript, TutorViewScript, TutorArithmeticScript,
             MathCoachScript, ElementaryMathCoachScript, LanguageCoachScript, InquiryCoachScript,
             EarlyMathCoachScript, EarlyEnglishCoachScript, ScienceCoachScript, ActivityCoachScript, SocialCoachScript);
@@ -26,8 +26,16 @@ internal static partial class LearningMarkupPatcher
       (q.grade<=6?this.solidActivity(q,step)||this.areaActivity(q,step):null);
     if(q.grade>6)return null;
     if(q.topic==='bun'&&(q.punctuation||q.subtype==='particle-blank'))return this.punctuationActivity(q,step);
-    if(q.topic==='rika')return this.scienceActivity(q,step);
-    if(['dokkai','bun','goi'].includes(q.topic))return this.readingActivity(q,step);
+    if(q.topic==='clock')return this.clockMotionActivity(q,step);
+    if(q.topic==='story')return this.storyActivity(q,step);
+    if(q.topic==='rika')return this.scienceObservationActivity(q,step)||this.scienceActivity(q,step);
+    if(q.topic==='shakai')return this.socialSourceActivity(q,step)||this.industryFlowActivity(q,step);
+    if(q.topic==='eigo')return this.englishSceneActivity(q,step);
+    if(['dokkai','bun','goi'].includes(q.topic))return this.dialogueSceneActivity(q,step)||this.readingActivity(q,step);
+    if(q.topic==='money'||q.isMoney||q.topic==='add'||q.topic==='sub'){
+      const model=this.regroupActivity(q,step);
+      if(model)return model;
+    }
     if(q.topic==='chart')return this.dataActivity(q,step);
     if(q.isCount||q.isOrder||q.isMoney)return this.numberActivity(q,step);
     if(q.topic==='frac'||q.topic==='kazu')return this.fractionActivity(q,step);

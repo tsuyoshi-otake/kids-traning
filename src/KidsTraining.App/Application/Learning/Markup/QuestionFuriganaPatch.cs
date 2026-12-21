@@ -190,6 +190,11 @@ internal static partial class LearningMarkupPatcher
     return this.questionRich(q,'explanation',explanation);
   }
   questionRich(q,field,fallback){
+    if(field==='prompt'&&q&&fallback===q.prompt){
+      const support=this.readingPrompt(q);
+      if(support)return React.createElement('span',{className:'kt-reading-support',style:{whiteSpace:'pre-line'}},
+        this.withFurigana(support));
+    }
     if(q?.grade>=10)return this.gradeText(q.grade,fallback);
     if(q?.topic==='bun'&&!q.display&&(q.punctuation||q.subtype==='particle-blank')){
       if(field==='prompt'&&fallback===q.prompt)return this.punctuationPrompt(q);

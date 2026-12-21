@@ -4,7 +4,7 @@ internal static partial class LearningMarkupPatcher
 {
     // A step changes the drawing only. The original question still owns grading.
     private const string FractionActivityScript = """
-  fractionActivity(q,step){
+  fractionActivity(q,step,worked=false){
     if(!q)return null;
     const kind=q.diagram?.kind,lower=q.topic==='frac'&&!kind;
     if(!['equivalent','sum','difference','product','quotient'].includes(kind)&&
@@ -21,8 +21,8 @@ internal static partial class LearningMarkupPatcher
     };
     const finish=(title,guide,description,actions)=>({title,guide,actions,
       visual:e('svg',{viewBox:'0 0 440 240',role:'img','aria-label':description,focusable:'false',
-        strokeLinecap:'round',strokeLinejoin:'round'},...parts)});
-    const phase=last=>Number.isInteger(step)?Math.max(0,Math.min(last,step)):0;
+        strokeLinecap:'round',strokeLinejoin:'round','data-diagram':worked?(kind||'fraction'):undefined},...parts)});
+    const phase=last=>worked?last:Number.isInteger(step)?Math.max(0,Math.min(last,step)):0;
     const tabs=(current,labels)=>labels.map((label,i)=>({label,step:i,selected:i===current}));
     const move=(current,last,label)=>[
       {label:'ひとつ もどす',step:Math.max(0,current-1),disabled:current===0},
@@ -47,7 +47,8 @@ internal static partial class LearningMarkupPatcher
       }
       return finish('おなじ かずずつ わけよう',done?'いろの ちがう はこを 見よう。ひとつの はこに いくつ 入ったかな？':
         'うえの まるを、どの はこにも ひとつずつ 入れてみよう。',
-        'まるを '+groups+'この はこに わけるところ。のこりは '+(total-round*groups)+'こ。',move(round,each,'ひとつずつ 入れる'));
+        worked?total+'こを '+groups+'つに わけたよ。いろの ちがう はこに '+each+'こ。':
+          'まるを '+groups+'この はこに わけるところ。のこりは '+(total-round*groups)+'こ。',move(round,each,'ひとつずつ 入れる'));
     }
 
     // All tapes use the same origin and scale. Thin lines show subdivisions.
@@ -71,13 +72,14 @@ internal static partial class LearningMarkupPatcher
       const whole=q.grade===2&&q.difficulty===5,last=whole?units:count,filled=phase(last);
       text(250,30,'もとの かみ',pink);
       tape(45,units,i=>i>=start&&i<start+count?rose:pale);
-      text(250,136,whole?'もとの 大きさに もどそう':'いろの ぶんを ならべよう',teal);
+      text(250,136,worked?(whole?'1/'+units+' が '+units+'こで 1':'1/'+units+' が '+count+'こ') :
+        whole?'もとの 大きさに もどそう':'いろの ぶんを ならべよう',teal);
       tape(151,units,i=>i<filled?mint:pale);
-      if(filled)dot(left+(filled-.5)*width/units,177,6,teal);
+      if(filled&&!worked)dot(left+(filled-.5)*width/units,177,6,teal);
       return finish('かみを ならべよう',whole?(filled===last?'もとの 大きさに もどったね。なんまい ならべたか かぞえよう。':'いろの ついた ひとつ分を ならべて、下の わくを いっぱいに しよう。'):
         filled===last?'上と 下で いろの ついた 大きさは おなじだね。ぜんぶの ますと くらべよう。':
         '上の かみの いろが ついた ぶんだけ、下にも ならべてみよう。',
-        '上の かみと おなじ 大きさの ますを、下に '+filled+'こ ならべたよ。',move(filled,last,'ひとつ ならべる'));
+        (worked?'上の かみを '+units+'とうぶん。':'')+'上の かみと おなじ 大きさの ますを、下に '+filled+'こ ならべたよ。',move(filled,last,'ひとつ ならべる'));
     }
 
     const values=q.diagram.values;
@@ -104,7 +106,7 @@ internal static partial class LearningMarkupPatcher
 
     if(kind==='product'){
       if(b>10||d>10)return null;
-      const current=phase(3),x=83,y=59,w=325/b,h=159/d;
+      const current=phase(3),x=83,y=59,w=325/b,h=(worked?139:159)/d;
       text(x+a*w/2,28,'横 '+a+'/'+b,teal);
       line(x,42,x+a*w,42,teal,4);
       line(x,36,x,48,teal,3);line(x+a*w,36,x+a*w,48,teal,3);
@@ -113,7 +115,7 @@ internal static partial class LearningMarkupPatcher
         line(65,y,65,y+c*h,orange,4);
         line(59,y,71,y,orange,3);line(59,y+c*h,71,y+c*h,orange,3);
       }
-      const rows=current?d:1,dy=159/rows;
+      const rows=current?d:1,dy=h*d/rows;
       for(let row=0;row<rows;row++)for(let col=0;col<b;col++){
         const horizontal=col<a,vertical=current>=2&&row<c,both=horizontal&&vertical;
         const fill=both?gold:current===3?pale:horizontal?mint:vertical?'#ffead1':pale;
@@ -125,8 +127,10 @@ internal static partial class LearningMarkupPatcher
         'たてを'+d+'等分したよ。色のついた部分の上から'+c+'段を取ってみよう。',
         '横とたての色が重なるところが、もとの色のついた部分に'+c+'/'+d+'をかけた大きさだよ。',
         '点のあるますは全体の何ます分かな？ 分子と分母を同じ数でわれるかも考えよう。'];
+      const result=worked?'重なりは '+this.workedFractionLabel(a*c,b*d,true):'';
+      if(worked)text(244,228,result,orange);
       return finish('分数をかけるときの広さ',guides[current],
-        '横に'+b+'列。'+(current?'たてに'+d+'段。':'')+(current>=2?'左の'+a+'列と上の'+c+'段の重なりを囲んだ図。':'左の'+a+'列に色。'),
+        '横に'+b+'列。'+(current?'たてに'+d+'段。':'')+(current>=2?'左の'+a+'列と上の'+c+'段の重なりを囲んだ図。':'左の'+a+'列に色。')+result,
         tabs(current,['横に分ける','段を作る','重ねる','重なりだけ']));
     }
 
@@ -153,12 +157,13 @@ internal static partial class LearningMarkupPatcher
           line(left+(i+.2)*w,193,left+(i+.8)*w,161,orange,3);
         align(length,scale);
       }
-      text(250,231,current?'ひとわくが、わる数の大きさ':'わる数',orange);
+      const result=worked?group+'ますで 1つ分 → '+this.workedFractionLabel(length,group,true):'';
+      text(250,231,result||(current?'ひとわくが、わる数の大きさ':'わる数'),orange);
       const guide=current===0?'下の色の長さをひとまとまりと考えよう。上下の目もりをそろえてみよう。':
         current<copies?'下のひとまとまりをもう一つならべよう。上の色の終わりにとどくかな？':
         length%group?'最後のわくでは、ななめ線の手前までが入るよ。ひとわくの何分のいくつかな？':'ぴったり重なったね。下のわくがいくつ入ったかな？';
       return finish('わる数がいくつ入るかな',guide,
-        '上は'+a+'/'+b+'。下は'+c+'/'+d+'を'+(current||1)+'つならべた図。'+(current*group>length?'最後のわくのはみ出した部分にななめ線。':''),
+        '上は'+a+'/'+b+'。下は'+c+'/'+d+'を'+(current||1)+'つならべた図。'+(current*group>length?'最後のわくのはみ出した部分にななめ線。':'')+result,
         move(current,copies,current?'ひとわく足す':'目もりをそろえる'));
     }
 

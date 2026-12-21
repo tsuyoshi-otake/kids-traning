@@ -115,16 +115,6 @@ internal static partial class LearningMarkupPatcher
         return draw(175,description);
       }
       case 'ocean-directions':return p.includes('太平洋')?flow(['日本','太平洋|東へ','北アメリカ']):flow(['北アメリカ','大西洋|東へ','ヨーロッパ']);
-      case 'trade-direction':
-        if(p.includes('小麦')||p.includes('くつ'))return flow(['外国',p.includes('小麦')?'小麦':'くつ','日本']);
-        if(p.includes('自動車'))return flow(['日本','自動車','外国']);
-        if(p.includes('果物'))return flow(['A国','果物','B国']);
-        return worked?flow(['外国','日本|売る・買う']):null;
-      case 'product-delivery':return flow(['工場','パン','店']);
-      case 'food-distribution':
-        if(p.includes('学校'))return flow(['町の農家','野菜','町の学校']);
-        if(p.includes('氷'))return flow(['産地','氷で冷やす','遠くの店']);
-        return worked&&p.includes('市場')?flow(['港','市場','店']):null;
       case 'water-supply':
         if(!worked)return null;
         if(p.includes('下水道'))return flow(['家','下水処理場','川']);

@@ -345,11 +345,17 @@ questionIdentity(q){const omit=new Set(['choices','explanation','display','sessi
       const stat=this.topicStat(p,unit.id),stage=this.sessionStage(p,s,topic,role);
       const recent=Array.isArray(stat.recentQuestionFingerprints)?stat.recentQuestionFingerprints:[];
       const plan=this.practicePlan(stat),bankItems=unit.generatorKey==='curriculum-bank'?this.curriculumBankPool(unit,stage):null;
+      const preference=this.readingPreference(p,unit.grade);
+      const adapt=unit.id===this.readingUnitId(unit.grade)?preference:0;
       let best=null,bestKey='',bestScore=Infinity,step='';
       const consider=(candidate,key,skill)=>{
         const match=this.practiceMatch(plan,s,recent,key,skill,stage);
-        if(match.score<bestScore){best=candidate;bestKey=key;bestScore=match.score;step=match.step;}
-        return match.score===0;
+        // Recency and required review always take precedence over reading demand.
+        if(match.score<bestScore||adapt&&match.score===bestScore&&
+            adapt*(this.readingDemand(candidate)-this.readingDemand(best))>0){
+          best=candidate;bestKey=key;bestScore=match.score;step=match.step;
+        }
+        return match.score===0&&!adapt;
       };
       if(bankItems){
         // Authored prompts have stable identities. Cache only their metadata,
@@ -369,9 +375,11 @@ questionIdentity(q){const omit=new Set(['choices','explanation','display','sessi
         for(let attempt=0;attempt<24;attempt++){
           const q=this.genFor(topic,p,stage,null,attempt<8?plan[0]?.skill:null);
           if(consider(q,this.questionIdentity(q),plan.length?this.practiceCode(q):''))break;
+          if(adapt&&attempt>=5&&bestScore===0)break;
         }
       }
       if(!best)throw new Error('Unable to generate a learning question');
+      s.readingPreference=preference;
       if(step)best.practiceStep=step;
       return this.registerSessionQuestion(p,s,best,bestKey,role);
     }finally{this._progressionScope=previous;}

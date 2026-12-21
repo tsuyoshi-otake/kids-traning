@@ -18,6 +18,9 @@ internal static partial class LearningMarkupPatcher
           if(subtype==='story-shortage')visual=b===undefined?{a:10,b:a,unit}:{a,b,unit};
           if(subtype==='story-two-changes')visual={start:a,off:b,on:c,unit};
           if(subtype==='story-change-money')visual={a,b,total:c??100};
+          if(subtype==='story-combine'||subtype==='story-remainder-round-up')visual={a,b};
+          if(subtype==='story-tens')visual={a,b,subtract:g===2};
+          if(subtype==='story-product-left'||subtype==='story-share-after')visual={a,b,c};
           return {...story(prompt(...values),result,why+result+unit+'。',visual),subtype};
         };
         scenes.push({subtype,build:()=>generate(ask)});

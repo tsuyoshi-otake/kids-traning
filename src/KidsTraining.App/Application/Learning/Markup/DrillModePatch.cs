@@ -1026,7 +1026,8 @@ this._drillKeyHandler=e=>{
       for(let i=0;i<hissanColumns;i++){const place=hissanColumns-1-i;hissanCells.push({text:place<typed.length?typed[place]:'',style:dEcho?'background:#e8f7ec; box-shadow:inset 0 0 0 3px #3aa655; color:#22683c;':place===typed.length?'box-shadow:inset 0 0 0 5px #ff8a3d; background:#fff0de;':(d.mark?'box-shadow:inset 0 0 0 3px #e08a7a; color:#b23b23;':'')});}
       const reflection=dEcho&&d.reflect?this.drillReflectionView(d,baseQuestion):null;
       const completed=seen+(reflection&&inMain?1:0);
-      const dots=this.drillDotModel(reflection?{id:d.id,revealed:true}:d,baseQuestion);
+      const dots=this.drillDotModel(reflection?{id:d.id,revealed:true}:d,baseQuestion)||
+        this.drillEnglishScene(d,baseQuestion,!!reflection);
       const needsRetry=d.practice&&d.review.length>0;
       const copyAsk=letters?'おてほんを みて うとう':dPick?'おなじ こたえを えらぼう':hissanColumns?'みぎから こたえを うつそう':'おなじ こたえを いれよう';
       drillView={

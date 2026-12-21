@@ -25,14 +25,14 @@ internal static partial class LearningMarkupPatcher
           label(180,y,join?'あわせて '+result:'あと '+result,teal,19);
           return draw(y+10,q.prompt+(worked?' '+result:''));
         }
-        const x=16+328*b/a;
-        label(180,23,'ぜんぶ '+a+unit,ink,18);
+        const x=16+328*first/n;
+        label(180,23,'ぜんぶ '+(join?result:a+unit),ink,18);
         box(16,34,x-16,28,'#bce5ff',blue);
         box(x,34,344-x,28,'#ffe4ac',orange);
         line((x+16)/2,62,84,79,blue);
         line((x+344)/2,62,262,79,orange);
-        label(84,101,b+unit,blue,18);
-        label(262,101,'あと '+result,orange,18);
+        label(84,101,first+unit,blue,18);
+        label(262,101,join?b+unit:'あと '+result,orange,18);
         return draw(111,q.prompt+(worked?' '+result:''));
       }
       case 'story-compare':case 'story-inverse-compare':{

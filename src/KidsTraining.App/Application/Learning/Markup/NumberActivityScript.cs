@@ -32,11 +32,16 @@ internal static partial class LearningMarkupPatcher
       for(let i=0;i<n;i++){
         const rank=right?n-i:i+1,visited=rank<=index,here=rank===index;
         const cx=220+(i%columns-(columns-1)/2)*dx,cy=120+(Math.floor(i/columns)-(rows-1)/2)*dy;
-        const fill=order?(rank===limit?'#ffb64e':'#dbeafe'):visited?'#a7e8d7':'#ffe0a1';
+        const coin=money?q.moneyPieces[i]:0;
+        const fill=order?(rank===limit?'#ffb64e':'#dbeafe'):visited?'#a7e8d7':
+          money?(coin===10?'#f1b48b':coin===5?'#ffdc79':'#e4edf5'):'#ffe0a1';
         const props={fill,stroke:here?ink:visited?teal:'#9b896a',strokeWidth:here?5:2,'data-counted':visited};
         if(order)draw('rect',{...props,x:cx-r,y:cy-r,width:r*2,height:r*2,rx:7});
         else draw('circle',{...props,cx,cy,r});
-        if(money)label(cx,cy+8,q.moneyPieces[i],ink);
+        if(money){
+          if(coin===5)draw('circle',{cx,cy:cy-r*.48,r:r*.17,fill:'#fff',stroke:ink});
+          label(cx,cy+(coin===5?12:8),coin,ink);
+        }
         if(visited){
           const y=money?cy-r+2:cy;
           draw('path',{d:'M'+(cx-9)+' '+y+'l6 6 13 -14',fill:'none',stroke:teal,strokeWidth:5,strokeLinecap:'round'});
@@ -82,33 +87,37 @@ internal static partial class LearningMarkupPatcher
       }
       const limit=frames.length-1,index=position(limit),now=frames[index],next=frames[index+1];
       const previous=frames[index-1],pending=add?change-now.moved:now.moved;
+      const block=(x,y,r,fresh)=>{
+        draw('rect',{x:x-r,y:y-r,width:r*2,height:r*2,rx:4,fill:fresh?'#ffb555':'#68cfba',
+          stroke:fresh?amber:teal,strokeWidth:2,'data-single':unit});
+      };
       const rod=(x,y,h,fresh)=>{
-        draw('rect',{x,y,width:17,height:h,rx:4,fill:fresh?'#ffb555':'#68cfba',stroke:fresh?amber:teal,strokeWidth:2});
+        draw('rect',{x,y,width:17,height:h,rx:4,fill:fresh?'#ffb555':'#68cfba',stroke:fresh?amber:teal,strokeWidth:2,'data-bundle':unit*10});
         for(let j=1;j<10;j++)draw('path',{d:'M'+x+' '+(y+j*h/10)+'h17',stroke:fresh?amber:teal,strokeWidth:1});
       };
       label(108,26,'ぼうは '+(unit*10),blue);
-      label(327,26,'まるは '+unit,teal);
+      label(327,26,'ブロックは '+unit,teal);
       tray(6,37,204,126,'#f0f7ff','#97bad8');
       for(let i=0;i<now.bars;i++)rod(17+i*20.5,45,110,i>=frames[0].bars);
       tray(222,37,212,126,'#f0fbf6','#91caba');
       for(let i=0;i<10;i++){
         const x=248+(i%5)*40,y=i<5?72:128;
         draw('rect',{x:x-18,y:y-20,width:36,height:40,rx:9,fill:'#fff',stroke:'#c4ded9',strokeWidth:1.6});
-        if(i<now.loose)token(x,y,14,add&&(now.bars>frames[0].bars||i>=frames[0].loose));
+        if(i<now.loose)block(x,y,14,add?(now.bars>frames[0].bars||i>=frames[0].loose):now.bars<frames[0].bars-Math.floor(now.moved/10));
       }
       label(34,214,verb,amber);
       draw('path',{d:add?'M73 219v-27m-9 10 9-10 9 10':'M73 192v27m-9-10 9 10 9-10',stroke:amber,strokeWidth:4,strokeLinecap:'round',strokeLinejoin:'round',fill:'none'});
       tray(94,177,340,57,'#fff6e7','#dfa765');
       if(pending>=10)rod(105,185,41,true);
-      for(let i=0;i<pending%10;i++)token(144+i*33,206,12.5,true);
+      for(let i=0;i<pending%10;i++)block(144+i*33,206,12.5,true);
       const guide=!next?(add?'あわせた かずを かぞえよう。':'うえに のこった かずは いくつ？'):
-        add&&now.loose===10?'まるが 10こ！ ぼう 1ぽんに まとめよう。':
-        next.bars<now.bars&&next.moved===now.moved?'まるが たりないね。ぼう 1ぽんを まる 10こに しよう。':
+        add&&now.loose===10?'ブロックが 10こ！ ぼう 1ぽんに まとめよう。':
+        next.bars<now.bars&&next.moved===now.moved?'ブロックが たりないね。ぼう 1ぽんを 10こに ばらそう。':
         next.moved-now.moved===10?'まず ぼうを 1ぽん '+verb+'よ。':
-        add?'したの まるを 1こずつ うえに うつそう。':'うえの まるを 1こずつ したに うつそう。';
+        add?'したの ブロックを 1こずつ うえに うつそう。':'うえの ブロックを 1こずつ したに うつそう。';
       const undo=previous&&previous.moved===now.moved?(add?'ばらす':'まとめる'):'1かい もどす';
       return activity(add?'あわせて みよう':'とって みよう',guide,
-        'うえの わくに '+(unit*10)+'の ぼうが '+now.bars+'ほん、'+unit+'の まるが '+now.loose+'こ。したの わくに ぼうが '+Math.floor(pending/10)+'ほん、まるが '+pending%10+'こ。',
+        'うえの わくに '+(unit*10)+'の ぼうが '+now.bars+'ほん、'+unit+'の ブロックが '+now.loose+'こ。したの わくに ぼうが '+Math.floor(pending/10)+'ほん、ブロックが '+pending%10+'こ。',
         index,limit,next?next.action:now.action,undo);
     }
 
