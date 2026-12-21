@@ -289,6 +289,55 @@ internal static partial class LearningMarkupPatcher
     };
     const points=shapes[kind]||[[l,t],[r,t],[r,b],[l,b]];
     face(points.join(' '));
+    const turn=!q.sides&&q.subtype!=='shape-cut'&&q.subtype!=='rect-perimeter'&&
+      ['square','rectangle','rightTriangle','triangle'].includes(kind)&&[-20,20,90].includes(q.turnDegrees)?q.turnDegrees:0;
+    const drawPolygon=description=>{
+      if(!turn)return draw(description);
+      // Use the same fit for the quiz and feedback, including room for any numbered vertices.
+      const radians=turn*Math.PI/180,cos=Math.cos(radians),sin=Math.sin(radians);
+      const xs=points.map(([x,y])=>x*cos-y*sin),ys=points.map(([x,y])=>x*sin+y*cos);
+      const mid=v=>(Math.min(...v)+Math.max(...v))/2,span=v=>Math.max(...v)-Math.min(...v);
+      const pad=q.partTask==='count-vertices'?16:12;
+      const zoom=Math.min(1,(280-2*pad)/span(xs),(172-2*pad)/span(ys));
+      const transform='translate(140 86) scale('+zoom+') translate('+(-mid(xs))+' '+(-mid(ys))+') rotate('+turn+')';
+      return draw(description,[e('g',{transform,'data-turn-degrees':turn},...parts)]);
+    };
+    if(['name-side','name-vertex','count-sides','count-vertices'].includes(q.partTask)){
+      const caption=(x,y,value,fill)=>put('text',{x,y,fill,fontWeight:900,fontSize:20,textAnchor:'middle',
+        dominantBaseline:'central',transform:turn?'rotate('+(-turn)+' '+x+' '+y+')':undefined},value);
+      const edge=i=>line('M'+points[i]+' L'+points[(i+1)%points.length],red,7,{'data-highlight-side':i});
+      if(q.partTask==='name-side'){
+        edge(1);
+        dot(...points[1],blue);
+        dot(...points[2],blue);
+        if(worked){
+          const cx=(points[1][0]+points[2][0])/2,cy=points[1][1];
+          line('M'+cx+' '+cy+' V'+(cy-17),red,3);
+          caption(cx,cy-46,'へん','#9c351c');
+        }
+        return drawPolygon(worked?'青い 点と 点を むすぶ 赤い 線が へん。':'三角形の まっすぐな 線の 1つを 赤く ふとく したよ。');
+      }
+      if(q.partTask==='name-vertex'){
+        const [cx,cy]=points[0];
+        if(worked){
+          points.slice(1).forEach(p=>dot(...p,blue));
+          line('M'+points[0]+' L122 68',blue,3);
+          caption(138,86,'ちょう点',blue);
+        }
+        put('circle',{cx,cy,r:10,fill:blue,stroke:'#fff',strokeWidth:2,'data-highlight-vertex':0});
+        return drawPolygon(worked?'へんと へんが つながる 青い 点が ちょう点。':'四角形で 2本の 線が つながる ところに 青い 点を つけたよ。');
+      }
+      if(!worked)return drawPolygon('ふちを たどると、'+'まっすぐ すすんで まがる、'.repeat(points.length-1)+'まっすぐ すすんで はじめの 点に もどる 形。');
+      const sides=q.partTask==='count-sides',color=sides?red:blue;
+      if(sides)points.forEach((_,i)=>edge(i));
+      points.forEach(([x,y],i)=>{
+        const [u,v]=points[(i+1)%points.length];
+        const cx=sides?(x+u)/2:x,cy=sides?(y+v)/2:y;
+        put('circle',{cx,cy,r:14,fill:color,stroke:'#fff',strokeWidth:2});
+        caption(cx,cy,i+1,'#fff');
+      });
+      return drawPolygon((sides?'へん':'ちょう点')+'を じゅんに かぞえると、'+points.length+(sides?'本。':'つ。'));
+    }
     if(cut){
       face([[l,t],[r,t],[r,b]].join(' '),'#ffe0a0');
       line('M'+l+' '+t+' L'+r+' '+b,red,4,{strokeDasharray:'7 6'});
@@ -345,17 +394,7 @@ internal static partial class LearningMarkupPatcher
       kind==='triangle'?'3つの かどは どれも かみの すみに ぴったり かさならない 形。':
       square?'どの かども かみの すみに あい、どの せんも おなじ ながさ。':
       'どの かども かみの すみに あい、ながい へんと みじかい へんが こうごに ならぶ 形。';
-    const turn=!q.sides&&q.subtype!=='shape-cut'&&q.subtype!=='rect-perimeter'&&
-      ['square','rectangle','rightTriangle','triangle'].includes(kind)&&[-20,20,90].includes(q.turnDegrees)?q.turnDegrees:0;
-    if(!turn)return draw(description);
-    // Fit the rotated vertices with room for the dots and side ticks. One transform
-    // keeps the outline and all its marks aligned in both the quiz and the solution.
-    const radians=turn*Math.PI/180,cos=Math.cos(radians),sin=Math.sin(radians);
-    const xs=points.map(([x,y])=>x*cos-y*sin),ys=points.map(([x,y])=>x*sin+y*cos);
-    const mid=v=>(Math.min(...v)+Math.max(...v))/2,span=v=>Math.max(...v)-Math.min(...v);
-    const zoom=Math.min(1,256/span(xs),148/span(ys));
-    const transform='translate(140 86) scale('+zoom+') translate('+(-mid(xs))+' '+(-mid(ys))+') rotate('+turn+')';
-    return draw(description,[e('g',{transform,'data-turn-degrees':turn},...parts)]);
+    return drawPolygon(description);
   }
 """;
 }

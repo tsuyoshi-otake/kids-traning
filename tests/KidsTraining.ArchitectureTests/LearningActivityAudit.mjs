@@ -253,6 +253,55 @@ export function auditLearningActivities(Component, observe, violated) {
       for (const kind of Object.keys(kinds)) assert.ok(covered.has(name+'/'+kind),name+'/'+kind);
   });
 
+  check('side and vertex questions point to the requested part and count it only in feedback', app => {
+    const p=profile(app,2);
+    const expected=new Map([
+      ['この 三角形を かこむ まっすぐな 線の 1つを 何と いう？','へん'],
+      ['この 四角形で、となりあう 2つの へんが つながる 点の 名前は？','ちょう点'],
+      ['三角形の へんの 数は？','3'],['四角形の へんの 数は？','4本'],
+      ['三角形の ちょう点の 数は？','3つ'],['四角形の ちょう点の 数は？','4']
+    ]);
+    for(let i=0;i<3200 && expected.size;i++){
+      const q=app.genFor('math.g2.shape',p,3);
+      if(!expected.has(q.prompt))continue;
+      assert.equal(q.answer,expected.get(q.prompt));
+      expected.delete(q.prompt);
+      const counting=q.prompt.includes('数は'), side=counting?q.prompt.includes('へん'):q.answer==='へん';
+      for(const turnDegrees of q.figureKind==='triangle'?[-20,0,20,90]:[0]){
+        const question={...q,turnDegrees};
+        const initial=app.problemDiagram(question,false), solved=app.problemDiagram(question,true);
+        const points=childrenOfType(initial,'polygon')[0].props.points;
+        assert.equal(childrenOfType(solved,'polygon')[0].props.points,points);
+        const vertices=points.split(' ').map(pair=>pair.split(',').map(Number));
+        const labels=childrenOfType(solved,'text');
+        assert.equal(childrenOfType(initial,'text').length,0);
+        assert.deepEqual(labels.map(n=>String(n.children[0])),counting?vertices.map((_,j)=>String(j+1)):[q.answer],q.prompt);
+        assert.ok(solved.props['aria-label'].includes(side?'へん':'ちょう点'));
+        for(const view of [initial,solved]){
+          const segments=marks(view,'data-highlight-side');
+          assert.equal(segments.length,!side?0:!counting?1:view===solved?vertices.length:0);
+          for(const {props} of segments){
+            const j=props['data-highlight-side'];
+            assert.equal(props.d,'M'+vertices[j]+' L'+vertices[(j+1)%vertices.length]);
+          }
+          if(!counting&&!side){
+            const target=marks(view,'data-highlight-vertex');
+            assert.equal(target.length,1);
+            const {cx,cy}=target[0].props;
+            assert.deepEqual([cx,cy],vertices[target[0].props['data-highlight-vertex']]);
+          }
+        }
+        labels.forEach(({props},j)=>{
+          if(turnDegrees)assert.equal(props.transform,'rotate('+(-turnDegrees)+' '+props.x+' '+props.y+')');
+          if(!counting)return;
+          const [x,y]=vertices[j],[u,v]=vertices[(j+1)%vertices.length];
+          assert.deepEqual([props.x,props.y],side?[(x+u)/2,(y+v)/2]:[x,y]);
+        });
+      }
+    }
+    assert.deepEqual([...expected.keys()],[]);
+  });
+
   check('right angles and equal sides follow the vertices at all rotations', app => {
     for (const [kind,sides,right] of [['triangle',3,0],['rightTriangle',3,1],['rectangle',4,4],['square',4,4]]) {
       for (const turnDegrees of [-20,0,20,90]) {

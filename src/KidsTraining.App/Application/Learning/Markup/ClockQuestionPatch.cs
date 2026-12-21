@@ -362,8 +362,8 @@ internal static partial class LearningMarkupPatcher
       Q.push(()=>sq('この 形の なまえは？','正方形',['三角形','直角三角形',round],'4つの かどが みんな 直角で、4つの へんの 長さも みんな 同じ。だから 正方形だよ。','square'));
       Q.push(()=>sq('この 形の なまえは？','長方形',['正方形','直角三角形',round],'4つの かどが みんな 直角の 四角形は 長方形。この 図では、となりあう へんの 長さが ちがうね。','rectangle'));
       Q.push(()=>sq('この 形の なまえは？','直角三角形',['正方形','長方形',round],'小さな しかくの しるしは 直角。直角が 1つ ある 三角形は 直角三角形だよ。','rightTriangle'));
-      Q.push(()=>sq('三角形の へんの 数は？','3',['4','2','6'],'三角形を かこむ まっすぐな 線が へん。ぐるっと たどると 3本 あるよ。','triangle'));
-      Q.push(()=>sq('四角形の ちょう点の 数は？','4',['3','2','6'],'へんと へんが つながる ところが ちょう点。ぐるっと かぞえると 4つ。','quadrilateral'));
+      Q.push(()=>sq('三角形の へんの 数は？','3',['4','2','6'],'三角形を かこむ まっすぐな 線が へん。ぐるっと たどると 3本 あるよ。','triangle',{partTask:'count-sides'}));
+      Q.push(()=>sq('四角形の ちょう点の 数は？','4',['3','2','6'],'へんと へんが つながる ところが ちょう点。ぐるっと かぞえると 4つ。','quadrilateral',{partTask:'count-vertices'}));
       Q.push(()=>sq('はこの形の 面の 数は？','6',['4','8','12'],'上と下、前とうしろ、右と左。2つずつ あるから 2＋2＋2＝6つ。','box'));
     }
     if(g>=2&&stage>=2){
@@ -372,8 +372,8 @@ internal static partial class LearningMarkupPatcher
     }
     if(g===2&&stage>=2){
       // Naming a shape and comparing its properties are separate tasks.
-      Q.push(()=>sq('この 三角形を かこむ まっすぐな 線の 1つを 何と いう？','へん',['ちょう点','面','直角'],'ちょう点から つぎの ちょう点までの まっすぐな 線が へんだよ。','triangle',{subtype:'shape-parts'}));
-      Q.push(()=>sq('この 四角形で、となりあう 2つの へんが つながる 点の 名前は？','ちょう点',['へん','面','直角'],'へんと へんが つながる 点を、ちょう点と いうよ。図には 4つ あるね。','quadrilateral',{subtype:'shape-parts'}));
+      Q.push(()=>sq('この 三角形を かこむ まっすぐな 線の 1つを 何と いう？','へん',['ちょう点','面','直角'],'ちょう点から つぎの ちょう点までの まっすぐな 線が へんだよ。','triangle',{subtype:'shape-parts',partTask:'name-side'}));
+      Q.push(()=>sq('この 四角形で、となりあう 2つの へんが つながる 点の 名前は？','ちょう点',['へん','面','直角'],'へんと へんが つながる 点を、ちょう点と いうよ。図には 4つ あるね。','quadrilateral',{subtype:'shape-parts',partTask:'name-vertex'}));
       Q.push(()=>{
         const kind=['square','rectangle','rightTriangle','triangle'][this.rand(0,3)];
         const count=kind==='triangle'?0:kind==='rightTriangle'?1:4;
@@ -395,15 +395,16 @@ internal static partial class LearningMarkupPatcher
         const forms=[
           ['3本の 直線で かこまれた 形を 何と いう？','三角形',['四角形','まる','長方形'],'3本の 直線で かこまれた 形が 三角形。','triangle'],
           ['4本の 直線で かこまれた 形を 何と いう？','四角形',['三角形','まる','直角三角形'],'4本の 直線で かこまれた 形が 四角形。','quadrilateral'],
-          ['三角形の ちょう点の 数は？','3つ',['2つ','4つ','6つ'],'2つの へんが つながる ところを かぞえよう。3つ あるね。','triangle'],
-          ['四角形の へんの 数は？','4本',['2本','3本','6本'],'ちょう点から つぎの ちょう点までが 1つの へん。1しゅう すると 4本だよ。','quadrilateral'],
+          ['三角形の ちょう点の 数は？','3つ',['2つ','4つ','6つ'],'2つの へんが つながる ところを かぞえよう。3つ あるね。','triangle','count-vertices'],
+          ['四角形の へんの 数は？','4本',['2本','3本','6本'],'ちょう点から つぎの ちょう点までが 1つの へん。1しゅう すると 4本だよ。','quadrilateral','count-sides'],
           ['長方形には 直角の かどが いくつ ある？','4つ',['1つ','2つ','3つ'],'長方形は 4つの かどが みんな 直角。','rectangle'],
           ['正方形には 直角の かどが いくつ ある？','4つ',['1つ','2つ','3つ'],'正方形の 4つの かどは、どれも 紙の すみと 同じ 直角だよ。','square'],
           ['直角三角形には 直角の かどが いくつ ある？','1つ',['2つ','3つ','4つ'],'しるしの ある かどを 見よう。直角が 1つ ある 三角形だね。','rightTriangle'],
           ['正方形の 4つの へんの 長さは どう なって いる？','4つとも 同じ',['長い 2つと みじかい 2つ','みんな ちがう','3つだけ 同じ'],'正方形は 4つの へんの 長さが みんな 同じ。','square'],
           ['長方形の むかいあう へんの 長さは どう なって いる？','同じ',['ちがう','たての へんが いつも 長い','よこの へんが いつも 長い'],'むかいあう へんを ぴったり かさねられるよ。どちらの くみも 同じ 長さだね。','rectangle']
         ];
-        return sq(...forms[this.rand(0,forms.length-1)],{subtype:'shape-define'});
+        const [prompt,answer,pool,explanation,kind,partTask]=forms[this.rand(0,forms.length-1)];
+        return sq(prompt,answer,pool,explanation,kind,{subtype:'shape-define',partTask});
       });
     // 四角形を 切る: むかいあう ちょう点を むすぶ 直線で 切ると 直角三角形が 2つ。
     Q.push(()=>{const square=Math.random()<.5;return sq('この '+(square?'正方形':'長方形')+'を、むかいあう ちょう点を むすぶ 直線で 切ると、どんな 形が 2つ できる？','直角三角形',['正方形','長方形','まる'],'直角の かどが 1つずつ 三角形に のこるので、直角三角形が 2つ できる。',square?'square':'rectangle',{subtype:'shape-cut'});});
