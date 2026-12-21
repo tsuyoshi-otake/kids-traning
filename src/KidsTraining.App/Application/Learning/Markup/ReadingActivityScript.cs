@@ -73,6 +73,15 @@ internal static partial class LearningMarkupPatcher
     });
   }
   passageHint(reading,miss){
+    if(reading.early){
+      if(miss===2)return '「'+reading.first+'」と「'+reading.second+'」の ところを よみかえそう。';
+      return {detail:'だれが なにを したかな。ことばを さがそう。',
+        order:'はじめに した ことと、あとで した ことを ならべよう。',
+        reason:'なにが あったから、そうしたのかな。まえの ところも よもう。',
+        reference:'きかれた ことばを、まえに でてきた ことばに かえてみよう。',
+        feeling:'なにを いったかな。どんな ことを したかな。',
+        summary:'はじめと おわりで、かわった ことは あるかな。'}[reading.focus];
+    }
     if(miss===2)return '「'+reading.first+'」と「'+reading.second+'」の前後を読み直そう。両方に合うのはどれかな。';
     return {
       detail:'問いの中の人や物を探し、その前後の条件も確かめよう。',
@@ -130,7 +139,7 @@ internal static partial class LearningMarkupPatcher
       }
       return e(React.Fragment,null,...spans,rich(part.slice(start)));
     };
-    const title=q.reading?.scene?'段落ごとに読む':early?'てがかり さがし':'手がかりを探そう';
+    const title=q.longReading&&early?'だんらくごとに よむ':q.reading?.scene?'段落ごとに読む':early?'てがかり さがし':'手がかりを探そう';
     let guide;
     if(!focus){
       guide=early?'もんだいを よんで、くわしく よみたい ところを えらぼう。':'問いを読んで、くわしく読みたいところを選ぼう。';
@@ -185,7 +194,7 @@ internal static partial class LearningMarkupPatcher
             onClick:speaking?stop:()=>this.playReadingVoice(q,parts,i,false)},speaking?'■':'きく'):null);
       }));
     const actions=[{label:early?'ぜんぶ':'全体',step:0,selected:focus===0},
-      ...parts.map((_,i)=>({label:(i+1)+(q.reading?.scene?'段落':early?'ばん':'番'),step:i+1,selected:focus===i+1}))];
+      ...parts.map((_,i)=>({label:(i+1)+(q.reading?.early?'だんらく':q.reading?.scene?'段落':early?'ばん':'番'),step:i+1,selected:focus===i+1}))];
     if(hasQuotes)actions.push({label:early?'かぎかっこの なか':'かぎかっこの中',step:quoteStep,selected:showQuotes});
     return{title,guide,visual,actions};
   }

@@ -8,6 +8,7 @@ internal static partial class LearningMarkupPatcher
     this.readingNature(art);
     this.readingAnimals(art);
     this.readingBuildings(art);
+    this.primaryActionScenes(art);
     const symbols={
       '🍌':'バナナ','🍞':'パン','🍙':'おにぎり','🍑':'もも','🍚':'朝ごはん',
       ant:'🐜アリ',ball:'⚽まり',bamboo:'🎋竹',bell:'🔔鈴',beetle:'🪲カブトムシ',
@@ -18,7 +19,7 @@ internal static partial class LearningMarkupPatcher
       leaf:'🍂落ち葉',letter:'✉️手紙',marker:'🖊️ペン',memo:'📝メモ',milk:'🥛牛にゅう',moon:'🌙月',
       notebook:'📓ノート',openBook:'📖本',paint:'🎨絵の具',pencil:'✏️えんぴつ',penguin:'🐧ペンギン',
       phone:'☎️電話',piano:'🎹ピアノ',play:'🎭劇',sandwich:'🥪サンドイッチ',scissors:'✂️はさみ',
-      shell:'🐚貝',shop:'🏪店',shrine:'⛩️じんじゃ',sing:'🎵歌',snowflake:'❄️雪',squirrel:'🐿️りす',
+      shop:'🏪店',shrine:'⛩️じんじゃ',sing:'🎵歌',snowflake:'❄️雪',squirrel:'🐿️りす',
       star:'⭐星',steps:'👣足あと',sunflower:'🌻ひまわり',tea:'🍵お茶',thermometer:'🌡️温度計',
       ticket:'🎫けん',train:'🚃電車',tulip:'🌷チューリップ',turtle:'🐢かめ',wash:'🧼手あらい'
     };
@@ -28,6 +29,10 @@ internal static partial class LearningMarkupPatcher
         fontFamily:'Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif'},glyph)]);
     }
     add('ask','',()=>[c(50,50,34,cream,'#c88939',3),text(50,70,'？','#9c4d1f',56)]);
+    add('shell','貝',()=>[
+      p('M7 48Q3 37 16 32Q15 19 29 19Q36 6 50 14Q62 5 71 19Q85 16 85 32Q100 38 92 51L61 84H39Z','#ffaf8d','#8e4333',4),
+      p('M17 33L43 76M30 19L46 75M50 14V74M71 19L54 75M85 32L57 76','none','#fff2ca',5),
+      p('M26 87Q50 61 74 87Q53 94 26 87Z','#ee7a62','#8e4333',4)]);
     add('quiz','クイズ',()=>[s('ask')]);
     add('plate','おさら',()=>[o(50,68,46,19,'#fff',ink),o(50,66,34,11,'#e3f6ff',water)]);
     add('peachPlate','おさらにもも',()=>[s('plate'),s('🍑',50,45,62)]);

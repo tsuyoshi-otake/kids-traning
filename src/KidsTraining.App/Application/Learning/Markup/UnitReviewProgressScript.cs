@@ -151,6 +151,11 @@ internal static partial class LearningMarkupPatcher
         for(let i=0;i<12&&candidates.get(c.skill).length<3;i++)collect(this.genFor(unit.id,p,stage,null,c.skill));
       }
     }
+    // A long text may be the only item for a skill at this stage. Keep its
+    // review reachable without adding long texts to the ordinary short drills.
+    if(unit.id===this.readingUnitId(unit.grade)&&focus.some(c=>!candidates.get(c.skill).length)){
+      for(const q of this.longReadingQuestions(unit,stage))collect(q);
+    }
     for(const c of focus){
       const rows=candidates.get(c.skill);
       const q=rows.find(row=>this.questionFingerprint(String(row.prompt).replace(/\s/g,''))!==c.item)||rows[0];

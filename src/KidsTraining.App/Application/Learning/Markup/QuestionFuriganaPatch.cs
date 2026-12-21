@@ -173,6 +173,7 @@ internal static partial class LearningMarkupPatcher
   // quoted target or the answer field; do not change ordinary prose or the trie.
   assessmentFurigana(q){if(!q)return null;const target=q.readingTarget||(q.topic==='kokugo'&&q.subtype==='reading'?q.word:null);if(target&&typeof q.answer==='string')return{surface:target,reading:q.answer};if(q.topic==='kokugo'&&q.subtype==='kanji-choice'&&typeof q.word==='string')return{surface:q.answer,reading:q.word};return null;}
   promptRich(q){
+    if(q.longReading)return this.longReadingPrompt(q);
     if(q.reading&&!q.display&&q.prompt.includes('\n\n')){
       const split=q.prompt.lastIndexOf('\n');
       const parts=q.prompt.slice(0,split).split('\n\n');
@@ -200,6 +201,7 @@ internal static partial class LearningMarkupPatcher
   }
   questionRich(q,field,fallback){
     if(field==='prompt'&&q&&fallback===q.prompt){
+      if(q.longReading)return this.longReadingPrompt(q,false);
       const support=this.readingPrompt(q);
       if(support)return React.createElement('span',{className:'kt-reading-support',style:{whiteSpace:'pre-line'}},
         this.withFurigana(support));

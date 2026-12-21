@@ -11,7 +11,10 @@ internal static partial class LearningMarkupPatcher
     private static string PatchUnitPractice(string markup)
     {
         markup = ReplaceRequired(markup, "\n  renderVals(){",
-            "\n" + UnitReviewProgressScript + "\n" + BuildUnitPracticeMethods() + "\n  renderVals(){", StringComparison.Ordinal);
+            "\n" + UnitReviewProgressScript + "\n" + LongReadingPracticeScript + "\n" +
+            PrimaryLongReadingScript + "\n" + UpperLongReadingScript + "\n" +
+            MiddleLongReadingScript + "\n" + HighLongReadingScript + "\n" +
+            BuildUnitPracticeMethods() + "\n  renderVals(){", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "      isProfile:sc===",
             "      unitPicker:this.unitPracticeView(S), unitKeys:this.unitPracticeKeys(S), unitGarden:this.unitPracticeGarden(S),\n" +
             "      unitSession:S.session?.unitPractice?'true':'false',unitBack:S.session?.unitPractice?'kt-drill-mode-back':'',fromHome:!!S.session?.unitPractice?.fromHome,\n" +
@@ -194,7 +197,8 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     if(!['unit-picker','unit-finish'].includes(this.state.screen)||this.state.unitChoice?.id!==id)return;
     const unit=this.curriculumUnit(id);
     if(!this.unitPracticeAvailable(unit)||!this.unitStages(unit).includes(stage))return;
-    const questions=retry?this.shuffle(retry.slice()):this.unitPracticeSet(unit,stage);
+    const questions=!retry?this.unitPracticeSet(unit,stage):
+      retry.every(q=>q.longReading)?retry.slice():this.shuffle(retry.slice());
     this.beginUnitSet(unit,stage,questions,retry?this.state.unitSummary:null);
   }
   beginUnitSet(unit,stage,questions,previous,{example=false,fromHome=previous?.fromHome||false}={}){
@@ -204,6 +208,8 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     for(const q of questions)seen.add(this.unitPracticeKey(q));
     const session={idx:0,attempt:1,rolePlan:questions.map(()=>'mixed'),questions:questions,
       unitPractice:{id:id,stage:stage,missed:[],seen:seen,prior,fromHome}};
+    const book=questions[0].longReading?.title;
+    if(book&&questions.every(q=>q.longReading?.title===book))session.unitPractice.book=book;
     if(questions.some(q=>['story','rika','shakai'].includes(q.topic)))
       session.readingPreference=this.practiceReadingPreference(this.curP(),unit.grade);
     this.sfx('select');
@@ -315,7 +321,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       else if(summary||unit)this.openUnitPicker(pick.grade,pick.subject);
       else{this.sfx('select');this.setState({screen:'start',unitChoice:null});}});
     if(summary)return {...wording,finished:true,title:secondary?'練習の結果':'れんしゅう できたね！',back:back,
-      unit:summary.fromHome?this.studyUnitLabel(unit):this.gradeText(grade,unit.label),
+      unit:summary.book?this.gradeText(grade,summary.book):summary.fromHome?this.studyUnitLabel(unit):this.gradeText(grade,unit.label),
       scoreLabel:secondary?'初回に自力で正解':'ひとりで 1かいめに できた',
       score:(summary.total-summary.missed.length)+' / '+summary.total+(secondary?'問':'もん'),retry:summary.missed.length>0,
       review:this.unitPracticeReview(summary),hasPeers:summary.peers.length>0,
@@ -324,10 +330,11 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       peerLabel:secondary?'同じ考え方で別の問題に挑戦（'+summary.peers.length+'問）':'にた もんだいを ひとりで とく（'+summary.peers.length+'もん）',
       onPeers:onPage(()=>this.startUnitPractice(summary.id,summary.stage,summary.peers)),
       retryLabel:secondary?'振り返った '+summary.missed.length+'問を解き直す':'おなじ '+summary.missed.length+'もんを もういちど',
-      restartLabel:summary.fromHome?'':secondary?'同じレベルでもう一度':'おなじ レベルで もういちど',
+      restartLabel:summary.fromHome?'':summary.book?(secondary?'同じ文章で3問解き直す':'おなじ おはなしで 3もん') :secondary?'同じレベルでもう一度':'おなじ レベルで もういちど',
       selectLabel:summary.fromHome?'おしまい ・ ホームへ':secondary?'別の単元を選ぶ':'ほかの たんげんを えらぶ',
       onRetry:onPage(()=>this.startUnitPractice(summary.id,summary.stage,summary.missed.map(row=>row.q))),
-      onRestart:onPage(()=>this.startUnitPractice(summary.id,summary.stage))};
+      onRestart:onPage(()=>summary.book?this.startLongReading(unit,summary.stage):this.startUnitPractice(summary.id,summary.stage))};
+    wording.readings=this.longReadingPicker(pick,onPage);
     if(unit&&this.unitPracticeAvailable(unit))return {...wording,chooseLevel:true,title:secondary?'レベルを選ぶ':'レベルを えらぼう',unit:this.gradeText(grade,unit.label),back:back,
       levelHelp:secondary?'数字が大きいほど難しくなります。':'すうじが おおきいほど むずかしいよ。',
       practiceHelp:secondary?'1回最大5問。練習記録は通常学習の成績や★に影響しません。':'1かい 5もんまで。できた かずを きろくするよ。★は かわらないよ。',
@@ -467,6 +474,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
             </button>
           </sc-for>
         </div>
+        {{ unitPicker.readings }}
         <button class="kt-unit-log" type="button" onclick="{{ unitPicker.progress.onLog }}">{{ unitPicker.progress.logLabel }}</button>
       </sc-if>
       <sc-if value="{{ unitPicker.chooseLevel }}" hint-placeholder-val="{{ false }}">
@@ -479,6 +487,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
             </sc-for>
           </div>
           <p>{{ unitPicker.practiceHelp }}</p>
+          {{ unitPicker.readings }}
         </div>
       </sc-if>
       <sc-if value="{{ unitPicker.finished }}" hint-placeholder-val="{{ false }}">
@@ -526,6 +535,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
 
     private static string BuildUnitPracticeStyle() => """
 <style id="kt-unit-practice">
+""" + "\n" + LongReadingPracticeStyle + "\n" + """
   .kt-unit-plan{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:12px 16px;margin:10px auto;border-radius:14px;background:#edf5ff;color:#20476a;line-height:1.7;font-size:clamp(16px,2vw,19px);overflow-wrap:anywhere;}
   .kt-unit-plan>div{min-width:0;}
   .kt-unit-plan[role=alert]{background:#fff2da;color:#783d00;}

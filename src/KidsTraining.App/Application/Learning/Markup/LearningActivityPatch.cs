@@ -57,7 +57,7 @@ internal static partial class LearningMarkupPatcher
       this.setState({learningTool:{question:q,step:next}});
     };
     const reading=['dokkai','bun','goi'].includes(q.topic);
-    const label=q.reading?.scene?'段落を読む':reading?'よんでみる':q.isCount||q.isOrder||q.isMoney?'かぞえる':'うごかしてみる';
+    const label=q.reading?.scene&&!q.reading.early?'段落を読む':reading?'よんでみる':q.isCount||q.isOrder||q.isMoney?'かぞえる':'うごかしてみる';
     const icon=e('svg',{viewBox:'0 0 24 24',width:22,height:22,'aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
       e('path',{d:reading?'M12 6Q7 2 2 5V19Q7 16 12 20Q17 16 22 19V5Q17 2 12 6V20':'M4 3H20Q22 3 22 5V19Q22 21 20 21H4Q2 21 2 19V5Q2 3 4 3M8 3V21M8 12H22'}),
       reading?null:e('circle',{cx:15,cy:8,r:2,fill:'currentColor'}));

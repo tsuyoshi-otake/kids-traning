@@ -9,6 +9,16 @@ internal static partial class LearningMarkupPatcher
     add('schoolHouse','校舎',()=>[r(5,32,90,55,cream,ink),r(33,8,34,79,'#ffcc98',ink),r(41,65,18,22,water,ink),
       ...[12,74].flatMap(x=>[r(x,43,14,11,water),r(x,63,14,11,water)]),s('clock',50,29,32)]);
     add('bridge','橋',()=>[p('M3 67Q50 17 97 67V80Q50 30 3 80Z',tan,ink),p('M5 66V41Q50 1 95 41V66M50 22V42M25 30V49M75 30V49','none','#bb4d2a',5)]);
+    for(const [id,name,shade] of [['bakery','パン屋','#b94530'],['florist','花屋','#227b6a']]){
+      add(id,name,()=>[
+        r(10,26,80,65,'#ffedbc',ink,3),r(19,51,37,31,'#b8e6ff',ink,2),r(64,49,18,42,'#986744',ink,2),
+        r(68,54,10,19,'#bdedfe'),c(69,80,2,gold),r(3,87,94,8,tan,ink,2),
+        ...Array.from({length:7},(_,i)=>p('M'+(8+i*12)+' 27h12v12q-6 11 -12 0Z',i%2?cream:shade,ink,1.4)),
+        r(9,4,82,22,shade,ink,2,6),text(50,21,id==='bakery'?'パン':'はな',cream,17),
+        ...(id==='bakery'?[o(37,69,17,10,'#d78536','#814620',2),
+          p('M31 62l-5 7M41 60l-6 8M50 63l-5 7','none',cream,3)]:
+          [s('flower',30,66,30),s('whiteFlower',45,63,27)])]);
+    }
     add('temple','お寺',()=>[r(22,60,56,32,'#b55339',ink),r(31,32,38,29,'#b55339',ink),p('M9 35Q34 32 50 6Q64 32 91 35ZM2 63L50 35 98 63Z','#456861',ink),r(40,65,20,26,cream)]);
     add('steepHouse','急なやねの家',()=>[r(22,64,56,29,tan,ink),p('M5 72L50 4 95 72Z','#5486a5',ink),
       p('M6 71L50 5 94 71','none','#fff',10),r(41,70,18,23,cream,ink)]);
@@ -88,7 +98,12 @@ internal static partial class LearningMarkupPatcher
     add('helmet','武士のかぶと',()=>[p('M10 84Q31 2 50 18Q75 2 90 84Z',ink),p('M5 9Q47 64 95 9L53 69Z',gold,ink)]);
     add('can','空きかん',()=>[r(23,15,54,73,'#b1cddc',ink,4,11),r(23,35,54,34,water),o(50,16,26,8,cream,ink)]);
     add('towel','タオル',()=>[r(22,11,56,77,'#88ceeb',ink),p('M22 24H78M22 74H78','none',cream,4)]);
-    add('waterCan','じょうろ',()=>[c(78,51,17,'none','#257579',8),p('M32 77L4 34 32 49V32H74V82H32Z','#55b897',ink)]);
+    add('waterCan','じょうろ',()=>[
+      p('M37 38C29 2 76 2 69 38M69 42C105 27 99 82 70 75','none',ink,10),
+      p('M37 38C29 2 76 2 69 38M69 42C105 27 99 82 70 75','none','#67cbb3',5),
+      p('M35 75L9 40 15 34 35 52V34H76V79Q56 89 35 79Z','#51b899',ink,3),
+      p('M4 39L14 27 20 38 13 46Z',gold,ink,2.5),o(55,34,21,5,'#27505b',ink),
+      p('M42 46V71','none','#9aecda',4),r(48,45,18,31,'#d9f3ec',ink,2,5)]);
     add('eraser','けしごむ',()=>[r(23,5,54,87,'white',ink,3,6),r(23,45,54,43,water,ink)]);
     add('sharpener','えんぴつけずり',()=>[r(25,12,57,74,water,ink,3,9),c(53,36,15,ink),r(29,60,49,20,'#fff')]);
     add('pencilCase','ふでばこ',()=>[r(8,16,84,68,'#f37873',ink,3,8),r(12,20,76,29,'#fee2bb',ink),s('pencil',51,66,55,false,45)]);
