@@ -11,7 +11,15 @@ internal static partial class LearningMarkupPatcher
     const scenes=[];
     const add=(subtype,examples,generate)=>{
       for(const [unit,prompt] of examples){
-        const ask=(values,result,why)=>({...story(prompt(...values),result,why+result+unit+'。'),subtype});
+        const ask=(values,result,why)=>{
+          const [a,b,c]=values;
+          let visual;
+          if(subtype==='story-join')visual={a,b,unit};
+          if(subtype==='story-shortage')visual=b===undefined?{a:10,b:a,unit}:{a,b,unit};
+          if(subtype==='story-two-changes')visual={start:a,off:b,on:c,unit};
+          if(subtype==='story-change-money')visual={a,b,total:c??100};
+          return {...story(prompt(...values),result,why+result+unit+'。',visual),subtype};
+        };
         scenes.push({subtype,build:()=>generate(ask)});
       }
     };

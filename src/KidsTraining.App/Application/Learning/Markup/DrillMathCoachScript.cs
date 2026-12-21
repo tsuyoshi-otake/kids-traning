@@ -22,6 +22,7 @@ internal static partial class LearningMarkupPatcher
     if(d.id!=='g2'&&!(d.id==='d3'&&d.revealed))return null;
     const count=d.id==='g2'?b:q.ans,each=d.id==='g2'?a:b;
     return {label:each+'こずつ '+count+'くみ',type:'groups',
+      diagram:d.id==='g2'?this.multiplicationDiagram(each,count,!!d.revealed):null,
       groups:Array.from({length:count},()=>({dots:dots(each,each)}))};
   }
   drillNumberRetry(d,q,raw){

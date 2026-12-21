@@ -171,7 +171,8 @@ class Component extends DCLogic {
 
     // Placement and ordinary practice draw the same problem from the same data.
     const figure=sc==='calib'&&S.calib?S.calib.items[S.calib.idx].q:q;
-    if(figure?.diagram)isShapeViz=true;
+    const shapeDiagram=figure?this.problemDiagram(figure,false):null;
+    if(shapeDiagram)isShapeViz=true;
     isClock=!!(figure&&figure.isClock);
     let clockAria='';
     if(isClock){const q=figure;
@@ -228,7 +229,7 @@ class Component extends DCLogic {
       isAddViz:isAddViz, addFrames:addFrames,
       isKokugo:isKokugo, isNotKokugo:isNotKokugo, kokuPre:kokuPre, kokuWord:kokuWord, kokuPost:kokuPost, kokuMean:kokuMean,
       clockDiagram:isClock?this.clockDiagram(figure,false):null, clockAskLabel, clockAria,
-      shapeDiagram:figure?.diagram?this.upperMathDiagram(figure,false):isShapeViz?this.shapeDiagram(q,false):null,
+      shapeDiagram,
       showExplanation:sc==='feedback'&&!!fb.explanation,
       foundation:sc==='feedback'?this.foundationView(lr):null,
       fbDiagram:sc==='feedback'?this.workedDiagram(fb):null,

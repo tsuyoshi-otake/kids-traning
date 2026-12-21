@@ -97,6 +97,9 @@ internal static partial class LearningMarkupPatcher
 """;
 
     private static string BuildDrillDotsTemplate() => """
+              <sc-if value="{{ drillView.plateDiagram }}" hint-placeholder-val="{{ false }}">
+                <div class="kt-drill-multiplication">{{ drillView.plateDiagram }}</div>
+              </sc-if>
               <sc-if value="{{ drillView.showDots }}" hint-placeholder-val="{{ false }}">
                 <div class="kt-drill-dots" data-kind="{{ drillView.dots.type }}" role="img" aria-label="{{ drillView.dots.label }}">
                   <sc-for list="{{ drillView.dots.groups }}" as="group" hint-placeholder-count="2">

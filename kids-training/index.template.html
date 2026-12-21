@@ -188,6 +188,9 @@
           <div style="flex:1; display:flex; flex-direction:column;">
             <div style="flex:1; background:#fff; border:4px solid #f0e2c8; border-radius:26px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:16px;">
               <div style="font-size:72px; font-weight:900;">{{ prompt }} = ?</div>
+              <sc-if value="{{ shapeDiagram }}" hint-placeholder-val="{{ false }}">
+                <div class="kt-numeric-figure">{{ shapeDiagram }}</div>
+              </sc-if>
               <sc-if value="{{ isAddViz }}" hint-placeholder-val="{{ false }}">
                 <div style="display:flex; flex-wrap:wrap; gap:16px; justify-content:center; align-items:center;">
                   <sc-for list="{{ addFrames }}" as="fr" hint-placeholder-count="2">

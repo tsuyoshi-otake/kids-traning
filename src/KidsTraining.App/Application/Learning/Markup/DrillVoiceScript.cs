@@ -34,7 +34,7 @@ internal static partial class LearningMarkupPatcher
       }
       if(q.speech){this.drillPlayPrompt(false);return;}
       let text;
-      if(q.kind==='num')text=this.primarySpokenText(q,q.text);
+      if(q.kind==='num')text=q.kuku?.cue||this.primarySpokenText(q,q.text);
       if(q.kind==='japanese')text=this.primarySpokenText(q,q.text+'。'+q.ask);
       if(q.kind==='pick')text=d.answerMode==='writing'?'あう かんじを えらぼう。':
         (q.kanjiWord?'ことばの よみかた':this.drillReadingLabel(q))+'を えらぼう。';
@@ -52,7 +52,7 @@ internal static partial class LearningMarkupPatcher
       if(!success&&!echo)this.drillSawText();
       this.setState({drillSound:success?'':'unavailable'});
     };
-    const started=this.drillSpeak(text,finish,english,slow,!q.speech&&!echo);
+    const started=this.drillSpeak(text,finish,english,slow,!!q.kuku||(!q.speech&&!echo));
     if(!started){finish(false);return;}
     if(!this._drillSpeechActive)return;
     this.setState({drillSound:'playing'});

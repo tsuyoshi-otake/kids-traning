@@ -25,6 +25,7 @@ import { auditSpacedPractice } from './SpacedPracticeAudit.mjs';
 import { auditParentAnalysis } from './ParentAnalysisAudit.mjs';
 import { auditUnitPractice } from './UnitPracticeAudit.mjs';
 import { auditDrillReflection } from './DrillReflectionAudit.mjs';
+import { auditDrillKuku, expectedKuku } from './DrillKukuAudit.mjs';
 import { auditEnglishCoach } from './EnglishCoachAudit.mjs';
 import { auditNumberCoach } from './NumberCoachAudit.mjs';
 import { auditLearningSound } from './LearningSoundAudit.mjs';
@@ -58,6 +59,7 @@ import { auditResponseStudio } from './ResponseStudioAudit.mjs';
 import { auditAdaptiveCoach } from './AdaptiveCoachAudit.mjs';
 import { auditDrillLanguages } from './DrillLanguageAudit.mjs';
 import { auditElementaryLearning } from './ElementaryLearningAudit.mjs';
+import { auditQuestionDiagrams } from './QuestionDiagramAudit.mjs';
 import { auditLearningActivities } from './LearningActivityAudit.mjs';
 import { auditPracticeReview } from './PracticeReviewAudit.mjs';
 import { auditQuestionQuality } from './QuestionQualityAudit.mjs';
@@ -3718,11 +3720,12 @@ auditDrillLanguages(app.constructor, drillStorage, observe, violated);
 for (const check of [
   auditDrillEvidence, auditKanaDrill, auditExtraEnglish, auditExtraJapanese, auditIntroLesson,
   auditGeometryExtension, auditSpacedPractice, auditParentAnalysis, auditUnitPractice,
-  auditDrillReflection, auditEnglishCoach, auditNumberCoach, auditLearningSound, auditRegularEncouragement, auditHighMathIllustration, auditHighSchool,
+  auditDrillReflection, auditDrillKuku, auditEnglishCoach, auditNumberCoach, auditLearningSound, auditRegularEncouragement, auditHighMathIllustration, auditHighSchool,
   auditEarlyMathRegression, auditEarlyLanguageRegression, auditUpperPrimaryRegression, auditJuniorRegression, auditSessionRecovery,
   auditEarlyMathApplications, auditEarlyReadingApplications, auditHighSchoolPresentation, auditFoundation, auditApplications,
   auditStudyPlanning, auditPrimaryPractice, auditQuizNavigation, auditAiHints, auditTutorArithmetic, auditTutorPractice, auditTutorSession, auditTutorGuidance,
-  auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach
+  auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach,
+  auditQuestionDiagrams
 ]) {
   const instance = new app.constructor();
   instance.props = instance.props || {};
@@ -4169,7 +4172,7 @@ observe(DRILL_LOG_RECORD_CHECK, 3);
 // Issue #105: a correct answer, first try or copied, is read aloud as one sentence, and the
 // pair stays up until the reading ends (capped so a stuck engine never holds the drill).
 observe(DRILL_SPEECH_CHECK, 10);
-for (const [courseId, prompt, expected] of [['g2', '6 × 5', '6かける5は30'], ['g1', '3 ＋ 7', '3たす7は10'], ['g1', '10 − □ ＝ 3', '10ひく7は3'],
+for (const [courseId, prompt, expected] of [['g2', '6 × 5', 'ろくごさんじゅう'], ['g1', '3 ＋ 7', '3たす7は10'], ['g1', '10 − □ ＝ 3', '10ひく7は3'],
   ['h2n', '21 ＋ 11', '21たす11は32'], ['p2', '(2 ＋ 1) ＋ 1', 'かっこ2たす1かっことじ、たす1は4']]) {
   const question = app.drillBank(courseId).find((row) => row.text === prompt);
   const spoken = question ? app.drillSpeechText({ id: courseId }, question) : '(missing)';
@@ -4182,7 +4185,8 @@ for (const course of drillCourses) {
       if (spoken !== (question.kind === 'japanese' ? question.main || question.ans : question.spokenAnswer || question.text)) violated(DRILL_SPEECH_CHECK, course.id, spoken);
       continue;
     }
-    const readsAnswer = question.text.includes('□') ? spoken.includes(String(question.ans)) : spoken.endsWith('は' + question.ans);
+    const readsAnswer = course.id === 'g2' ? spoken === expectedKuku(question.text)
+      : question.text.includes('□') ? spoken.includes(String(question.ans)) : spoken.endsWith('は' + question.ans);
     if (!spoken || (question.kind !== 'pick' && (/[()＋−×÷＝□\s-]/.test(spoken) || !readsAnswer))) {
       violated(DRILL_SPEECH_CHECK, `${course.id} question ${question.no} is read as ${spoken}`, question.text);
     }

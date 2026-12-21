@@ -515,6 +515,10 @@ internal static partial class LearningMarkupPatcher
   .kt-shape-visual:has(svg) > div {
     width: min(310px, 78vw, 38vh);
   }
+  .kt-numeric-figure { width: min(100%, 400px); }
+  .kt-numeric-figure svg { display: block; width: 100%; height: auto; }
+  .kt-drill-multiplication { width: min(340px, 100%); margin: 0 auto; }
+  .kt-drill-multiplication svg { display: block; width: 100%; max-height: min(29vh, 235px); }
   .kt-feedback-figure {
     width: min(256px, 65vw);
     margin: 0 auto;
@@ -1017,7 +1021,40 @@ internal static partial class LearningMarkupPatcher
   .kt-feedback-figure .kt-data-figure svg text { font-size: 20px; }
   .kt-feedback-figure .kt-data-figure :is(td,th) { font-size: 15px; padding: 4px; }
 
+  body:has(.kt-shape-visual svg[data-diagram], .kt-feedback-figure svg[data-diagram], .kt-numeric-figure) { margin: 0; }
+  [data-screen-label]:has(> .kt-choice-stage .kt-shape-visual svg[data-diagram]),
+  [data-screen-label]:has(> .kt-numeric-layout .kt-numeric-figure),
+  .kt-feedback-screen:has(.kt-feedback-figure svg[data-diagram]) { box-sizing: border-box; }
+  .kt-numeric-layout:has(.kt-numeric-figure) .kt-numeric-prompt {
+    font-size: clamp(19px, 5vw, 28px) !important;
+    padding: .25em 0 0 !important;
+    line-height: 1.55 !important;
+  }
+  @media (max-width: 800px) {
+    .kt-numeric-layout:has(.kt-numeric-figure) { margin-top: 8px !important; gap: 8px !important; }
+    .kt-numeric-layout div:has(> .kt-numeric-figure) { padding: 8px !important; gap: 4px !important; }
+    .kt-numeric-layout div:has(> .kt-numeric-figure) + div {
+      margin-top: 6px !important; height: 44px !important; font-size: 32px !important;
+    }
+    .kt-numeric-layout:has(.kt-numeric-figure) .kt-keypad { gap: 6px !important; }
+    .kt-numeric-layout:has(.kt-numeric-figure) .kt-keypad > div {
+      height: 48px !important; font-size: clamp(17px, 5vw, 23px) !important; box-sizing: border-box;
+    }
+  }
+  @media (max-width: 480px) and (max-height: 720px) {
+    [data-screen-label]:has(.kt-numeric-figure) { padding: 6px 8px 8px !important; }
+    [data-screen-label]:has(.kt-numeric-figure) .kt-question-metadata > span {
+      font-size: 13px !important; padding: 2px 5px !important;
+    }
+    .kt-numeric-layout:has(.kt-numeric-figure) .kt-numeric-prompt {
+      font-size: 17px !important; line-height: 1.45 !important; margin-bottom: 0 !important;
+    }
+    .kt-numeric-layout:has(.kt-numeric-figure) + .kt-quiz-reveal { margin-top: 6px; }
+  }
+  .kt-lesson-art:has(svg[data-diagram]) { width: min(336px, 100%); }
+  .kt-lesson-art svg[data-diagram] { width: 100%; }
   @media (min-width: 901px) {
+    .kt-feedback-explanation .kt-feedback-figure:has(svg[data-diagram]) { width: min(320px, 30vw); }
     [data-screen-label]:has(> .kt-choice-stage):has(> .kt-data-figure) {
       display: grid !important;
       grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
@@ -1072,6 +1109,8 @@ internal static partial class LearningMarkupPatcher
     .kt-feedback-screen:has(.kt-data-figure) .kt-feedback-mark { width: 52px; height: 52px; }
   }
   @media (max-width: 900px) {
+    .kt-shape-visual:has(svg[data-diagram]) { width: min(100%, 368px); }
+    .kt-shape-visual:has(svg[data-diagram]) > div { width: 100%; }
     .kt-feedback-explanation:has(.kt-data-figure) { display: block; }
     .kt-feedback-explanation .kt-feedback-figure:has(.kt-data-figure) { width: min(100%, 480px); }
     .kt-feedback-figure:has(svg[data-diagram]) { width: min(275px, 77vw); }

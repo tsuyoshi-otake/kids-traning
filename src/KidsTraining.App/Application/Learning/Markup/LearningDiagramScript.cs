@@ -4,15 +4,86 @@ internal static partial class LearningMarkupPatcher
 {
     // Both views draw from the numbers and geometry stored on the question.
     // Only the worked example adds the construction, result or counted interval.
-    private const string LearningDiagramScript = HighMathIllustrationScript + "\n" + """
+    private const string LearningDiagramScript = HighMathIllustrationScript + "\n" + EarlyMathDiagramScript + "\n" +
+        MultiplicationDiagramScript + "\n" + UnitDiagramScript + "\n" + ScienceDiagramScript + "\n" +
+        AppliedDiagramScript + "\n" + GeometryDiagramScript + "\n" + LanguageDiagramScript + "\n" + SocialDiagramScript + "\n" +
+        ReadingSceneCatalogScript + "\n" + ReadingSceneScript + "\n" + ReadingSettingScript + "\n" +
+        ReadingCharacterScript + "\n" + ReadingAnimalScript + "\n" + ReadingNatureScript + "\n" +
+        ReadingBuildingScript + "\n" + ReadingPropScript + "\n" + """
+  problemDiagram(q,worked){
+    if(q.topic==='mul'){
+      const facts=q.subtype==='kuku-same-product'?(worked?q.answer:''):q.prompt;
+      const pair=/^([1-9]) × ([1-9])(?: |$)/.exec(facts);
+      return this.multiplicationDiagram(q.a||Number(pair?.[1]),q.b||Number(pair?.[2]),worked,
+        q.prompt?.includes('りんご')?'りんご':'いちご');
+    }
+    if(q.skill==='multiply-expression'){
+      const pair=/(\d+)こずつ、(\d+)さら分/.exec(q.prompt);
+      if(pair)return this.multiplicationDiagram(+pair[1],+pair[2],worked,'');
+    }
+    if(worked&&q.isGroups&&q.prompt.startsWith('1さらに'))return this.multiplicationDiagram(q.groupSize,q.groupCount,true);
+    if(q.interval)return this.intervalDiagram(q,worked);
+    if(q.topic==='clock'&&!q.isClock)return this.timeUnitDiagram(q,worked);
+    if(q.visual)return this.earlyMathDiagram(q,worked);
+    if(q.diagram)return this.upperMathDiagram(q,worked);
+    if(q.figureKind)return worked||q.isShape?this.shapeDiagram(q,worked):null;
+    if(q.topic==='measure'&&!q.isMeasure)return this.unitDiagram(q,worked);
+    if(['goi','bun','dokkai'].includes(q.topic)&&!q.figure&&q.prompt)return this.languageDiagram(q,worked);
+    if(!q.skill||q.figure)return null;
+    if(q.topic==='rika')return this.scienceDiagram(q,worked);
+    if(q.topic==='shakai')return this.socialDiagram(q,worked)||this.appliedDiagram(q,worked);
+    if(q.topic==='shape'||['quadratic-rectangle','square-area-expression','quadratic-maximum-model'].includes(q.skill))return this.geometryDiagram(q,worked);
+    if(['chart','gijutsu','sougou','eigo'].includes(q.topic))return this.appliedDiagram(q,worked);
+    return null;
+  }
   workedDiagram(q){
     if(q.isClock)return this.clockDiagram(q,true);
-    if(q.interval)return this.intervalDiagram(q.interval);
-    if(q.figureKind)return this.shapeDiagram(q,true);
-    if(q.diagram)return this.upperMathDiagram(q,true);
     if(q.figure&&q.grade>=4)return this.dataFigureView(q.figure);
-    if(q.grade>=10)return this.highMathIllustration(q);
-    return null;
+    if(q.grade>=10){
+      const illustration=this.highMathIllustration(q);
+      if(illustration)return illustration;
+    }
+    return this.problemDiagram(q,true);
+  }
+
+  diagramCanvas(kind){
+    const parts=[],ink='#203e5b',blue='#246195',teal='#086d66',orange='#ac421c';
+    const put=(tag,props,...children)=>parts.push(React.createElement(tag,props,...children));
+    const line=(x1,y1,x2,y2,stroke=ink,strokeWidth=2)=>put('line',{x1,y1,x2,y2,stroke,strokeWidth});
+    const box=(x,y,width,height,fill,stroke=ink,rx=0)=>put('rect',{x,y,width,height,fill,stroke,rx,strokeWidth:2});
+    const label=(x,y,value,fill=ink,fontSize=21)=>put('text',{x,y,fill,fontSize,fontWeight:900,textAnchor:'middle'},value);
+    const draw=(height,description)=>React.createElement('svg',{viewBox:'0 0 360 '+height,'data-diagram':kind,
+      role:'img','aria-label':description,focusable:'false',strokeLinejoin:'round'},...parts);
+    const flow=(steps,description)=>{
+      const width=354/steps.length;
+      for(const [i,step] of steps.entries()){
+        const x=3+width*(i+.5),last=i===steps.length-1;
+        box(x-width/2+11,8,width-22,78,last?'#d8f7eb':'#e2f0ff',last?teal:blue,10);
+        const rows=step.split('|');
+        for(const [j,row] of rows.entries()){
+          const size=Math.min(rows.length===1?21:19,Math.floor((width-30)/Math.max(1,[...row].length)));
+          label(x,rows.length===1?54:38+30*j,row,last?teal:ink,size);
+        }
+        if(!last){
+          const a=x+width/2;
+          put('path',{d:'M'+(a-7)+' 47h13m-6 -7l7 7 -7 7',fill:'none',stroke:orange,strokeWidth:3});
+        }
+      }
+      return draw(94,description||steps.join(' → ').replaceAll('|',' '));
+    };
+    const bars=(rows,unit,description)=>{
+      const max=Math.max(...rows.map(r=>r[1]));
+      if(!rows.length||rows.length>5||!max||!rows.every(([name,n])=>name&&Number.isFinite(n)&&n>=0))return null;
+      for(const [i,[name,n]] of rows.entries()){
+        const y=9+42*i;
+        label(45,y+20,name,ink,name.length>4?15:17);
+        box(92,y,168*n/max,27,i%2?'#9de4d3':'#a7d9fc',i%2?teal:blue);
+        label(308,y+20,n+unit,ink,17);
+      }
+      line(92,4,92,rows.length*42,ink);
+      return draw(rows.length*42+6,description||rows.map(([name,n])=>name+' '+n+unit).join('、'));
+    };
+    return {put,line,box,label,draw,flow,bars,ink,blue,teal,orange};
   }
 
   clockHandDescription(q){
@@ -20,7 +91,7 @@ internal static partial class LearningMarkupPatcher
     const mark=Math.floor(minute/5)||12,offset=minute%5;
     return '短い針は '+hour+(minute?' と '+(hour%12+1)+' の間':'')+'、長い針は '+mark+(offset?' から右回りに '+offset+' 目盛り進んだ位置':'')+' を指しています。';
   }
-  clockDiagram(q,worked){
+  clockDiagram(q,worked,transform){
     const e=React.createElement,marks=[],ink='#233e5c',blue='#246195',red='#be471b';
     const hand=(part,angle,length,width,color)=>e('path',{'data-hand':part,transform:'rotate('+angle+')',
       d:'M0 5 V-'+length,stroke:color,strokeWidth:width,strokeLinecap:'round'});
@@ -38,7 +109,7 @@ internal static partial class LearningMarkupPatcher
       marks.push(e('path',{'data-minutes':q.m,d:'M0 -113 A113 113 0 '+(q.m>30?1:0)+' 1 '+113*Math.sin(end)+' '+(-113*Math.cos(end)),
         fill:'none',stroke:red,strokeWidth:7,strokeLinecap:'round'}));
     }
-    return e('svg',{viewBox:'-120 -120 240 240','aria-hidden':true,focusable:'false'},
+    return e(transform?'g':'svg',transform?{transform}:{viewBox:'-120 -120 240 240','aria-hidden':true,focusable:'false'},
       e('circle',{r:113,fill:'#fffefa',stroke:blue,strokeWidth:8}),...marks,
       hand('minute',q.m*6,63,6,red),
       e('path',{d:'M-4 -92 L0 -102 L4 -92 Z',fill:red,transform:'rotate('+q.m*6+')'}),
@@ -46,18 +117,74 @@ internal static partial class LearningMarkupPatcher
       e('circle',{r:7,fill:'#fff',stroke:ink,strokeWidth:4}));
   }
 
-  intervalDiagram({hour,start,end}){
-    const e=React.createElement,blue='#246195',red='#b44722',before=60-start;
-    const middle=26+248*before/(before+end);
+  timeUnitDiagram(q,worked){
+    const {h,m,delta,total,unit}=q.visual||{};
+    const {put,box,line,label,draw,ink,blue,teal,orange}=this.diagramCanvas(q.subtype||(delta?'minutes-after':'time-units'));
+    const description=q.prompt+(worked?' '+q.answer:'');
+    if(delta){
+      const forward=delta>0,duration=Math.abs(delta)===60?'1時間':Math.abs(delta)+'分';
+      const start=forward?70:290,end=360-start,tip=forward?211:149;
+      put('g',{},this.clockDiagram({h,m},false,'translate('+start+' 75) scale(.55)'));
+      if(worked){
+        const t=h*60+m+delta;
+        put('g',{},this.clockDiagram({h:Math.floor(t/60),m:t%60},false,'translate('+end+' 75) scale(.55)'));
+      }else{
+        put('circle',{cx:end,cy:75,r:61,stroke:teal,strokeWidth:3,strokeDasharray:'6 4',fill:'#e0f7ef'});
+        label(end,87,'？',teal,36);
+      }
+      label(180,49,duration,orange,18);
+      label(180,112,forward?'あと':'まえ',orange,18);
+      line(149,75,211,75,orange,4);
+      for(const y of [65,85])line(tip,75,tip+(forward?-12:12),y,orange,4);
+      label(start,162,h+'時'+m+'分',blue,19);
+      label(end,162,worked?q.answer:'何時何分',teal,19);
+      return draw(172,description);
+    }
+    // The full bars have equal lengths, including the unfilled tail.
+    const day=q.prompt==='1日 は 何時間？'||q.prompt==='ごぜん は 何時間？';
+    const full=/^([12])(時間|分) は 何(分|秒)？$/.exec(q.prompt);
+    if(!day&&!full&&!total)return null;
+    const n=day?(q.prompt.startsWith('1日')?24:12):total||Number(full[1])*60;
+    const per=day?12:60,step=day?1:10,small=day?'時間':unit||full[3],cols=per/step;
+    const rows=Math.ceil(n/per),height=rows*27+67;
+    for(let row=0;row<rows;row++){
+      const y=7+row*27;
+      box(62,y,282,21,'#fff7e5');
+      const amount=Math.min(per,n-row*per);
+      box(62,y,282*amount/per,21,row%2?'#ffdc9d':'#a7e7dd',ink);
+      for(let i=1;i<cols;i++)line(62+i*282/cols,y,62+i*282/cols,y+21,ink,1.5);
+      if(day||amount===per)label(31,y+16,day?(row?'ごご':'ごぜん'):small==='分'?'1時間':'1分',blue,16);
+    }
+    label(180,height-35,'1ます '+step+small,blue,17);
+    label(180,height-9,worked?q.prompt.split(' は')[0]+' ＝ '+q.answer:q.prompt,teal,19);
+    return draw(height,description+' 1ます '+step+small+'。');
+  }
+
+  intervalDiagram(q,worked){
+    const {hour,start,end}=q.interval,hours=q.subtype==='elapsed-hours',same=q.subtype==='elapsed-minutes';
+    const e=React.createElement,blue='#246195',red='#b44722',before=(hours?12:60)-start;
+    const middle=46+268*before/(before+end),unit=hours?'時間':'分';
     const time=(h,m)=>h+':'+String(m).padStart(2,'0');
-    const label=(x,y,value,fill)=>e('text',{x,y,fill,fontSize:21,fontWeight:900,textAnchor:'middle'},value);
-    return e('svg',{viewBox:'0 0 300 142','aria-hidden':true,focusable:'false'},
-      e('path',{d:'M26 79 H'+middle,stroke:blue,strokeWidth:9}),
-      e('path',{d:'M'+middle+' 79 H274',stroke:red,strokeWidth:9}),
-      ...[26,middle,274].map(cx=>e('circle',{cx,cy:79,r:8,fill:'#fff',stroke:'#214e70',strokeWidth:4})),
-      label(32,27,time(hour,start),blue),label(268,27,time(hour+1,end),red),
-      label((26+middle)/2,60,before+'分',blue),label((274+middle)/2,60,end+'分',red),
-      label(middle,116,time(hour+1,0),'#214e70'));
+    const label=(x,y,value,fill)=>e('text',{x,y,fill,fontSize:20,fontWeight:900,textAnchor:'middle'},value);
+    const parts=[label(54,24,hours?'午前'+start+'時':time(hour,start),blue),
+      label(306,24,hours?'午後'+end+'時':time(same?hour:hour+1,end),same?blue:red),
+      e('path',{d:'M46 76 H314',stroke:blue,strokeWidth:8})];
+    if(same){
+      for(let m=start+5;m<end;m+=5){
+        const x=46+268*(m-start)/(end-start);
+        parts.push(e('path',{d:'M'+x+' 64 V88',stroke:blue,strokeWidth:3}));
+      }
+      parts.push(label(180,55,worked?q.answer:'？分',blue));
+    }else{
+      parts.push(e('path',{d:'M'+middle+' 76 H314',stroke:red,strokeWidth:8}),
+        label((46+middle)/2,56,(worked?before:'？')+unit,blue),
+        label((314+middle)/2,56,(worked?end:'？')+unit,red),
+        label(middle,113,hours?'正午':time(hour+1,0),'#214e70'));
+    }
+    for(const cx of same?[46,314]:[46,middle,314])
+      parts.push(e('circle',{cx,cy:76,r:8,fill:'#fff',stroke:'#214e70',strokeWidth:4}));
+    return e('svg',{viewBox:'0 0 360 '+(same?100:124),'data-diagram':q.subtype,role:'img',
+      'aria-label':q.prompt+(worked?' '+q.answer:''),focusable:'false'},...parts);
   }
 
   shapeDiagram(q,worked){

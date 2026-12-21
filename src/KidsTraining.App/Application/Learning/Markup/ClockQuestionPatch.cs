@@ -31,9 +31,9 @@ internal static partial class LearningMarkupPatcher
     const bh=this.rand(1,10),bm=[25,30,40,50][this.rand(0,3)],bd=[10,15,20][this.rand(0,2)];
     const before=[bh+'時'+bm+'分 の '+bd+'分前は？',bh+'時'+(bm-bd)+'分',[bh+'時'+bm+'分',(bh+1)+'時'+(bm-bd)+'分',bh+'時'+(bm-bd+5)+'分'],'まえに もどるから、'+bm+'−'+bd+'='+(bm-bd)+'分。だから '+bh+'時'+(bm-bd)+'分。','minutes-before'];
     const h1=this.rand(8,10),h2=this.rand(1,8),hours=h2+12-h1;
-    const hoursElapsed=['午前'+h1+'時 から 午後'+h2+'時 まで 何時間？',hours+'時間',[(hours-1)+'時間',(hours+1)+'時間',(hours+2)+'時間'],'おひるの 12時まで '+(12-h1)+'時間。そこから 午後'+h2+'時まで '+h2+'時間。'+(12-h1)+'＋'+h2+'＝'+hours+'時間。','elapsed-hours'];
+    const hoursElapsed=['午前'+h1+'時 から 午後'+h2+'時 まで 何時間？',hours+'時間',[(hours-1)+'時間',(hours+1)+'時間',(hours+2)+'時間'],'おひるの 12時まで '+(12-h1)+'時間。そこから 午後'+h2+'時まで '+h2+'時間。'+(12-h1)+'＋'+h2+'＝'+hours+'時間。','elapsed-hours',{start:h1,end:h2}];
     const mh=this.rand(1,10),mm=[5,10,15,20][this.rand(0,3)],md=[10,20,30][this.rand(0,2)];
-    const minsElapsed=[mh+'時'+mm+'分 から '+mh+'時'+(mm+md)+'分 まで 何分？',md+'分',[(md+5)+'分',(md-5)+'分',(md+10)+'分'],(mm+md)+'−'+mm+'='+md+'分。','elapsed-minutes'];
+    const minsElapsed=[mh+'時'+mm+'分 から '+mh+'時'+(mm+md)+'分 まで 何分？',md+'分',[(md+5)+'分',(md-5)+'分',(md+10)+'分'],(mm+md)+'−'+mm+'='+md+'分。','elapsed-minutes',{hour:mh,start:mm,end:mm+md}];
     // 時こくと 時間: ちょうどの 時こくを またぐ 時間（9時40分 から 10時20分 まで 何分？）。
     const xh=this.rand(1,10),xm=[30,35,40,45,50][this.rand(0,4)],xd=this.rand(Math.ceil((65-xm)/5),9)*5,xe=xm+xd-60;
     const crossHour=[xh+'時'+xm+'分 から '+(xh+1)+'時'+xe+'分 まで 何分？',xd+'分',[(xd+10)+'分',(xd-5)+'分',xe+'分',(60-xm)+'分'],(xh+1)+'時までが '+(60-xm)+'分、そこから '+xe+'分。'+(60-xm)+'+'+xe+'='+xd+'分。','elapsed-cross-hour',{hour:xh,start:xm,end:xe}];
@@ -62,7 +62,10 @@ internal static partial class LearningMarkupPatcher
   const matches=this.practiceCandidates(p,L,row=>({topic:'clock',prompt:row[0],subtype:row[4],interval:row[5]}));
   if(p?._practiceFocus&&!matches.length)return null;
   const eligible=matches.length?matches:L,it=eligible[this.rand(0,eligible.length-1)];
-  return{topic:'clock',mode:'choices',subtype:it[4],interval:it[5],prompt:it[0],answer:it[1],choices:this.pick4(it[1],it[2]),explanation:it[3]};}
+  const visual=it===elapsed?{h:eh,m:em,delta:ed}:it===before?{h:bh,m:bm,delta:-bd}:
+    it===hourShift?{h:sh,m:sm,delta:later?60:-60}:it===convert?{total:vt,unit:'分'}:
+    it===toSeconds?{total,unit:'秒'}:undefined;
+  return{topic:'clock',mode:'choices',subtype:it[4],interval:it[5],visual,prompt:it[0],answer:it[1],choices:this.pick4(it[1],it[2]),explanation:it[3]};}
   pickWeekday(stage){const days=['月曜日','火曜日','水曜日','木曜日','金曜日','土曜日','日曜日'],short=['月','火','水','木','金','土','日'],base=this.rand(0,6),direction=stage===2&&Math.random()<.5?-1:1,steps=stage<=2?1:(stage<=4?this.rand(2,3):[4,5,6,8,9,10][this.rand(0,5)]),answerIndex=(base+direction*steps%7+7)%7,answer=days[answerIndex],pool=days.filter(x=>x!==answer);let prompt,explanation;if(stage<=1){prompt=days[base]+' の つぎの ようびは？';explanation=days[base]+' の つぎは '+answer+'。';}else if(stage===2&&direction<0){prompt=days[base]+' の まえの ようびは？';explanation=days[base]+' の まえは '+answer+'。';}else{prompt=days[base]+' の '+steps+'日'+(direction<0?'まえ':'あと')+'は 何曜日？';explanation=days[base]+' から '+steps+'日 すすもう。'+Array.from({length:steps+1},(_,i)=>short[(base+i)%7]).join('→')+'。だから '+answer+'。';}return{topic:'clock',mode:'choices',subtype:'weekday',prompt:prompt,answer:answer,choices:this.pick4(answer,pool),explanation:explanation};}
   pickClock(p){
     const g=this.effectiveGrade(p),stage=this.topicStage(p,'clock');
@@ -145,52 +148,56 @@ internal static partial class LearningMarkupPatcher
       return q;
     }
     const mc=(pr,ans,pool,ex)=>({topic:'measure',mode:'choices',prompt:pr,answer:ans,choices:this.pick4(ans,pool),explanation:ex});
-    const amount=(subtype,prompt,n,unit,why)=>({
-      ...mc(prompt,n+unit,[n+1,n-1,n+10,n+100].map(v=>v+unit),why),subtype
+    const amount=(subtype,prompt,n,unit,why,visual)=>({
+      ...mc(prompt,n+unit,[n+1,n-1,n+10,n+100].map(v=>v+unit),why),subtype,visual
     });
     const Q=[];
     if(g===2){
       Q.push(()=>{
         const start=this.rand(1,5),end=start+this.rand(3,9);
         return amount('ruler-span','ものさしの '+start+'cmから '+end+'cmまで、長さは 何cm？',end-start,'cm',
-          '0から はじめた 長さから、はじめの '+start+'cmを ひくよ。'+end+' − '+start+' = '+(end-start)+'。');
+          'めもりの あいだ 1つが 1cmだよ。おわりの '+end+'cmから はじめの '+start+'cmを ひくと、'+end+' − '+start+' = '+(end-start)+'cm。',{start,end});
       });
       if(stage>=2)Q.push(()=>{
         const cm=this.rand(2,8)*10;
         return amount('length-to-meter','テープを '+cm+'cm つかいました。1mの テープの のこりは 何cm？',100-cm,'cm',
-          '1mを 100cmに なおそう。100 − '+cm+' = '+(100-cm)+'。');
+          '1mを 100cmに なおそう。100 − '+cm+' = '+(100-cm)+'。',{whole:'1m',first:cm+'cm',fraction:cm/100,unit:'cm'});
       });
       if(stage>=3)Q.push(()=>{
         const full=this.rand(1,3),inside=this.rand(2,9);
         return amount('capacity-fill',full+'L はいる はこに 水が '+inside+'dL。いっぱいに するには あと 何dL？',full*10-inside,'dL',
-          full+'Lは '+full*10+'dL。もう 入って いる 水の ぶんを ひくよ。'+full*10+' − '+inside+' = '+(full*10-inside)+'。');
+          full+'Lは '+full*10+'dL。もう 入って いる 水の ぶんを ひくよ。'+full*10+' − '+inside+' = '+(full*10-inside)+'。',{full,inside});
       });
       if(stage>=4)Q.push(()=>{
         const a=this.rand(2,8),b=this.rand(1,9);
         return amount('length-compare-mm','あかい ひもは '+(a+1)+'cm、あおい ひもは '+a+'cm'+b+'mm。あかい ひもは 何mm 長い？',10-b,'mm',
-          a+'cmずつ そろえると、のこりは 1cmと '+b+'mm。10 − '+b+' = '+(10-b)+'。');
+          a+'cmずつ そろえると、のこりは 1cmと '+b+'mm。10 − '+b+' = '+(10-b)+'。',{cm:a,mm:b});
       });
     }
     if(g===3){
       Q.push(()=>{
         const bag=this.rand(1,4)*100,total=1000+this.rand(1,8)*100;
         return amount('mass-net','かごと みかんで '+total+'g。かごだけで '+bag+'g。みかんだけでは 何g？',total-bag,'g',
-          'あわせた おもさから、かごの おもさを ひこう。'+total+' − '+bag+' = '+(total-bag)+'。');
+          'あわせた おもさから、かごの おもさを ひこう。'+total+' − '+bag+' = '+(total-bag)+'。',
+          {whole:total+'g',first:'かご '+bag+'g',fraction:bag/total,unit:'g'});
       });
       if(stage>=2)Q.push(()=>{
         const distance=this.rand(2,9)*100;
         return amount('distance-left','学校まで 1km。'+distance+'m あるくと、あと 何m？',1000-distance,'m',
-          '1kmは 1000m。あるいた きょりを ひくよ。1000 − '+distance+' = '+(1000-distance)+'。');
+          '1kmは 1000m。あるいた きょりを ひくよ。1000 − '+distance+' = '+(1000-distance)+'。',
+          {whole:'1km',first:distance+'m',fraction:distance/1000,unit:'m'});
       });
       if(stage>=3)Q.push(()=>{
         const a=this.rand(1,3),b=this.rand(1,8)*100;
         return amount('distance-return','家から 公園まで '+a+'km'+b+'m。同じ 道を 行って もどると 何m？',(a*1000+b)*2,'m',
-          '行きは '+(a*1000+b)+'m。かえりも 同じ 長さだから、'+(a*1000+b)+' + '+(a*1000+b)+' = '+((a*1000+b)*2)+'。');
+          '行きは '+(a*1000+b)+'m。かえりも 同じ 長さだから、'+(a*1000+b)+' + '+(a*1000+b)+' = '+((a*1000+b)*2)+'。',
+          {distance:a+'km'+b+'m'});
       });
       if(stage>=4)Q.push(()=>{
         const cap=this.rand(2,5),a=this.rand(1,7)*100,b=this.rand(2,8)*100;
         return amount('mass-room',cap+'kgまで はいる はこに '+a+'gと '+b+'gの 本を 入れたよ。あと 何g 入る？',cap*1000-a-b,'g',
-          '本は '+a+' + '+b+' = '+(a+b)+'g。'+cap+'kgは '+cap*1000+'gだから、'+cap*1000+' − '+(a+b)+' = '+(cap*1000-a-b)+'。');
+          '本は '+a+' + '+b+' = '+(a+b)+'g。'+cap+'kgは '+cap*1000+'gだから、'+cap*1000+' − '+(a+b)+' = '+(cap*1000-a-b)+'。',
+          {whole:cap+'kg',first:a+'g ＋ '+b+'g',fraction:(a+b)/(1000*cap),unit:'g'});
       });
     }
     Q.push(()=>mc('1cm は 何mm？','10mm',['1mm','100mm','5mm'],'1cm = 10mm。'));
@@ -218,7 +225,16 @@ internal static partial class LearningMarkupPatcher
     Q.push(()=>{const t1=this.rand(11,59),t2=this.rand(11,Math.min(59,99-t1)),t=t1+t2,q=mc(cmmm(t1)+' + '+cmmm(t2)+' は？',cmmm(t),[cmmm(t+10),cmmm(t+20),cmmm(t+1)],cmmm(t1)+' と '+cmmm(t2)+' を あわせて '+cmmm(t)+'。');q.subtype='cmmm-add';return q;});
     Q.push(()=>{const t1=this.rand(22,99),t2=this.rand(11,t1-11),t=t1-t2,q=mc(cmmm(t1)+' - '+cmmm(t2)+' は？',cmmm(t),[cmmm(t+10),cmmm(t+20),cmmm(t+1)],'mm に なおして ひくと '+t+'mm = '+cmmm(t)+'。');q.subtype='cmmm-sub';return q;});
     // 長さの ぶんしょうもんだい: テープを つなぐ・切りとる（12cm と 8cm5mm）。
-    Q.push(()=>{const t1=this.rand(6,15)*10,t2=this.rand(2,t1/10-2)*10+this.rand(1,9),join=Math.random()<.5,t=join?t1+t2:t1-t2,q=mc(join?'長さ '+cmmm(t1)+' の テープと '+cmmm(t2)+' の テープを つなぐと、ぜんぶで 何cm何mm？':'長さ '+cmmm(t1)+' の テープから '+cmmm(t2)+' 切りとると、のこりは 何cm何mm？',cmmm(t),[cmmm(t+10),cmmm(t>20?t-10:t+20),cmmm(join?t1-t2:t1+t2)],'mm に なおすと '+t1+'mm '+(join?'+':'−')+' '+t2+'mm = '+t+'mm = '+cmmm(t)+'。');q.subtype='length-story';return q;});
+    Q.push(()=>{
+      const t1=this.rand(6,15)*10,t2=this.rand(2,t1/10-2)*10+this.rand(1,9),join=Math.random()<.5,t=join?t1+t2:t1-t2;
+      const q=mc(join?'長さ '+cmmm(t1)+' の テープと '+cmmm(t2)+' の テープを つなぐと、ぜんぶで 何cm何mm？':
+        '長さ '+cmmm(t1)+' の テープから '+cmmm(t2)+' 切りとると、のこりは 何cm何mm？',
+        cmmm(t),[cmmm(t+10),cmmm(t>20?t-10:t+20),cmmm(join?t1-t2:t1+t2)],
+        'mm に なおすと '+t1+'mm '+(join?'+':'−')+' '+t2+'mm = '+t+'mm = '+cmmm(t)+'。');
+      q.subtype='length-story';
+      q.visual=join?{first:cmmm(t1),second:cmmm(t2),fraction:t1/t}:{whole:cmmm(t1),first:cmmm(t2),fraction:t2/t1};
+      return q;
+    });
     }
     if(g===2&&stage>=5){
     // No.30: dL を L・dL に かえる（15dL = 1L5dL）。
@@ -244,7 +260,7 @@ internal static partial class LearningMarkupPatcher
     Q.push(()=>{const k=this.rand(2,9),q=mc(k+'dL は 何mL？',(k*100)+'mL',[(k*10)+'mL',(k*1000)+'mL',(k*100+10)+'mL'],'1dL = 100mL。'+k+'dL = '+(k*100)+'mL。');q.subtype='dl-ml';return q;});
     Q.push(()=>{const l=this.rand(1,8),d=this.rand(1,9),t=l*10+d,q=mc((t*100)+'mL は 何L何dL？',l+'L'+d+'dL',[ldl(t+10),ldl(t+1),ldl(t-1)],'100mL で 1dL、10dL で 1L。'+(t*100)+'mL = '+l+'L'+d+'dL。');q.subtype='ml-ldl';return q;});
     // 1dLますで はかった かさ（13かい → 1L3dL）。
-    Q.push(()=>{let n=this.rand(11,29);if(n%10===0)n++;const q=mc('1dLますで '+n+'かい はかった 水の かさは 何L何dL？',ldl(n),[ldl(n+10),n+'L',ldl(n+1)],'1dLますで '+n+'かい 分は '+n+'dL。10dL で 1L だから '+ldl(n)+'。');q.subtype='dl-cups';return q;});
+    Q.push(()=>{let n=this.rand(11,29);if(n%10===0)n++;const q=mc('1dLますで '+n+'かい はかった 水の かさは 何L何dL？',ldl(n),[ldl(n+10),n+'L',ldl(n+1)],'1dLますで '+n+'かい 分は '+n+'dL。10dL で 1L だから '+ldl(n)+'。');q.subtype='dl-cups';q.visual={cups:n};return q;});
     // cm を m・cm に かえる（135cm = 1m35cm、300cm = 3m）。
     const mcm=t=>t%100===0?(t/100)+'m':(t>=100?Math.floor(t/100)+'m':'')+(t%100)+'cm',mcmPool=t=>[t+100,t+10,t>=200?t-100:t+200,t>20?t-10:t+20].map(mcm);
     Q.push(()=>{const m=this.rand(1,5),cm=Math.random()<.25?0:this.rand(1,99),t=m*100+cm,q=mc(t+'cm は 何m'+(cm?'何cm':'')+'？',mcm(t),mcmPool(t),'100cm で 1m。'+t+'cm = '+mcm(t)+'。');q.subtype='cm-mcm';return q;});
@@ -275,7 +291,7 @@ internal static partial class LearningMarkupPatcher
     ()=>{const h=this.rand(1,9),t=this.rand(0,9),o=this.rand(0,9),n=h*100+t*10+o,w=kj(n),q=mc('「'+w+'」を すうじで かくと？',n,[n+100,Math.max(1,n-100),h*10+t],'百・十・一の くらいを あわせると '+n+'。');q.subtype='kanji-num';q.readingTarget=w;return q;}],
     [()=>{const n=this.rand(101,998);return mc(n+' の つぎの 数は？',n+1,[n-1,n+10,n+100],n+' の つぎは '+(n+1)+'。');},()=>{let a=this.rand(100,999),b=this.rand(100,999);while(a===b)b=this.rand(100,999);return cmp(a,b);},
     // No.27: 数直線に そった ならび（10・100 きざみ）。
-    ()=>{const step=Math.random()<.5?10:100,start=Math.random()<.5?this.rand(2,6)*step:this.rand(11,60)*10,miss=start+step*2,q=mc('数直線の ならび '+start+'、'+(start+step)+'、□、'+(start+step*3)+'　□は？',miss,[miss+step,miss-step,miss+1],step+'ずつ ふえる ならび。□は '+miss+'。');q.subtype='number-line';return q;}],
+    ()=>{const step=Math.random()<.5?10:100,start=Math.random()<.5?this.rand(2,6)*step:this.rand(11,60)*10,miss=start+step*2,q=mc('数直線の ならび '+start+'、'+(start+step)+'、□、'+(start+step*3)+'　□は？',miss,[miss+step,miss-step,miss+1],step+'ずつ ふえる ならび。□は '+miss+'。');q.subtype='number-line';q.visual={start,step};return q;}],
     [()=>{const t=this.rand(11,99);return mc('10を '+t+'こ あつめた 数は？',t*10,[t*100,t+10,t*10+10],'10が '+t+'こで '+(t*10)+'。');},
     // No.26: 1000の でき方（100を 10こ、999の つぎ、900+100）。
     ()=>{const q=mc('100を 10こ あつめた 数は？',1000,[100,10000,110],'100が 10こで 1000。');q.subtype='make-1000';return q;},
@@ -294,7 +310,7 @@ internal static partial class LearningMarkupPatcher
     // 10000の でき方（1000を 10こ、10000より 1 小さい 数、あと いくつで 10000、100を 何こ）。
     ()=>{const forms=[()=>mc('1000を 10こ あつめた 数は？',10000,[1000,100000,1010],'1000が 10こで 10000。'),()=>mc('10000より 1 小さい 数は？',9999,[9000,10001,999],'10000の 1つ まえの 数は 9999。'),()=>{const h=[this.rand(1,9)*1000,9000+this.rand(1,9)*100,9900+this.rand(1,9)*10][this.rand(0,2)],ans=10000-h,unit=ans>=1000?1000:ans>=100?100:10;return mc(h+' と あと いくつで 10000？',ans,[ans+unit,ans+2*unit,ans>unit?ans-unit:ans*10],h+' に '+ans+' を たすと 10000。');},()=>mc('10000は 100を 何こ あつめた 数？',100,[10,1000,1100],'100が 10こで 1000、1000が 10こで 10000。だから 100が 100こ。')],q=forms[this.rand(0,forms.length-1)]();q.subtype='make-10000';return q;},
     // 数直線（100・1000 きざみの 四けたの 数）。
-    ()=>{const step=Math.random()<.5?100:1000,start=step===100?this.rand(10,95)*100:this.rand(1,6)*1000,miss=start+step*2,q=mc('数直線の ならび '+start+'、'+(start+step)+'、□、'+(start+step*3)+'　□は？',miss,[miss+step,miss-step,miss+10],step+'ずつ ふえる ならび。□は '+miss+'。');q.subtype='number-line-big';return q;},
+    ()=>{const step=Math.random()<.5?100:1000,start=step===100?this.rand(10,95)*100:this.rand(1,6)*1000,miss=start+step*2,q=mc('数直線の ならび '+start+'、'+(start+step)+'、□、'+(start+step*3)+'　□は？',miss,[miss+step,miss-step,miss+10],step+'ずつ ふえる ならび。□は '+miss+'。');q.subtype='number-line-big';q.visual={start,step};return q;},
     // 四けたの 数の 大小（千の くらいが 同じ 数を くらべる）。
     // 4つとも 千の くらいが 同じ 四けたの 数（cmp の 近くの 数だと 五けたや 三けたが まじる）。
     ()=>{const t=this.rand(1,9),vals=[];while(vals.length<4){const v=t*1000+this.rand(0,999);if(vals.indexOf(v)<0)vals.push(v);}const ans=Math.max.apply(null,vals);return{topic:'kazu',mode:'choices',subtype:'compare-4digit',prompt:'いちばん 大きい かずは？ '+vals.join('・'),answer:''+ans,choices:vals.map(String),explanation:'千の くらいは みんな '+t+'。百の くらいから じゅんに くらべると '+ans+' が いちばん 大きい。'};}]
@@ -498,7 +514,7 @@ internal static partial class LearningMarkupPatcher
     return this.pick4(correct,wrong);
   }
   pickStory(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'story');const items=[['りんご','こ'],['えんぴつ','本'],['シール','まい'],['おはじき','こ'],['どんぐり','こ'],['カード','まい'],['ノート','さつ'],['あめ','こ'],['花','本'],['ボール','こ'],['クッキー','まい'],['色紙','まい']];const it=items[this.rand(0,items.length-1)];
-    const story=(prompt,answer,explanation)=>({topic:'story',mode:'num',prompt,answer:String(answer),explanation});
+    const story=(prompt,answer,explanation,visual)=>({topic:'story',mode:'num',prompt,answer:String(answer),explanation,visual});
     // A stage can offer more story formats than the session's search budget.
     // Match the skill before drawing numbers, without running any rejected builder.
     const formats=[],matching=[];
@@ -511,61 +527,63 @@ internal static partial class LearningMarkupPatcher
       offer({subtype:'story-join'},()=>{
         const a=this.rand(2,7),b=this.rand(1,10-a);
         return story('おさらに あかい あめが '+a+'こ、しろい あめが '+b+'こ。あわせて なんこ？',a+b,
-          'あかと しろを いっしょに かぞえよう。'+a+' + '+b+' = '+(a+b)+'。');
+          'あかと しろを いっしょに かぞえよう。'+a+' + '+b+' = '+(a+b)+'。',{a,b,unit:'こ'});
       });
       if(stage>=2)offer({subtype:'story-shortage'},()=>{
         const a=this.rand(3,9);
         return story('はこに ボールが 10こ はいります。いま '+a+'こ。いっぱいまで あと なんこ？',10-a,
-          '10この ばしょから、もう はいった '+a+'この ぶんを ひくよ。10 − '+a+' = '+(10-a)+'。');
+          '10この ばしょから、もう はいった '+a+'この ぶんを ひくよ。10 − '+a+' = '+(10-a)+'。',{a:10,b:a,unit:'こ'});
       });
       if(stage>=3)offer({subtype:'story-shortage'},()=>{
         const a=this.rand(7,15),b=this.rand(2,a-2);
         return story('こどもが '+a+'にん。いすは '+b+'こ。みんなが すわるには、いすが あと なんこ いる？',a-b,
-          'ひとりに いすを 1こずつ あわせよう。いすが ないのは '+a+' − '+b+' = '+(a-b)+'にん。');
+          'ひとりに いすを 1こずつ あわせよう。いすが ないのは '+a+' − '+b+' = '+(a-b)+'にん。',{a,b,unit:'こ'});
       });
       if(stage>=4)offer({subtype:'story-in-line'},()=>{
         const a=this.rand(1,7),b=this.rand(1,7);
         return story('わたしの まえに '+a+'にん、うしろに '+b+'にん います。わたしも いれて ぜんぶで なんにん？',a+b+1,
-          'まえと うしろで '+a+' + '+b+' = '+(a+b)+'。わたしの ぶんも たして '+(a+b)+' + 1 = '+(a+b+1)+'。');
+          'まえと うしろで '+a+' + '+b+' = '+(a+b)+'。わたしの ぶんも たして '+(a+b)+' + 1 = '+(a+b+1)+'。',
+          {front:a,back:b,ordinal:false});
       });
       if(stage>=5)offer({subtype:'story-two-changes'},()=>{
         const a=this.rand(8,14),b=this.rand(2,6),c=this.rand(1,6);
         return story('きに とりが '+a+'わ。'+b+'わ とんで いき、'+c+'わ きました。いま なんわ？',a-b+c,
-          'とんで いくと '+a+' − '+b+' = '+(a-b)+'。きた ぶんを たして '+(a-b)+' + '+c+' = '+(a-b+c)+'。');
+          'とんで いくと '+a+' − '+b+' = '+(a-b)+'。きた ぶんを たして '+(a-b)+' + '+c+' = '+(a-b+c)+'。',{start:a,off:b,on:c,unit:'わ'});
       });
     }
     if(g===2){
       offer({subtype:'story-shortage'},()=>{
         const people=this.rand(21,38),missing=this.rand(3,9);
         return story('クラスは '+people+'人。カードを 1人に 1まい くばります。'+(people-missing)+'まい あるとき、あと 何まい いる？',missing,
-          'いるのは '+people+'まい。ある ぶんを ひいて、'+people+' − '+(people-missing)+' = '+missing+'。');
+          'いるのは '+people+'まい。ある ぶんを ひいて、'+people+' − '+(people-missing)+' = '+missing+'。',{a:people,b:people-missing,unit:'まい'});
       });
       if(stage>=2)offer({subtype:'story-change-money'},()=>{
         const a=this.rand(2,7)*10,b=this.rand(1,9-a/10)*10;
         return story('100円で '+a+'円の えんぴつと '+b+'円の けしゴムを かうと、おつりは 何円？',100-a-b,
-          'まず 代金を まとめて '+a+' + '+b+' = '+(a+b)+'円。おつりは 100 − '+(a+b)+' = '+(100-a-b)+'円。');
+          'まず 代金を まとめて '+a+' + '+b+' = '+(a+b)+'円。おつりは 100 − '+(a+b)+' = '+(100-a-b)+'円。',{a,b,total:100});
       });
       if(stage>=3)offer({subtype:'story-inverse-compare'},()=>{
         const a=this.rand(15,35),b=this.rand(3,12);
         return story('赤い 花は '+a+'本です。赤い 花は 白い 花より '+b+'本 多いです。白い 花は 何本？',a-b,
-          '白い 花は 赤い 花より '+b+'本 少ないよ。'+a+' − '+b+' = '+(a-b)+'。');
+          '白い 花は 赤い 花より '+b+'本 少ないよ。'+a+' − '+b+' = '+(a-b)+'。',{base:a,diff:b,more:false,unit:'本',names:['赤い花','白い花']});
       });
       if(stage>=4)offer({subtype:'story-in-line'},()=>{
         const a=this.rand(8,18),b=this.rand(5,16);
         return story('れつの 前から '+a+'ばんめ、うしろから '+b+'ばんめに います。ぜんぶで 何人 ならんで いる？',a+b-1,
-          '前と うしろから たすと '+a+' + '+b+' = '+(a+b)+'。じぶんを 2回 かぞえたので 1人 ひくよ。'+(a+b)+' − 1 = '+(a+b-1)+'。');
+          '前と うしろから たすと '+a+' + '+b+' = '+(a+b)+'。じぶんを 2回 かぞえたので 1人 ひくよ。'+(a+b)+' − 1 = '+(a+b-1)+'。',
+          {front:a,back:b,ordinal:true});
       });
       if(stage>=5)offer({subtype:'story-reverse-changes'},()=>{
         const end=this.rand(18,33),off=this.rand(5,12),on=this.rand(2,9);
         return story('バスから '+off+'人 おり、'+on+'人 のって、いま '+end+'人です。はじめは 何人？',end-on+off,
-          'さいごから もどそう。のる 前は '+end+' − '+on+' = '+(end-on)+'人。おりる 前は '+(end-on)+' + '+off+' = '+(end-on+off)+'人。');
+          'さいごから もどそう。のる 前は '+end+' − '+on+' = '+(end-on)+'人。おりる 前は '+(end-on)+' + '+off+' = '+(end-on+off)+'人。',{end,off,on,unit:'人'});
       });
     }
     if(g===3){
       offer({subtype:'story-inverse-compare'},()=>{
         const a=this.rand(11,38)*10,b=this.rand(4,10)*10;
         return story('赤い 本は '+a+'円。赤い 本は 青い 本より '+b+'円 やすいよ。青い 本は 何円？',a+b,
-          '青い 本の ほうが '+b+'円 高いよ。'+a+' + '+b+' = '+(a+b)+'円。');
+          '青い 本の ほうが '+b+'円 高いよ。'+a+' + '+b+' = '+(a+b)+'円。',{base:a,diff:b,more:true,unit:'円',names:['赤い本','青い本']});
       });
       if(stage>=2&&this.topicComplete(p,'mul'))offer({subtype:'story-product-left'},()=>{
         const a=this.rand(4,9),b=this.rand(3,8),empty=this.rand(1,a-1);
@@ -575,7 +593,7 @@ internal static partial class LearningMarkupPatcher
       if(stage>=3)offer({subtype:'story-change-money'},()=>{
         const total=this.rand(30,55)*10,a=this.rand(5,11)*10,b=this.rand(6,14)*10;
         return story(total+'円から '+a+'円の パンと '+b+'円の ぎゅうにゅうを かいます。のこりは 何円？',total-a-b,
-          '代金は '+a+' + '+b+' = '+(a+b)+'円。のこりは '+total+' − '+(a+b)+' = '+(total-a-b)+'円。');
+          '代金は '+a+' + '+b+' = '+(a+b)+'円。のこりは '+total+' − '+(a+b)+' = '+(total-a-b)+'円。',{a,b,total});
       });
       if(stage>=4&&this.topicComplete(p,'div')){
         offer({subtype:'story-share-after'},()=>{
@@ -620,7 +638,12 @@ internal static partial class LearningMarkupPatcher
     // ふえる 前の はじめの 数を もとめる（いくつか → 12こ もらって 35こ）。
     offer({subtype:'story-find-start'},()=>{const start=this.rand(10,40),change=this.rand(5,25),end=start+change;return{topic:'story',mode:'choices',isTape:true,tapeParts:['□',change+''],prompt:it[0]+'を いくつか もっていました。'+change+it[1]+' もらったので '+end+it[1]+'に なりました。はじめは なん'+it[1]+'？',answer:''+start,choices:this.pick4(''+start,[start+1,start-1,start+10,end+change,change].filter(v=>v>0&&v!==start).map(String)),explanation:'ふえた あとの '+end+it[1]+'から もらった '+change+it[1]+'を ひく。'+end+'−'+change+'='+start+'。'};});
     // 多い・少ないの くらべ（あおいさんより 9こ 少ない）。
-    offer({subtype:'story-compare'},()=>{const base=this.rand(15,45),diff=this.rand(4,14),more=Math.random()<.5,ans=more?base+diff:base-diff;return{topic:'story',mode:'num',prompt:'あおいさんは '+it[0]+'を '+base+it[1]+' もっています。けんさんは あおいさんより '+diff+it[1]+' '+(more?'多く':'少なく')+' もっています。けんさんは なん'+it[1]+'？',answer:''+ans,explanation:(more?'多い ほうは たし算。'+base+'+'+diff:'少ない ほうは ひき算。'+base+'−'+diff)+'='+ans+'。'};});
+    offer({subtype:'story-compare'},()=>{
+      const base=this.rand(15,45),diff=this.rand(4,14),more=Math.random()<.5,ans=more?base+diff:base-diff;
+      return story('あおいさんは '+it[0]+'を '+base+it[1]+' もっています。けんさんは あおいさんより '+diff+it[1]+' '+(more?'多く':'少なく')+' もっています。けんさんは なん'+it[1]+'？',ans,
+        (more?'多い ほうは たし算。'+base+'+'+diff:'少ない ほうは ひき算。'+base+'−'+diff)+'='+ans+'。',
+        {base,diff,more,unit:it[1],names:['あおいさん','けんさん']});
+    });
     }
     if(g>=2&&stage>=3&&this.topicComplete(p,'mul'))offer({skill:'multiply-expression'},()=>{const a=this.rand(2,9),b=this.rand(2,9);return{topic:'story',mode:'choices',prompt:'1さらに '+it[0]+'が '+a+it[1]+'ずつ、'+b+'さら分。あう しきは？',answer:a+'×'+b,choices:this.pick4(a+'×'+b,[a+'×'+(b-1),a+'×'+(b+1),Math.max(a,b)+'−'+Math.min(a,b)]),explanation:'同じ数ずつ あるときは かけざん。しきは '+a+'×'+b+'。'};});
     if(g>=3&&stage>=4){

@@ -36,7 +36,7 @@ internal static partial class LearningMarkupPatcher
             "if(this._mathKeyHandler)document.removeEventListener('keydown',this._mathKeyHandler);",
             "if(this._mathKeyHandler)document.removeEventListener('keydown',this._mathKeyHandler);" +
             "if(this._drillKeyHandler)document.removeEventListener('keydown',this._drillKeyHandler);" +
-            "this.clearDrillEcho();this.stopLearningCues(true);",
+            "this.cancelKukuAudio();this.clearDrillEcho();this.stopLearningCues(true);",
             StringComparison.Ordinal);
 
         // The confirmation belongs to this visit to the start screen, including when the
@@ -50,14 +50,16 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "toggleMute(){const m=!this.state.muted;if(m)this.stopEnglishSpeech();this.setState({muted:m});",
-            "toggleMute(){const m=!this.state.muted;if(m){this.stopLearningCues();this.stopEnglishSpeech();this.stopDrillSpeech();}if(this.state.screen==='drill')this.drillSawText();this.setState({muted:m,drillSound:''},()=>{if(!m&&this.state.screen==='drill')this.drillAutoVoice();});",
+            "toggleMute(){const m=!this.state.muted;if(m){this.stopLearningCues();this.stopEnglishSpeech();this.stopDrillSpeech();}" +
+            "const k=this.state.kuku;if(m&&k)this.selectKukuRow(k.row,k.hidden);" +
+            "if(this.state.screen==='drill')this.drillSawText();this.setState({muted:m,drillSound:''},()=>{if(!m&&this.state.screen==='drill')this.drillAutoVoice();});",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
             markup,
             "\n  renderVals(){",
             "\n" + BuildDrillMethodsScript() + "\n" + BuildDrillPracticeScript() + "\n" +
-            DrillJourneyScript + "\n" + BuildDrillReflectionScript() + "\n" + BuildDrillEnglishCoachScript() + "\n" +
+            DrillKukuScript.Methods + "\n" + DrillJourneyScript + "\n" + BuildDrillReflectionScript() + "\n" + BuildDrillEnglishCoachScript() + "\n" +
             BuildDrillPersistenceScript() + "\n" + BuildDrillEvidenceScript() + "\n" +
             BuildDrillMathCoachScript() + "\n" + BuildDrillKanjiCoachScript() + "\n" +
             BuildDrillEnglishExtensionScript() + "\n" + BuildDrillJapaneseScript() + "\n" +
@@ -123,7 +125,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "</head>",
-            BuildDrillStyle() + "\n" + BuildDrillReflectionStyle() + "\n" + DrillJourneyStyle + "\n" + BuildDrillLanguageStyle() + "\n</head>",
+            BuildDrillStyle() + "\n" + DrillKukuScript.Style + "\n" + BuildDrillReflectionStyle() + "\n" + DrillJourneyStyle + "\n" + BuildDrillLanguageStyle() + "\n</head>",
             StringComparison.Ordinal);
 
         return markup;
@@ -480,7 +482,7 @@ this._drillKeyHandler=e=>{
     if(id==='k1'||id==='k2')return this.buildKanjiDrillBank(id);
     if(id==='h2'||id==='h2n')return this.buildHissanDrillBank(id);
     if(id==='p2')return this.buildParenDrillBank();
-    const list=[],add=(sec,text,ans)=>list.push({no:list.length+1,sec:sec,text:text,ans:ans,kind:'num',choices:null});
+    const list=[],add=(sec,text,ans,kuku)=>list.push({no:list.length+1,sec:sec,text:text,ans:ans,kind:'num',choices:null,kuku});
     if(id==='d3'){
       const A='九九で わる',B='□に はいる かず',C='しあげの ミックス';
       [2,5,3,4,6,7,8,9,1].forEach(a=>{for(let b=1;b<=9;b++)add(A,(a*b)+' ÷ '+b,a);});
@@ -495,9 +497,10 @@ this._drillKeyHandler=e=>{
       // One stage per table, 1のだん to 9のだん (issue #127): each table is asked in order and
       // then the hard facts of that table come back out of order.
       const A='九九を おぼえる',B='ばらばらで おさらい',mix=this.drillKukuMix();
+      const fact=(sec,a,b)=>add(sec,a+' × '+b,a*b,this.drillKukuReading(a,b));
       for(let a=1;a<=9;a++){
-        for(let b=1;b<=9;b++)add(A,a+' × '+b,a*b);
-        mix.filter(pr=>pr[0]===a).forEach(pr=>add(B,pr[0]+' × '+pr[1],pr[0]*pr[1]));
+        for(let b=1;b<=9;b++)fact(A,a,b);
+        mix.filter(pr=>pr[0]===a).forEach(pr=>fact(B,a,pr[1]));
       }
       return list;
     }
@@ -526,7 +529,7 @@ this._drillKeyHandler=e=>{
       return {main:q.text,sub:q.spokenAnswer?'':q.text==='ん'?'N / NN':spelling.toUpperCase()};
     }
     if(q.main)return {main:q.main,sub:q.sub||''};
-    if(q.kind!=='pick')return {main:this.drillAnswerLine(q),sub:''};
+    if(q.kind!=='pick')return {main:this.drillAnswerLine(q),sub:q.kuku?q.kuku.cue+' '+q.kuku.answer:''};
     const writing=!!(d&&d.answerMode==='writing');
     return {main:writing?String(q.ans):String(q.text),sub:writing?String(q.text):String(q.ans)};
   }
@@ -545,10 +548,11 @@ this._drillKeyHandler=e=>{
   selectDrillStage(stage){
     const course=this.drillCourse(String(this.state.drillCourseChoice||''));if(!course)return;
     const s=Math.floor(Number(stage));if(!Number.isInteger(s)||s<0||s>=this.drillStageCount(course))return;
+    if(this.state.kuku){this.selectKukuRow(s+1,this.state.kuku.hidden);return;}
     if(!this.drillStageOpen(this.readDrillProgress()[course.id],s)){this.sfx('wrong');return;}
     this.sfx('select');this.setState({screen:'drill-mode',drillStageChoice:s,drillPracticeChoice:false});
   }
-  cancelDrillStage(){this.sfx('tap');this.setState({screen:'start',drillAsk:'',drillCourseChoice:'',drillStageChoice:0});}
+  cancelDrillStage(){this.cancelKukuAudio();this.sfx('tap');this.setState({screen:'start',drillAsk:'',drillCourseChoice:'',drillStageChoice:0,kuku:null});}
   cancelDrillMode(){this.sfx('tap');this.setState({screen:'drill-stage'});}
   drillChoiceOrder(total,seed){
     // Slots cycle through 0..59 (the lcm of every possible option count, 2-6) before the
@@ -730,7 +734,7 @@ this._drillKeyHandler=e=>{
     const token=this._drillEchoToken,started=Date.now(),flushIn=ms=>{if(this._drillEchoToken!==token)return;if(this._drillEchoTimer)clearTimeout(this._drillEchoTimer);this._drillEchoTimer=setTimeout(()=>this.drillFlushEcho(),Math.max(0,ms));};
     let ended=false;
     const current=this.drillQuestion(),hold=current?.speech?1500:this.drillEchoMs();
-    const speaking=this.drillSpeak(speech,()=>{ended=true;flushIn(hold-(Date.now()-started));},!!current?.spokenAnswer);
+    const speaking=this.drillSpeak(speech,()=>{ended=true;flushIn(hold-(Date.now()-started));},!!current?.spokenAnswer,false,!!current?.kuku);
     if(!ended)flushIn(speaking?(current?.spokenAnswer?9500:this.drillSpeechMaxMs()):hold);
   }
   drillFlushEcho(){
@@ -742,8 +746,9 @@ this._drillKeyHandler=e=>{
   }
   drillSpeechText(d,q){
     // What is read aloud on a correct answer: a kanji question's reading, or a calculation and
-    // its answer in words ("6 × 5" -> 6かける5は30). q is the bank row, never the writing-mode view.
+    // its answer in words. Use the same chant as the table for 九九.
     if(!q)return '';
+    if(q.kuku)return q.kuku.spoken;
     if(q.spokenAnswer)return q.spokenAnswer;
     if(q.kind==='typing')return q.text;
     if(q.kind==='japanese')return q.main||q.ans;
@@ -949,6 +954,9 @@ this._drillKeyHandler=e=>{
       const record=this.readDrillProgress()[stageCourse.id];
       drillStageView={
         badge:stageCourse.badge, title:stageCourse.title, headStyle:'background:'+stageCourse.color+';',
+        hasKuku:stageCourse.id==='g2',showStages:!S.kuku,stagePressed:String(!S.kuku),kukuPressed:String(!!S.kuku),
+        kuku:S.kuku?this.drillKukuView(S.kuku):null,
+        onStages:()=>this.selectKukuRow(0),onKuku:()=>{if(!S.kuku)this.selectKukuRow(S.drillStageChoice+1);},
         stages:record.stages.map((st,s)=>{
           const x=drillStageState(stageCourse,record,s),name='ステージ '+(s+1);
           const status=!x.open?'🔒 ステージ '+(x.blocker+1)+'を クリアしてね':
@@ -1037,7 +1045,7 @@ this._drillKeyHandler=e=>{
         ansStyle:dEcho?'background:#e8f7ec; border-color:#3aa655; color:#22683c;':(d.mark?'border-color:#e08a7a; color:#b23b23;':''),
         answeringStyle:hissanColumns||letters?'display:none;':'',showAns:!dPick&&!hissan&&!letters, showAsk:dPick, askText:voice?voice.ask:japanese?show(dq.ask):dWriting?'ただしい かんじを えらんでね':(dKanji?(dq.kanjiWord?'ことばの よみかた':this.drillReadingLabel(dq))+'を えらんでね':'こたえを '+dChoices.length+'つから えらんでね'),
         showPad:!dPick&&!letters, showPick:dPick, pickStyle:voice?'':dChoices.length>4?'grid-template-columns:repeat(3,minmax(0,1fr));':'', pickAria:dWriting?'かんじの えらびもんだい':(dKanji?'よみかたの えらびもんだい':'こたえの '+dChoices.length+'たくもんだい'), picks:drillPicks,
-        showDots:!!dots,dots:dots,
+        showDots:!!dots&&!dots.diagram,dots:dots,plateDiagram:dots?.diagram,
         showHelp:!!d.practice&&!dSolved&&!d.hint,onHelp:()=>this.drillPracticeHint(),
         showHint:!!d.hint&&!dSolved, hint:show(d.hint||''),
         retryText:!letters&&d.tried?'「'+d.tried+'」は もういちど。':'',
@@ -1110,6 +1118,8 @@ this._drillKeyHandler=e=>{
       <div class="kt-drill-mode-panel">
         <span class="kt-drill-badge" style="{{ drillStageView.headStyle }}">{{ drillStageView.badge }}</span>
         <div class="kt-drill-mode-title">{{ drillStageView.title }}</div>
+""" + "\n" + DrillKukuScript.Template + "\n" + """
+        <sc-if value="{{ drillStageView.showStages }}" hint-placeholder-val="{{ true }}">
         <div class="kt-drill-mode-question">ステージを えらんでね</div>
         <div class="kt-drill-stage-options" aria-label="ステージ" data-many="{{ drillStageView.many }}">
           <sc-for list="{{ drillStageView.stages }}" as="t" hint-placeholder-count="4">
@@ -1123,6 +1133,7 @@ this._drillKeyHandler=e=>{
           </sc-for>
         </div>
         <div class="kt-drill-mode-key-help">{{ drillStageView.keyHelp }}</div>
+        </sc-if>
       </div>
     </div>
   </sc-if>

@@ -32,12 +32,19 @@ internal static partial class LearningMarkupPatcher
           return card(best.prompt,this.highSchoolFocus(unit),best.explanation,'例題の答え　'+best.answer,diagram);
         }
         const focus=this.lessonFocus(unit);
-        const diagram=best.figure?this.dataFigureView(best.figure):best.diagram?this.workedDiagram({...best,grade:grade}):null;
+        const diagram=this.workedDiagram({...best,grade,topic});
         return card(best.prompt,focus,best.explanation,'この れいの こたえは「'+best.answer+'」。',diagram);
       }
     }
     switch(topic){
       case 'kazu':{
+        if(q.subtype==='number-line'||q.subtype==='number-line-big'){
+          const step=q.subtype==='number-line'?10:1000,start=answer===String(step*4)?step*3:step*2;
+          const missing=start+2*step;
+          return card('すうちょくせんの □に はいる かずは？',start+' → '+(start+step)+' → □ → '+(start+3*step),
+            'めもりの はばは おなじ。'+step+'ずつ ふえて いるね。','□は '+missing+'だよ。',
+            this.earlyMathDiagram({subtype:q.subtype,visual:{start,step},answer:String(missing)},true));
+        }
         if(grade===1){
           const n=answer==='5'?4:5;
           return card('いくつ あるかな？','●'.repeat(n-2)+'　●●','ひだりから ひとつずつ ゆびで さそう。','さいごに いった '+n+'が ぜんぶの かずだよ。',
@@ -70,7 +77,34 @@ internal static partial class LearningMarkupPatcher
           sum+' ＝ '+result+' だね。');
       }
       case 'clock':{
-        if(q.interval||/分後|ふんご/.test(prompt)){
+        if(q.visual?.delta){
+          const forward=q.visual.delta>0,hour=Math.abs(q.visual.delta)===60;
+          const h=q.visual.h===3?4:3,m=30,delta=(forward?1:-1)*(hour?60:10);
+          const example=h+'時30分の '+(hour?'1時間':'10分')+(forward?'あと':'まえ')+'は？';
+          const result=(hour?h+delta/60:h)+'時'+(hour?m:m+delta)+'分';
+          return card(example,(hour?h:m)+(forward?' ＋ ':' − ')+(hour?'1':'10'),
+            hour?'みじかい はりを ひとつ うごかそう。':'ながい はりを 5ふんずつ ふたつ うごかそう。',
+            result+'に なるよ。',this.timeUnitDiagram({visual:{h,m,delta},prompt:example,answer:result},true));
+        }
+        if(q.visual?.total){
+          const seconds=q.visual.unit==='秒',large=seconds?'分':'時間',small=seconds?'秒':'分';
+          const rest=q.visual.total===80?30:20,total=60+rest;
+          const reverse=prompt.includes('何時間'),parts='1'+large+rest+small;
+          const example=reverse?total+small+' は 何時間何分？':parts+' は 何'+small+'？';
+          const result=reverse?parts:total+small;
+          return card(example,'60 ＋ '+rest+' ＝ '+total,'1'+large+'は 60'+small+'。60ずつ まとめよう。',
+            result+'だね。',this.timeUnitDiagram({visual:{total,unit:small},prompt:example,answer:result},true));
+        }
+        if(q.interval){
+          const same=q.subtype==='elapsed-minutes',hours=q.subtype==='elapsed-hours';
+          const example=hours?'ごぜん 9じから ごご 1じまで なんじかん？':same?'2じ10ぷんから 2じ30ぷんまで なんぷん？':'2じ40ぷんから 3じ10ぷんまで なんぷん？';
+          const interval=hours?{start:9,end:1}:same?{hour:2,start:10,end:30}:{hour:2,start:40,end:10};
+          const result=hours?'4時間':same?'20分':'30分';
+          return card(example,hours?'3 ＋ 1 ＝ 4':same?'30 − 10 ＝ 20':'20 ＋ 10 ＝ 30',
+            hours?'おひるの 12じで わけよう。':same?'おわりの ふんから はじめの ふんを ひこう。':'3じ ちょうどで わけよう。',
+            'あいだの じかんは '+result+'だよ。',this.intervalDiagram({interval,subtype:q.subtype,prompt:example,answer:result},true));
+        }
+        if(/分後|ふんご/.test(prompt)){
           const step=answer.includes('25')?10:15;
           return card('2じ10ぷんから '+step+(step===10?'ぷん':'ふん')+' たつと？','10 ＋ '+step+' ＝ '+(10+step),'ながい はりを 5ふんずつ すすめよう。',
             '2じ'+(10+step)+(step===10?'ぷん':'ふん')+'に なるね。',this.clockDiagram({h:2,m:10},true));
@@ -138,7 +172,8 @@ internal static partial class LearningMarkupPatcher
     if(q.subtype==='times-of'||/何ばい/.test(text)){
       const n=answer.startsWith('3')?4:3,whole=2*n,division=q.topic==='div';
       return card(whole+'cmは 2cmの なんばい？',Array(n).fill('■■').join('　')+'|'+(division?whole+' ÷ 2':'2 × □ ＝ '+whole),
-        '2cmずつ しるしを つけて、いくつぶんか かぞえよう。','2cmが '+n+'つぶん。だから '+n+'ばいだね。');
+        '2cmずつ しるしを つけて、いくつぶんか かぞえよう。','2cmが '+n+'つぶん。だから '+n+'ばいだね。',
+        this.earlyMathDiagram({subtype:'times-of',visual:{size:2,count:n,findLength:false},answer:n+'ばい'},true));
     }
     if(q.topic==='div'){
       const size=answer.startsWith('3')?4:3,total=2*size;
@@ -177,7 +212,8 @@ internal static partial class LearningMarkupPatcher
     const groups=Number(answer)===n*2?3:2;
     const repeated=Array(groups).fill(n).join(' ＋ '),formula=q.topic==='mul'?n+' × '+groups:repeated;
     return card('ひとさらに '+n+'こずつ。'+groups+'さらで いくつ？',Array(groups).fill(dots(n)).join('　')+'|'+repeated,
-      'ひとつぶんが '+n+'こ。それが '+groups+'つ あるから、'+n+'を '+groups+'かい たそう。',formula+' ＝ '+n*groups+'。あわせて '+n*groups+'こだよ。');
+      'ひとつぶんが '+n+'こ。それが '+groups+'つ あるから、'+n+'を '+groups+'かい たそう。',formula+' ＝ '+n*groups+'。あわせて '+n*groups+'こだよ。',
+      q.topic==='mul'?this.multiplicationDiagram(n,groups,true):null);
   }
   lessonOrder(q,card){
     const text=String(q.prompt||'').normalize('NFKC'),answer=String(q.answer);
@@ -302,6 +338,8 @@ internal static partial class LearningMarkupPatcher
 
   lessonMeasure(q,grade,card){
     const text=String(q.prompt||'').normalize('NFKC'),sub=q.subtype||'';
+    const art=(subtype,visual,answer)=>this.earlyMathDiagram({subtype,visual,answer},true);
+    const units=(prompt,answer)=>this.unitDiagram({prompt:prompt+'？',answer},true);
     if(grade===1){
       const capacity=sub==='compare-volume'||/コップ|はい[るり]/.test(text),area=sub==='compare-area'||/ひろ|せま/.test(text);
       const action=capacity?'おなじ コップで なんばい はいるか':area?'おなじ ますが いくつ あるか':'はしを そろえて ますの かずを';
@@ -318,46 +356,50 @@ internal static partial class LearningMarkupPatcher
     switch(sub){
       case 'ruler-span':{
         const end=q.answer==='5cm'?7:8;
-        return card('ものさしの 3cmから '+end+'cmまでの ながさは？',Array.from({length:end-2},(_,i)=>3+i).join(' ─ ')+'|'+end+' − 3',
+        return card('ものさしの 3cmから '+end+'cmまでの ながさは？',end+' − 3 ＝ '+(end-3),
           'めもりの あいだを かぞえよう。0から 3までの ぶんは はいらないよ。',
-          'おわりから はじめを ひいて、'+(end-3)+'cmだよ。');
+          'おわりから はじめを ひいて、'+(end-3)+'cmだよ。',art(sub,{start:3,end},(end-3)+'cm'));
       }
       case 'length-to-meter':return card('1mの ひもから 35cm つかったよ。','1m ＝ 100cm|100 − 35 ＝ 65',
-        '1mは 100cm。ひく まえに cmに そろえよう。','のこりは 65cm。35cmと あわせて 1mだね。');
+        '1mは 100cm。ひく まえに cmに そろえよう。','のこりは 65cm。35cmと あわせて 1mだね。',art(sub,{whole:'1m',first:'35cm',fraction:.35},'65cm'));
       case 'length-compare-mm':return card('6cmは 5cm2mmより どれだけ ながい？','6cm ＝ 60mm|5cm2mm ＝ 52mm',
-        '1cmは 10mm。ともに mmで あらわそう。','60 − 52 ＝ 8。6cmの ほうが 8mm ながいね。');
+        '1cmは 10mm。ともに mmで あらわそう。','60 − 52 ＝ 8。6cmの ほうが 8mm ながいね。',art(sub,{cm:5,mm:2},'8mm'));
       case 'length-story':case 'cmmm-sub':case 'cmmm-add':{
         const minus=/[-−切]/.test(text);
         return minus?card('5cmから 2cm3mmを きりとるよ。','5cm ＝ 50mm|2cm3mm ＝ 23mm',
           '1cmは 10mm。どちらも mmに そろえると、50 − 23 ＝ 27。',
-          '27mmは 10mmが 2つと 7mm。のこりは 2cm7mmだね。'):
+          '27mmは 10mmが 2つと 7mm。のこりは 2cm7mmだね。',art('length-story',{whole:'5cm',first:'2cm3mm',fraction:23/50},'2cm7mm')):
           card('3cm8mmと 2cm4mmを つなごう。','3cm ＋ 2cm ＝ 5cm|8mm ＋ 4mm ＝ 12mm',
-            'おなじ たんいどうしを たそう。12mmの うち 10mmで 1cmになるよ。','5cmと 1cm2mmを あわせると、6cm2mmだね。');
+            'おなじ たんいどうしを たそう。12mmの うち 10mmで 1cmになるよ。','5cmと 1cm2mmを あわせると、6cm2mmだね。',
+            art('length-story',{first:'3cm8mm',second:'2cm4mm',fraction:38/62},'6cm2mm'));
       }
       case 'mcm-sub':case 'mcm-add':return sub==='mcm-add'?
-        card('1m80cmと 30cmを たそう。','80 ＋ 30 ＝ 110|110cm ＝ 1m10cm','cmどうしを たして、100cmを 1mに まとめよう。','もとの 1mと あわせると、2m10cmだよ。'):
-        card('1m20cmから 30cmを ひこう。','1m20cm ＝ 120cm|120 − 30 ＝ 90','1mの ぶんを 100cmに かえるよ。','120cmから 30cmを ひいて 90cmだね。');
+        card('1m80cmと 30cmを たそう。','80 ＋ 30 ＝ 110|110cm ＝ 1m10cm','cmどうしを たして、100cmを 1mに まとめよう。','もとの 1mと あわせると、2m10cmだよ。',units('1m80cm + 30cm は','2m10cm')):
+        card('1m20cmから 30cmを ひこう。','1m20cm ＝ 120cm|120 − 30 ＝ 90','1mの ぶんを 100cmに かえるよ。','120cmから 30cmを ひいて 90cmだね。',units('1m20cm - 30cm は','90cm'));
       case 'mass-net':return card('はこと おかしで 750g。はこは 120g。おかしだけは？','はこ ＋ おかし ＝ 750g|750 − 120 ＝ 630',
-        'ぜんぶの おもさから、はこだけの おもさを ひこう。','おかしは 630g。120gを たすと 750gに もどるね。');
+        'ぜんぶの おもさから、はこだけの おもさを ひこう。','おかしは 630g。120gを たすと 750gに もどるね。',art(sub,{whole:'750g',first:'はこ 120g',fraction:120/750},'630g'));
       case 'mass-room':return card('2kgまでの はこに 300gと 500g。あと なんg？','2kg ＝ 2000g|300 ＋ 500 ＝ 800',
-        'まず gに そろえるよ。もう はいっている おもさを あわせよう。','2000 − 800 ＝ 1200。あと 1200g はいるね。');
+        'まず gに そろえるよ。もう はいっている おもさを あわせよう。','2000 − 800 ＝ 1200。あと 1200g はいるね。',art(sub,{whole:'2kg',first:'300g ＋ 500g',fraction:.4},'1200g'));
       case 'distance-return':return card('1km200mの みちを いって もどるよ。','1km ＝ 1000m|1000 ＋ 200 ＝ 1200',
-        'かたみちは 1200m。いきと かえりの 2つぶんだね。','1200 ＋ 1200 ＝ 2400。あわせて 2400mだよ。');
+        'かたみちは 1200m。いきと かえりの 2つぶんだね。','1200 ＋ 1200 ＝ 2400。あわせて 2400mだよ。',art(sub,{distance:'1km200m'},'2400m'));
       case 'distance-left':return card('1kmの みちを 350m あるいたよ。','1km ＝ 1000m|1000 − 350 ＝ 650',
-        'ぜんぶの ながさを mに なおして、あるいた ぶんを ひこう。','あと 650m。350mと あわせると 1000mだね。');
+        'ぜんぶの ながさを mに なおして、あるいた ぶんを ひこう。','あと 650m。350mと あわせると 1000mだね。',art(sub,{whole:'1km',first:'350m',fraction:.35},'650m'));
       case 'capacity-fill':case 'dl-sub':return card('2Lまで はいる はこに 6dL。あと なんdL？','1L ＝ 10dL|2L ＝ 20dL',
-        'はいる かさを dLに なおして、もう はいっている ぶんを ひくよ。','20 − 6 ＝ 14。あと 14dLで いっぱいだね。');
+        'はいる かさを dLに なおして、もう はいっている ぶんを ひくよ。','20 − 6 ＝ 14。あと 14dLで いっぱいだね。',
+        art('capacity-fill',{full:2,inside:6},'14dL'));
+      case 'dl-cups':return card('1dLますで 12かい はかったよ。','10dL と 2dL','10かいで 1Lに なるよ。','のこりは 2dL。あわせて 1L2dLだね。',
+        art(sub,{cups:12},'1L2dL'));
       case 'ldl-mixed':case 'dl-add':return /[-−]/.test(text)?
-        card('2L3dLから 8dLを ひこう。','2L3dL ＝ 23dL|23 − 8 ＝ 15','1Lは 10dL。はじめに dLだけに そろえよう。','15dLは 10dLと 5dL。1L5dLだね。'):
-        card('7dLと 6dLを たそう。','7 ＋ 6 ＝ 13|10dL と 3dL','10dLを 1Lに まとめるよ。','13dLは 1L3dLだね。');
+        card('2L3dLから 8dLを ひこう。','2L3dL ＝ 23dL|23 − 8 ＝ 15','1Lは 10dL。はじめに dLだけに そろえよう。','15dLは 10dLと 5dL。1L5dLだね。',units('2L3dL - 8dL は','1L5dL')):
+        card('7dLと 6dLを たそう。','7 ＋ 6 ＝ 13|10dL と 3dL','10dLを 1Lに まとめるよ。','13dLは 1L3dLだね。',units('7dL + 6dL は','1L3dL'));
       case 'ml-ldl':return card('2300mLは なんL なんdL？','2000mL と 300mL|2L と 3dL',
-        '1000mLで 1L。のこった ぶんは 100mLずつで 1dLだよ。','あわせると 2L3dLだね。');
+        '1000mLで 1L。のこった ぶんは 100mLずつで 1dLだよ。','あわせると 2L3dLだね。',units('2300mL は 何L何dL','2L3dL'));
     }
     if(/g/.test(text))return /何kg/.test(text)?
-      card('600gと 400gを あわせよう。','600 ＋ 400 ＝ 1000|1000g ＝ 1kg','gどうしを たしてから、1000gを ひとつに まとめよう。','1kgと かけるね。'):
-      card('1kgと 300gを あわせて みよう。','1kg|1000g','1kgは 1000g。おなじ たんいに そろえよう。','1000 ＋ 300 ＝ 1300。あわせて 1300gだよ。');
+      card('600gと 400gを あわせよう。','600 ＋ 400 ＝ 1000|1000g ＝ 1kg','gどうしを たしてから、1000gを ひとつに まとめよう。','1kgと かけるね。',units('600g + 400g は 何kg','1kg')):
+      card('1kgと 300gを あわせて みよう。','1kg|1000g','1kgは 1000g。おなじ たんいに そろえよう。','1000 ＋ 300 ＝ 1300。あわせて 1300gだよ。',units('1kg300g は 何g','1300g'));
     if(/cm.*[+＋]/.test(text))return card('20cmと 40cmを あわせよう。','20 ＋ 40 ＝ 60',
-      'どちらも cm。かずを たして、たんいは そのままだよ。','ぜんぶで 60cmだね。');
+      'どちらも cm。かずを たして、たんいは そのままだよ。','ぜんぶで 60cmだね。',units('20cm + 40cm は','60cm'));
     // Match both units, including direction. Converting 34mm to cm and mm
     // needs grouping, while 3cm4mm to mm needs unpacking.
     const [large,small,base]=/km/.test(text)?['km','m',1000]:/mL/.test(text)?
@@ -369,10 +411,11 @@ internal static partial class LearningMarkupPatcher
     const combined=count+large+(tail?tail+small:'');
     const rule='1'+large+' ＝ '+base+small;
     return back?card(total+small+'を '+large+'に なおそう。',rule+'|'+base+small+'が '+count+'つ',
-      base+small+'ずつ まとめよう。'+(tail?'のこりは '+tail+small+'だね。':''),total+small+'は '+combined+'だよ。'):
+      base+small+'ずつ まとめよう。'+(tail?'のこりは '+tail+small+'だね。':''),total+small+'は '+combined+'だよ。',
+      units(total+small+' は 何'+large,combined)):
       card(combined+'を '+small+'に なおそう。',rule+'|'+Array(count).fill(base).join(' ＋ ')+(tail?' ＋ '+tail:''),
         'ひとつぶんは '+base+small+'。'+count+'つぶんを たそう。'+(tail?'ばらの '+tail+small+'も たすよ。':''),
-        combined+'は '+total+small+'だね。');
+        combined+'は '+total+small+'だね。',units(combined+' は 何'+small,total+small));
   }
 
   lessonShape(q,grade,card){
