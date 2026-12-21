@@ -337,6 +337,9 @@ questionIdentity(q){const omit=new Set(['choices','explanation','display','sessi
     return role==='review'?Math.min(this.reviewStage(p,id),supported):supported;
   }
   registerSessionQuestion(p,s,q,key,role){q.sessionRole=role;s.questionCounts[key]=(s.questionCounts[key]||0)+1;s.lastQuestionKey=key;this.rememberQuestion(p,q,key);return q;}
+  dailyReadingPreference(p,grade){
+    return this.readingPreference(p.unitStats?.[this.readingUnitId(grade)]);
+  }
   generateSessionQuestion(p,s,role){
     const previous=this._progressionScope;
     this._progressionScope={profile:p,values:new Map()};
@@ -345,7 +348,7 @@ questionIdentity(q){const omit=new Set(['choices','explanation','display','sessi
       const stat=this.topicStat(p,unit.id),stage=this.sessionStage(p,s,topic,role);
       const recent=Array.isArray(stat.recentQuestionFingerprints)?stat.recentQuestionFingerprints:[];
       const plan=this.practicePlan(stat),bankItems=unit.generatorKey==='curriculum-bank'?this.curriculumBankPool(unit,stage):null;
-      const preference=this.readingPreference(p,unit.grade);
+      const preference=this.dailyReadingPreference(p,unit.grade);
       const adapt=unit.id===this.readingUnitId(unit.grade)?preference:0;
       let best=null,bestKey='',bestScore=Infinity,step='';
       const consider=(candidate,key,skill)=>{

@@ -20,17 +20,17 @@ export function auditReadingFit(Component,observe,violated){
       assert.equal(unit.subjectId,'japanese');
       observe(name);
     }
-    assert.equal(app.readingPreference(own,2),0);
+    assert.equal(app.dailyReadingPreference(own,2),0);
     for(const [trials,expected] of [[[0,0,0],0],[[1,0,0,1],-1],[[1,1,0,1],0],[[1,1,1,1],1],[[0,1,1,1,1],1],[[0,1,0,1,0],-1]]){
       stat.attempts=trials.length;
       stat.independent=trials.reduce((a,b)=>a+b,0);
       stat.evidenceWindow=trials;
-      assert.equal(app.readingPreference(own,2),expected);
-      assert.equal(app.readingPreference(other,2),0);
-      assert.equal(app.readingPreference(own,3),0);
+      assert.equal(app.dailyReadingPreference(own,2),expected);
+      assert.equal(app.dailyReadingPreference(other,2),0);
+      assert.equal(app.dailyReadingPreference(own,3),0);
     }
     Object.assign(stat,{attempts:40,independent:36,evidenceWindow:[0,0,0,1]});
-    assert.equal(app.readingPreference(own,2),-1);
+    assert.equal(app.dailyReadingPreference(own,2),-1);
     const brief={prompt:'どこで あそんだ？'},reason={prompt:'ふたりの 気もちが ちがう 理由は？'};
     const pool=[reason,brief];
     assert.equal(app.readingOrder(pool,-1)[0],brief);
@@ -61,7 +61,7 @@ export function auditReadingFit(Component,observe,violated){
     // Read actual pending practice events, including a reset and another child.
     app._unitReviewDraft={owner:app.unitReviewOwner(p),resetAt:0,pending:
       Array.from({length:5},(_,i)=>({id:unit.id,stage,skill:'',item:'a'+i,first:true,at:100+i}))};
-    assert.equal(app.readingPreference(p,5,true),1);
+    assert.equal(app.practiceReadingPreference(p,5),1);
     const seen=new Set();
     for(let i=0;i<10;i++){
       const set=app.unitPracticeSet(unit,stage);
@@ -71,16 +71,16 @@ export function auditReadingFit(Component,observe,violated){
     }
     assert.ok(seen.size>5,'rotate practice texts under a stable preference');
     p.progressResetAt=500;
-    assert.equal(app.readingPreference(p,5,true),0);
+    assert.equal(app.practiceReadingPreference(p,5),0);
     const sibling=profile(5);
     app.setState({profiles:[p,sibling]});
-    assert.equal(app.readingPreference(sibling,5,true),0);
+    assert.equal(app.practiceReadingPreference(sibling,5),0);
     app._unitReviewDraft=null;
 
     app.setState({profiles:[own,other],profileIdx:0,screen:'start'});
     const page={profile:{units:[{id,stage:2,attempts:5,independent:1}]}};
     app.unitReviewPage=user=>user===own?page:{profile:{units:[]}};
-    assert.equal(app.readingPreference(other,2,true),0);
+    assert.equal(app.practiceReadingPreference(other,2),0);
     const practice=independent=>{
       page.profile.units[0].independent=independent;
       seed=145;

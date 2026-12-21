@@ -11,10 +11,7 @@ internal static partial class LearningMarkupPatcher
       ['modern-information-expression','logical-argument-dialogue','expression-criticism-proposal'][grade-10];
     return 'japanese.g'+grade+'.'+suffix;
   }
-  readingPreference(profile,grade,practice=false){
-    const id=this.readingUnitId(grade);
-    if(!id||!profile)return 0;
-    const record=practice?this.unitReviewPage(profile).profile.units.find(row=>row.id===id):profile.unitStats?.[id];
+  readingPreference(record){
     if(!record)return 0;
     const recent=record.evidenceWindow;
     let {attempts,independent}=record;
