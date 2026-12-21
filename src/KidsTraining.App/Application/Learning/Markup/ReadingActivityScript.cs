@@ -72,11 +72,26 @@ internal static partial class LearningMarkupPatcher
       if(!this.drillSpeak(parts[index],finish,false,false))finish(false);
     });
   }
+  passageHint(reading,miss){
+    if(miss===2)return '「'+reading.first+'」と「'+reading.second+'」の前後を読み直そう。両方に合うのはどれかな。';
+    return {
+      detail:'問いの中の人や物を探し、その前後の条件も確かめよう。',
+      order:'書いてある順と、実際に起きた順が同じか確かめよう。',
+      reference:'指していると思う言葉に置きかえて、前後の文がつながるか確かめよう。',
+      reason:'きっかけと結果に分けて、別の段落にも理由を示す言葉がないか探そう。',
+      feeling:'言葉や行動が変わったところを探し、その直前に起きたことを確かめよう。',
+      summary:'この段落を一言でまとめて、ほかの段落とのつながりを考えよう。'
+    }[reading.focus];
+  }
   readingActivity(q,step){
     if(!q||typeof q.prompt!=='string'||q.readingTarget||q.display)return null;
     const grade=q.passageGrade||q.grade,early=grade>=1&&grade<=3,upper=grade>=4&&grade<=6;
     let passage,task;
-    if((early||upper)&&q.topic==='dokkai'){
+    if(q.reading?.scene){
+      const split=q.prompt.lastIndexOf('\n');
+      if(split<=0)return null;
+      passage=q.prompt.slice(0,split);task=q.prompt.slice(split+1);
+    }else if((early||upper)&&q.topic==='dokkai'){
       const match=q.prompt.match(/^([\s\S]+?)(?:\n|　)もんだい：\s*(.+)$/);
       if(!match)return null;
       passage=match[1];task=match[2];
@@ -98,7 +113,8 @@ internal static partial class LearningMarkupPatcher
     if(!punctuation)return null;
     const stops=punctuation.stops.filter(end=>end<passage.length);
     const cuts=early||stops.length?stops:punctuation.pauses.filter(end=>end<passage.length);
-    const parts=[...cuts,passage.length].map((end,i)=>passage.slice(cuts[i-1]||0,end));
+    const parts=q.reading?.scene?passage.split('\n\n'):
+      [...cuts,passage.length].map((end,i)=>passage.slice(cuts[i-1]||0,end));
     const hasQuotes=punctuation.quotes.length>0,quoteStep=parts.length+1;
     const focus=Number.isInteger(step)&&step>0&&step<=(hasQuotes?quoteStep:parts.length)?step:0;
     const showQuotes=focus===quoteStep;
@@ -114,13 +130,15 @@ internal static partial class LearningMarkupPatcher
       }
       return e(React.Fragment,null,...spans,rich(part.slice(start)));
     };
-    const title=early?'てがかり さがし':'手がかりを探そう';
+    const title=q.reading?.scene?'段落ごとに読む':early?'てがかり さがし':'手がかりを探そう';
     let guide;
     if(!focus){
       guide=early?'もんだいを よんで、くわしく よみたい ところを えらぼう。':'問いを読んで、くわしく読みたいところを選ぼう。';
     }else if(showQuotes){
       guide=early?'いろの ついた ことばを よもう。だれが いったのかな？':
         '色のついたところは、だれの言葉かな。かっこの外の説明から、話した人や書いた人を探そう。';
+    }else if(q.reading?.scene){
+      guide=this.passageHint(q.reading,1);
     }else if(early){
       const skill=this.readingTaskSkill(task);
       if(skill==='reason')guide='どうして そうなったのかな。できごとと わけを つなげて みよう。';
@@ -167,7 +185,7 @@ internal static partial class LearningMarkupPatcher
             onClick:speaking?stop:()=>this.playReadingVoice(q,parts,i,false)},speaking?'■':'きく'):null);
       }));
     const actions=[{label:early?'ぜんぶ':'全体',step:0,selected:focus===0},
-      ...parts.map((_,i)=>({label:(i+1)+(early?'ばん':'番'),step:i+1,selected:focus===i+1}))];
+      ...parts.map((_,i)=>({label:(i+1)+(q.reading?.scene?'段落':early?'ばん':'番'),step:i+1,selected:focus===i+1}))];
     if(hasQuotes)actions.push({label:early?'かぎかっこの なか':'かぎかっこの中',step:quoteStep,selected:showQuotes});
     return{title,guide,visual,actions};
   }

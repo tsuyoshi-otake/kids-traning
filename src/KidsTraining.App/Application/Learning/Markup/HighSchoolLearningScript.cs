@@ -54,6 +54,7 @@ internal static partial class LearningMarkupPatcher
     })[unit.subjectId];
   }
   highSchoolHint(q,answer,miss){
+    if(q.reading?.scene)return this.passageHint(q.reading,miss);
     const unit=this.curriculumUnit(q.unitId);
     if(!unit)return '';
     const skill=q.skill||'',prompt=String(q.prompt),tried=String(answer);

@@ -7,7 +7,7 @@ internal static partial class LearningMarkupPatcher
         var scripts = string.Join("\n", LearningActivityScript, NumberActivityScript, ClockMotionScript, ShapeActivityScript,
             PolygonActivityScript, GeometryOverlayScript,
             SolidActivityScript, FractionActivityScript, AreaActivityScript, DataActivityScript, ScienceActivityScript,
-            ReadingActivityScript, ReadingFitScript, ReadingSupportScript, PrimaryPromptScript, AiHintScript, PunctuationScript, RetryGuidanceScript,
+            ReadingActivityScript, PrimaryExtendedReadingScript, ReadingFitScript, ReadingSupportScript, PrimaryPromptScript, AiHintScript, PunctuationScript, RetryGuidanceScript,
             TutorSessionScript, TutorViewScript, TutorArithmeticScript,
             MathCoachScript, ElementaryMathCoachScript, LanguageCoachScript, InquiryCoachScript,
             EarlyMathCoachScript, EarlyEnglishCoachScript, ScienceCoachScript, ActivityCoachScript, SocialCoachScript);
@@ -21,7 +21,9 @@ internal static partial class LearningMarkupPatcher
     // Only this view changes the step. Neither the dialog nor its cursor is learner evidence.
     private const string LearningActivityScript = """
   learningActivity(q,step){
-    if(!q||q.grade<1||q.grade>9||!Number.isInteger(step)||step<0)return null;
+    if(!q||q.grade<1||q.grade>12||!Number.isInteger(step)||step<0)return null;
+    if(q.reading?.scene)return this.readingActivity(q,step);
+    if(q.grade>9)return null;
     if(q.topic==='shape')return this.shapeActivity(q,step)||this.geometryOverlay(q,step)||
       (q.grade<=6?this.solidActivity(q,step)||this.areaActivity(q,step):null);
     if(q.grade>6)return null;
@@ -55,7 +57,7 @@ internal static partial class LearningMarkupPatcher
       this.setState({learningTool:{question:q,step:next}});
     };
     const reading=['dokkai','bun','goi'].includes(q.topic);
-    const label=reading?'よんでみる':q.isCount||q.isOrder||q.isMoney?'かぞえる':'うごかしてみる';
+    const label=q.reading?.scene?'段落を読む':reading?'よんでみる':q.isCount||q.isOrder||q.isMoney?'かぞえる':'うごかしてみる';
     const icon=e('svg',{viewBox:'0 0 24 24',width:22,height:22,'aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
       e('path',{d:reading?'M12 6Q7 2 2 5V19Q7 16 12 20Q17 16 22 19V5Q17 2 12 6V20':'M4 3H20Q22 3 22 5V19Q22 21 20 21H4Q2 21 2 19V5Q2 3 4 3M8 3V21M8 12H22'}),
       reading?null:e('circle',{cx:15,cy:8,r:2,fill:'currentColor'}));

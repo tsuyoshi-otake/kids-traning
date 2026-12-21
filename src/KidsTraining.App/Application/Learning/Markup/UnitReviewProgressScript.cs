@@ -3,7 +3,7 @@ namespace KidsTraining.App.Application.Learning.Markup;
 internal static partial class LearningMarkupPatcher
 {
     // Separate from both the daily learning profile and the fixed-course cursor.
-    // Store counts and opaque references only. A review regenerates the exercise
+    // Keep only counts, opaque references and bounded reading traits. A review regenerates the exercise
     // from the current curriculum, including after the Android WebView restarts.
     private const string UnitReviewProgressScript = """
   unitReviewKey(){return 'kt_unit_review_v1';}
@@ -39,7 +39,9 @@ internal static partial class LearningMarkupPatcher
           checks.push({stage:c.stage,skill:c.skill,item:c.item,step:c.step,dueAt:c.dueAt});
         }
         seen.add(u.id);
-        units.push({id:u.id,stage:u.stage,attempts:u.attempts,independent:u.independent,checks});
+        const history=this.readingHistory(u.readingHistory);
+        units.push({id:u.id,stage:u.stage,attempts:u.attempts,independent:u.independent,checks,
+          ...(history.length?{readingHistory:history}:{})});
       }
       profiles.push({owner:p.owner,resetAt:p.resetAt,units});
     }
@@ -65,6 +67,7 @@ internal static partial class LearningMarkupPatcher
     const index=profile.units.findIndex(row=>row.id===id);
     const u=index<0?{id,attempts:0,independent:0,checks:[]}:profile.units.splice(index,1)[0];
     u.stage=stage;
+    this.rememberReading(u,event.reading);
     u.attempts=Math.min(Number.MAX_SAFE_INTEGER,u.attempts+1);
     if(first)u.independent=Math.min(u.attempts,u.independent+1);
     const pos=u.checks.findIndex(c=>c.stage===stage&&c.skill===skill);
@@ -114,7 +117,7 @@ internal static partial class LearningMarkupPatcher
     run.repeatedGap=!first&&skill&&previous&&previous!==item?q:null;
     if(first)run.prior.delete(skill);
     else if(skill)run.prior.set(skill,item);
-    const event={id:run.id,stage,skill,item,first,at:Date.now()};
+    const event={id:run.id,stage,skill,item,first,at:Date.now(),reading:this.readingSample(q,first)};
     page.pending.push(event);
     this.updateUnitReview(page.profile,event);
     this.saveUnitReviews(page);
@@ -179,7 +182,7 @@ internal static partial class LearningMarkupPatcher
     const topic=current&&this.curriculumUnit(current.id);
     const plan=current?{
       title:this.gradeText(topic.grade,topic.label),
-      description:(secondary?'これまでの初回自力正解　':'これまでに ひとりで 1かいめに できた　')+counts(current),
+      description:(secondary?'これまでの初回自力正解　':'これまでに ひとりで 1かいめに できた　')+counts(current)+this.readingGoal(current,topic.grade),
       next:status(current),
       action:'レベル '+(current.checks[0]?.stage??current.stage)+(secondary?' を復習':' を ふくしゅう'),
       onReview:onPage(()=>this.openUnitReview(current.id))

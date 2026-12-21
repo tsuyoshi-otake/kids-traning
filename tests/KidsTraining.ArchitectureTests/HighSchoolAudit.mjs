@@ -62,7 +62,7 @@ function verifyBank(app) {
   const high = app.curriculumCatalog().filter(unit => unit.grade >= 10);
   const prompts = new Set();
   let tables = 0, spoken = 0;
-  for (const [grade, units, count] of [[10, 16, 590], [11, 17, 620], [12, 17, 620]]) {
+  for (const [grade, units, count] of [[10, 16, 605], [11, 17, 635], [12, 17, 635]]) {
     const rows = high.filter(u => u.grade === grade);
     assert.equal(rows.length, units);
     assert.equal(rows.reduce((sum, u) => sum + u.questions.length, 0), count);
@@ -116,7 +116,7 @@ function verifyBank(app) {
     }
     for (const [key, set] of answers) assert.ok(set.size >= 3, unit.id + ' ' + key);
   }
-  assert.equal(prompts.size, 1830);
+  assert.equal(prompts.size, 1875);
   assert.equal(tables, 24);
   assert.equal(spoken, 189);
   assert.match(JSON.stringify(app.gradeText(12, '漸化式')), /ぜんかしき/);

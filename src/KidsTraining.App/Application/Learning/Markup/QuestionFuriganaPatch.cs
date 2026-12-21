@@ -173,6 +173,15 @@ internal static partial class LearningMarkupPatcher
   // quoted target or the answer field; do not change ordinary prose or the trie.
   assessmentFurigana(q){if(!q)return null;const target=q.readingTarget||(q.topic==='kokugo'&&q.subtype==='reading'?q.word:null);if(target&&typeof q.answer==='string')return{surface:target,reading:q.answer};if(q.topic==='kokugo'&&q.subtype==='kanji-choice'&&typeof q.word==='string')return{surface:q.answer,reading:q.word};return null;}
   promptRich(q){
+    if(q.reading&&!q.display&&q.prompt.includes('\n\n')){
+      const split=q.prompt.lastIndexOf('\n');
+      const parts=q.prompt.slice(0,split).split('\n\n');
+      return React.createElement('span',{className:'kt-reading-passage'},
+        React.createElement('span',{className:'kt-reading-text'},
+          ...parts.map((text,i)=>React.createElement('span',{key:i,className:'kt-reading-paragraph',
+            style:{display:'block',marginTop:i?'.65em':0,textIndent:'1em'}},this.questionRich(q,'prompt',text)))),
+        React.createElement('span',{className:'kt-reading-question'},this.questionRich(q,'prompt',q.prompt.slice(split+1))));
+    }
     if(q.passageGrade&&!q.display){
       const split=q.prompt.indexOf('\nもんだい：');
       if(split>0)return React.createElement('span',{className:'kt-reading-passage'},

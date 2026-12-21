@@ -10,8 +10,8 @@ internal static partial class LearningMarkupPatcher
     this.readingBuildings(art);
     const symbols={
       '🍌':'バナナ','🍞':'パン','🍙':'おにぎり','🍑':'もも','🍚':'朝ごはん',
-      ant:'🐜アリ',baby:'👶あかちゃん',ball:'⚽まり',bamboo:'🎋竹',bell:'🔔鈴',beetle:'🪲カブトムシ',
-      book:'📘本',bow:'🎀リボン',broom:'🧹ほうき',brush:'🪥はブラシ',brushPaint:'🖌️ふで',
+      ant:'🐜アリ',ball:'⚽まり',bamboo:'🎋竹',bell:'🔔鈴',beetle:'🪲カブトムシ',
+      book:'📘本',broom:'🧹ほうき',brush:'🪥はブラシ',brushPaint:'🖌️ふで',
       bus:'🚌バス',butter:'🧈バター',candle:'🕯️ろうそく',car:'🚗車',carrot:'🥕にんじん',
       cheese:'🧀チーズ',chestnut:'🌰くり',clap:'👏はくしゅ',compass:'🧭方角',drum:'🥁太鼓',
       fox:'🦊きつね',grasshopper:'🦗ばった',hall:'🏛️市役所',ice:'🧊氷',key:'🔑鍵',lamp:'💡電灯',
@@ -52,6 +52,10 @@ internal static partial class LearningMarkupPatcher
     add('blueStar','ほし',()=>[s('blueBox'),s('star',50,60,46)]);
     add('blueBlocks','つみき',()=>[s('blueBox'),p('M28 58L50 39 72 58Z',gold),r(31,60,19,19,red),r(51,60,19,19,cream)]);
     add('redCar','くるま',()=>[s('redBox'),s('car',50,60,56)]);
+    add('redToyCar','赤い車のおもちゃ',()=>[
+      p('M6 68V46L21 43L35 22H63L76 43L94 51V68Z','#e43830',ink,3),
+      p('M30 42L39 28H47V42ZM53 28H60L69 42H53Z','#b3e5ff',ink,2),
+      c(26,69,12,ink),c(75,69,12,ink),c(26,69,5,cream),c(75,69,5,cream)]);
     add('redMarbleBox','赤い玉',()=>[s('box'),c(50,61,18,red,ink)]);
     add('whiteMarbleBox','白い玉',()=>[s('box'),c(50,61,18,'#fff',ink)]);
     add('bothBalls','大小の玉',()=>[s('redBox'),c(36,61,18,gold,ink),c(69,66,9,gold,ink)]);
@@ -69,7 +73,15 @@ internal static partial class LearningMarkupPatcher
     add('portrait','妹の写真',()=>[s('paper'),s('little',50,49,70)]);
     for(const [id,item,name] of [['catPaper','cat','ねこの絵'],['starPaper','star','ほしの絵'],['moonPaper','moon','つきの絵'],['flowerPhoto','flower','花の写真']])
       add(id,name,()=>[s('paper'),s(item,51,51,67)]);
-    add('catRibbon','青いリボンをつけた絵',()=>[s('catPaper'),p('M38 63L62 76V63L38 76Z','#166bde',ink,1.2)]);
+    add('blueRibbon','青いリボン',()=>[
+      p('M43 42L19 83L34 78L40 88L51 56L62 88L68 78L83 83L58 42Z','#166bde',ink,3),
+      p('M49 39C17 13 5 8 7 42S16 71 49 53C83 71 95 76 93 42S83 13 49 39Z','#348aff',ink,3),
+      p('M23 38L47 46L25 50M77 38L53 46L75 50','#1658af'),
+      r(40,34,20,24,'#61b9ff',ink,3,6)]);
+    add('catRibbon','青いリボンをかきたしたねこの絵',()=>[s('catPaper'),s('blueRibbon',50,70,36)]);
+    add('lunchBox','おべんとうのはこ',()=>[
+      r(7,34,86,45,'#ffe3aa',ink,3,13),r(5,24,90,28,'#ef7766',ink,3,13),
+      r(42,24,16,55,'#69c3b3',ink,2,4),p('M18 34H34M66 34H82','none',cream,3)]);
     add('moonBunny','つきとうさぎの絵',()=>[s('moonPaper'),s('whiteRabbit',60,67,37)]);
     add('windPaper','とんでいくかみ',()=>[s('wind',29,55,54),s('paper',70,35,58,false,28)]);
     add('weightedPaper','かみの上のいし',()=>[s('paper'),s('stone',50,45,58)]);

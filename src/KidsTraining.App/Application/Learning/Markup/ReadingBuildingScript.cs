@@ -15,9 +15,23 @@ internal static partial class LearningMarkupPatcher
     add('slidingSnow','すべり落ちる雪',()=>[s('steepHouse',38,60,72),p('M66 16L93 62m-17-7 17 7-1-17','none','#27759f',5)]);
     add('eaves','軒',()=>[p('M3 12L69 12 96 43H3Z','#516a71',ink),r(7,44,57,46,cream,ink),s('drop',86,56,16)]);
     add('window','まど',()=>[r(6,9,88,80,'#b8efff','#925730',6),s('cloud',34,37,46),p('M50 11V89M6 48H94','none','#925730',5)]);
-    add('windowSun','日の光',()=>[s('window'),s('sun',29,30,37),p('M18 39L54 95H95L38 32Z','#ffed8aa9')]);
-    add('openWind','風が入る窓',()=>[s('window',34,42,70),s('wind',64,65,77)]);
-    add('curtains','カーテン',()=>[r(7,11,86,71,'#47588c'),p('M50 12V82M26 12V82M74 12V82','none','#212f5a',4)]);
+    add('rainWindow','まどの外にふる雨',()=>[
+      r(6,9,88,80,'#9ab9d0','#925730',6),s('cloud',32,25,48),s('cloud',71,29,44),
+      ...[[25,36],[41,29],[70,35],[82,24],[23,61],[38,69],[65,56],[83,66]].map(
+        ([x,y])=>p('M'+x+' '+y+'l-5 11','none','#246da7',4)),
+      p('M50 11V89M6 48H94','none','#925730',5)]);
+    add('windowSun','あけたカーテンから入る日の光',()=>[s('window'),s('sun',34,30,36),
+      p('M7 8H38Q36 32 15 54L27 91H5ZM93 8H62Q64 32 85 54L73 91H95Z','#728dd6',ink,2),
+      p('M6 54H17M83 54H94','none',gold,5),p('M22 40L54 98H98L42 33Z','#ffea7dbb'),
+      p('M2 6H98','none','#84533b',5)]);
+    add('openWindow','あいたまど',()=>[r(6,9,88,80,'#b8efff','#925730',6),s('cloud',70,37,46),
+      r(7,10,42,78,'#83c7ec','#925730',5),p('M7 48H49','none','#925730',4),
+      p('M17 31L28 20M20 39L36 23','none','#e5faff',3)]);
+    add('openWind','風が入る窓',()=>[s('openWindow',40,42,76),s('wind',68,68,66)]);
+    add('curtains','しめたカーテン',()=>[r(7,9,86,79,'#fff3b5'),
+      p('M7 8H48V91Q41 85 34 91T20 91T5 91ZM93 8H52V91Q59 85 66 91T80 91T95 91Z','#47588c','#202f50',2),
+      p('M19 11L17 81M34 11V84M66 11V84M81 11L83 81','none','#324371',5),
+      p('M2 6H98','none','#442e29',5)]);
     add('door','戸',()=>[r(19,4,62,90,'#da905c','#915138',4),r(29,14,42,29,'#a5dffa','#754b34'),c(65,62,5,gold,ink)]);
     add('openDoor','開いた戸',()=>[r(18,5,63,90,'#c9effd','#924e30',5),p('M19 6L51 18V83L19 94Z',tan,ink),c(45,56,4,gold,ink)]);
     add('chair','いす',()=>[r(15,7,14,75,tan,ink),r(16,54,69,14,tan,ink),r(68,68,12,24,tan,ink),r(16,68,12,24,tan,ink)]);
@@ -35,12 +49,19 @@ internal static partial class LearningMarkupPatcher
     add('slide','すべりだい',()=>[p('M9 91V20H28V92M9 43H28M9 65H28','none',ink,5),p('M28 19C58 20 50 83 92 83','none','#3684ba',13)]);
     add('bar','鉄ぼう',()=>[p('M15 91V24H85V91','none',ink,6),p('M3 24H97','none',water,6)]);
     add('flag','はた',()=>[p('M21 7V95','none',ink,6),p('M23 9H91L74 31 91 53H23Z',red,ink)]);
+    add('raisedFlag','赤いはたを高く上げる',()=>[s('flag',81,27,53),s('adult.wave',38,62,73)]);
     add('boat','きいろいふね',()=>[p('M3 42H97L74 76H24Z',gold,ink),p('M14 51H87','none','#fff3ba',4)]);
     add('blueBoat','青い紙の船',()=>[p('M5 47L50 62 95 47 72 77H27Z',water,ink),p('M22 53L50 18 78 53 50 63Z','#2681cf',ink)]);
     add('woodCar','木の車',()=>[r(7,40,86,30,tan,ink),r(21,22,47,26,tan,ink),c(24,73,12,ink),c(76,73,12,ink)]);
     for(const [id,color] of [['umbrella','#3e8bdd'],['redUmbrella',red]])add(id,'かさ',()=>[p('M50 8V76a10 10 0 0 0 20 0','none',ink,5),
       p('M3 51Q5 15 50 15Q95 15 97 51Q81 43 67 51Q50 43 33 51Q17 43 3 51Z',color,ink),p('M33 50Q31 25 50 15Q69 26 67 50','none',ink,1.7)]);
-    add('sharedUmbrella','二人とかさ',()=>[s('umbrella',50,36,97),s('friend',26,70,51),s('peer',74,70,51,true)]);
+    // The tilted handle meets Rina's outstretched hand on the right. Mai is on the left.
+    add('sharedUmbrella','雨の中、右のりなが左のまいにかさをかたむける',()=>[
+      s('umbrella',48,41,99,false,-15),s('friend.worry',24,72,46),s('peer.offer',74,71,48,true)]);
+    add('carriedUmbrella','かさを持つ',()=>[s('umbrella',60,41,84),s('friend.carry',35,66,60)]);
+    add('flyingUmbrella','風でとぶ青いかさ',()=>[s('wind',28,70,55),s('umbrella',63,37,72,false,37)]);
+    add('wetEntry','入口のぬれたゆか',()=>[s('door',43,44,86),o(62,87,34,7,water,'#307aa0',2),
+      o(28,94,11,3,water),s('drop',76,61,22),s('drop',90,75,12)]);
     add('cover','かさとふくろ',()=>[p('M36 15H63L54 86H46Z',water,ink),r(30,28,40,66,'#def7ff99',ink)]);
     add('cap','ぼうし',()=>[p('M10 68Q8 15 47 15Q86 15 83 59L97 66Q77 74 10 68Z',red,ink)]);
     add('glove','手袋',()=>[p('M27 88V64Q-2 30 25 39L32 45V22C32-6 80-6 80 29Q86 55 71 69V88Z',red,ink),r(24,76,52,17,cream,ink)]);

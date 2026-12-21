@@ -9,13 +9,14 @@ internal static partial class LearningMarkupPatcher
         AppliedDiagramScript + "\n" + GeometryDiagramScript + "\n" + LanguageDiagramScript + "\n" + SocialDiagramScript + "\n" +
         HistorySceneScript + "\n" + HistoryCatalogScript + "\n" + HistoryLandscapeScript + "\n" +
         HistoryDressScript + "\n" + HistoryObjectsScript + "\n" +
-        ReadingSceneCatalogScript + "\n" + ReadingSceneScript + "\n" + ReadingSettingScript + "\n" +
+        PassageDiagramScript + "\n" + ReadingSceneCatalogScript + "\n" + ReadingSceneScript + "\n" + ReadingSettingScript + "\n" +
         ReadingCharacterScript + "\n" + ReadingAnimalScript + "\n" + ReadingNatureScript + "\n" +
         ReadingBuildingScript + "\n" + ReadingPropScript + "\n" +
         WorkedPartsScript + "\n" + StoryDiagramScript + "\n" + RegroupScript + "\n" +
         ScienceObservationScript + "\n" + SocialSourceScript + "\n" + IndustryFlowScript + "\n" +
         DialogueSceneScript + "\n" + EnglishSceneScript + "\n" + """
   problemDiagram(q,worked){
+    if(q.reading?.scene)return this.passageDiagram(q,worked);
     if(worked&&(q.diagram||q.topic==='shape'||q.topic==='frac'||q.topic==='kazu')){
       const parts=this.workedPartsDiagram(q);
       if(parts)return parts;

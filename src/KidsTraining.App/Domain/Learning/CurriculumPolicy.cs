@@ -21,7 +21,8 @@ internal sealed record CurriculumQuestion(
     CurriculumFigure? Figure = null,
     string? ReadingTarget = null,
     CurriculumDiagram? Diagram = null,
-    string? Skill = null);
+    string? Skill = null,
+    ReadingGuide? Reading = null);
 
 internal sealed record CurriculumUnit(
     string Id,
@@ -179,6 +180,7 @@ internal static partial class CurriculumPolicy
         AddDataFigureQuestions(units);
         AddHighSchool(AddBank);
         AddApplications(units);
+        AddExtendedReading(units);
         return units;
     }
 

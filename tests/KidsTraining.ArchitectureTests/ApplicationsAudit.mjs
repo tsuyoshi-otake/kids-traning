@@ -10,7 +10,7 @@ export function auditApplications(app) {
     const ruby = app.withFurigana(surface).find(node => node.type === 'ruby');
     assert.equal(ruby?.children.find(node => node.type === 'rt')?.children[0], reading, surface);
   }
-  const totals = [419, 460, 505, 418, 416, 424, 590, 620, 620];
+  const totals = [434, 475, 520, 433, 431, 439, 605, 635, 635];
   for (let grade = 4; grade <= 12; grade++) {
     const units = app.curriculumCatalog().filter(u => u.grade === grade && u.questions.length);
     let varied = 0, total = 0;

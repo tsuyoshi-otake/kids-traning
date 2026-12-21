@@ -39,6 +39,7 @@ internal static partial class LearningMarkupPatcher
   }
   choiceRetryHint(q,answer,miss){
     if(!q||!q.grade||q.grade>12||![1,2].includes(miss))return '';
+    if(q.reading?.scene)return this.passageHint(q.reading,miss);
     if(q.grade<=6){
       const specific=this.distractorHint(q,answer,miss);
       if(specific)return specific;

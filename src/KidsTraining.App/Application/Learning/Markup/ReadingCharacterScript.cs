@@ -18,7 +18,8 @@ internal static partial class LearningMarkupPatcher
       jump:'なわとび',relief:'ほっとした顔',seated:'いすにすわる',floor:'ゆかにすわる',
       angry:'おこった顔',gloves:'てぶくろ',redHat:'赤いぼうし',
       whiteHat:'白いぼうし',holdHat:'ぼうしをおさえる',hatQuiz:'ぼうしは何色かな',shade:'目の上に手をかざす',
-      sick:'かぜをひく',sleep:'ねる',sing:'うたう',dance:'おどる',call:'電話を持つ',throw:'ボールを投げる'
+      sick:'かぜをひく',sleep:'ねる',sing:'うたう',dance:'おどる',call:'電話を持つ',throw:'ボールを投げる',
+      offer:'手をのばして話す',carry:'手を前に出す',lunch:'おべんとうのはこを持つ'
     };
     art.isPerson=id=>Object.hasOwn(cast,id.split('.')[0]);
     const person=(id,pose)=>{
@@ -36,10 +37,11 @@ internal static partial class LearningMarkupPatcher
       figure.push(path('M31 53Q50 42 69 53L70 75Q50 80 30 75Z',shirt,ink,2),
         path('M37 52Q50 62 63 52','none',cream,3));
       const raised=['happy','dance','jump'].includes(pose);
-      const held={paper:'paper',shake:'paper',book:'openBook',box:'box'}[pose];
+      const held={paper:'paper',shake:'paper',book:'openBook',box:'box',lunch:'lunchBox'}[pose];
       const gesture={shade:[57,25],holdHat:[71,12],cry:[65,39],call:[79,39],thirst:[56,55],drink:[65,58],brush:[72,48]}[pose];
       const handA=raised?[13,39]:run?[14,56]:pose==='point'?[14,70]:[21,72];
-      const handB=raised||['wave','throw'].includes(pose)?[88,33]:pose==='point'?[94,52]:run?[89,48]:[80,72];
+      const handB=raised||['wave','throw'].includes(pose)?[88,33]:
+        pose==='offer'?[91,42]:pose==='carry'?[92,48]:pose==='point'?[94,52]:run?[89,48]:[80,72];
       for(const [i,[x,y]] of [handA,handB].entries()){
         if(held||(gesture&&i===1))continue;
         const start=i?66:34;
@@ -63,7 +65,7 @@ internal static partial class LearningMarkupPatcher
           face.push(path('M'+(x-5)+' '+(26-dy/2)+'l10 '+dy,'none',line,2.3));
         }
       }
-      if(['eat','talk','sing','happy','cry','thirst'].includes(pose))face.push(oval(51,43,5,4,'#ad4044',line,1.4));
+      if(['eat','talk','offer','sing','happy','cry','thirst'].includes(pose))face.push(oval(51,43,5,4,'#ad4044',line,1.4));
       else face.push(path('M45 43q6 '+(cheerful?7:['worry','shake','angry','sad','down','sick'].includes(pose)?-5:1)+' 12 0','none',line,2));
       if(pose==='cry')face.push(path('M38 36l-2 7m27 -7l1 6','none','#48b8ea',3));
       if(['redHat','whiteHat','hatQuiz','holdHat'].includes(pose)){
@@ -96,6 +98,11 @@ internal static partial class LearningMarkupPatcher
       const key=pose==='stand'?id:id+'.'+pose;
       add(key,title,()=>person(id,pose));
     }
+    add('sleepingBaby','ねむるあかちゃん',()=>[
+      rect(13,10,74,51,cream,ink,2,17),dot(50,38,26,'#ffdbb1',ink,2),
+      path('M45 19q10 9 13-1q0-11-10-8M36 39q5 5 10 0M55 39q5 5 10 0','none',ink,3),
+      oval(50,51,3,2,'#b96061'),rect(13,60,74,35,'#a7deca',ink,2,9),
+      path('M18 70H82','none',cream,6),text(87,24,'z',ink,20)]);
   }
 """;
 }

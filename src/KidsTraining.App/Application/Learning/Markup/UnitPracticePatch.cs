@@ -3,7 +3,8 @@ namespace KidsTraining.App.Application.Learning.Markup;
 /// <summary>
 /// A short set chosen by grade, subject, unit and actual difficulty (#134).
 /// The session shares question rendering, input, hints and the copy gate with
-/// daily learning. Only aggregate practice counts and review references persist.
+/// daily learning. Review references, counts and bounded skill observations
+/// are stored separately from daily learning.
 /// </summary>
 internal static partial class LearningMarkupPatcher
 {
@@ -113,13 +114,24 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     // Never register these examples with the daily recency or review queues.
     // Some generated stages (e.g. soroban) have fewer than five different items.
     const p=this.curP(),seen=new Set(),questions=[];
-    const preference=unit.id===this.readingUnitId(unit.grade)?this.practiceReadingPreference(p,unit.grade):0;
-    const items=unit.generatorKey==='curriculum-bank'?this.shuffle(this.curriculumBankPool(unit,stage)):null;
+    const plan=unit.id===this.readingUnitId(unit.grade)?
+      this.readingPlan(this.unitReviewPage(p).profile.units.find(row=>row.id===unit.id)):null;
+    let items=unit.generatorKey==='curriculum-bank'?this.shuffle(this.curriculumBankPool(unit,stage)):null;
+    if(items&&plan?.recent?.length){
+      // Reserve a previously seen text first, not the last unseen example
+      // of a skill the learner has just tried twice.
+      const recent=[],fresh=[];
+      for(const item of items){
+        const key=this.questionFingerprint(item.prompt.replace(/\s/g,''));
+        (plan.recent.includes(key)?recent:fresh).push(item);
+      }
+      items=recent.concat(fresh);
+    }
     // A short set can exhaust an authored skill before its first review.
     // Keep an unseen example at the same level unless it is the only one.
     const reserved=items?new Map():null;
     const limit=items?items.length:20;
-    const goal=preference?size*2:size;
+    const goal=plan?(items?items.length:size*2):size;
     for(let i=0;i<limit&&questions.length<goal;i++){
       const q=this.genFor(unit.id,p,stage,items?.[i]),key=this.unitPracticeKey(q);
       if(seen.has(key))continue;
@@ -136,10 +148,10 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       if(questions.length>=size)break;
       if(single)questions.push(single);
     }
-    if(!preference)return questions;
+    if(!plan)return questions;
     // Start with three matched questions in a five-item set. Rotate the
     // remaining two so a stable preference never fixes the same five texts.
-    const ranked=this.readingOrder(questions,preference),priority=Math.ceil(size*3/5);
+    const ranked=this.readingOrder(questions,plan,unit.grade),priority=Math.ceil(size*3/5);
     return ranked.slice(0,priority).concat(this.shuffle(ranked.slice(priority)).slice(0,size-priority));
   }
   unitPracticeKey(q){

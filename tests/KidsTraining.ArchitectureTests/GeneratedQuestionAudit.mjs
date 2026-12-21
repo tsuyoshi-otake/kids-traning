@@ -72,6 +72,8 @@ import { auditDialogueScene } from './DialogueSceneAudit.mjs';
 import { auditEnglishScene } from './EnglishSceneAudit.mjs';
 import { auditPassageQuality } from './PassageQualityAudit.mjs';
 import { auditReadingFit } from './ReadingFitAudit.mjs';
+import { auditPrimarySceneDetails } from './PrimarySceneDetailsAudit.mjs';
+import { auditExtendedReading } from './ExtendedReadingAudit.mjs';
 import { auditReadingSupport } from './ReadingSupportAudit.mjs';
 import { auditPracticeReview } from './PracticeReviewAudit.mjs';
 import { auditQuestionQuality } from './QuestionQualityAudit.mjs';
@@ -4395,6 +4397,8 @@ auditDialogueScene(app.constructor, observe, violated);
 auditEnglishScene(app.constructor, observe, violated);
 auditPassageQuality(app.constructor, observe, violated);
 auditReadingFit(app.constructor, observe, violated);
+auditPrimarySceneDetails(app.constructor, observe, violated);
+auditExtendedReading(app.constructor, observe, violated);
 auditReadingSupport(app.constructor, observe, violated);
 const furiganaCorpusSummary = furiganaCorpus.finish(observe, violated);
 for (const [check, count] of observed) {
