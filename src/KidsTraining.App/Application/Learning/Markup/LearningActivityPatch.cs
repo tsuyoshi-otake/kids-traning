@@ -4,7 +4,14 @@ internal static partial class LearningMarkupPatcher
 {
     private static string PatchLearningActivities(string markup)
     {
-        var scripts = string.Join("\n", LearningActivityScript, NumberActivityScript, ClockMotionScript, ShapeActivityScript,
+        var scripts = string.Join("\n", LearningActivityScript, NumberActivityScript, ClockMotionScript, TimeUnitGameScript, ShapeActivityScript, CookieGameScript,
+            WaterActivityScript, WaterPourScript, LengthActivityScript, MassActivityScript, WalkActivityScript, UnitMatchActivityScript,
+            EverydayGameScript, DeliveryGameScript, ShopGameScript, InvitationGameScript, LightGameScript, CarGameScript, PlaygroundGameScript,
+            TownWalkGameScript, BakeryGameScript, ProduceGameScript, ReuseGameScript, TownBudgetGameScript,
+            PicnicGameScript, BalloonGameScript, ClubGameScript, PostcardGameScript,
+            SecondaryGameScript, TicketGameScript, GardenGameScript, AuditoriumGameScript, KayakGameScript,
+            MirrorGameScript, EventPowerGameScript, CoasterGameScript, TeaGameScript,
+            CommuteGameScript, FestivalMarketGameScript, SurveyGameScript, QueueGameScript, ExchangeGameScript, SportsDeskGameScript,
             PolygonActivityScript, GeometryOverlayScript,
             SolidActivityScript, FractionActivityScript, AreaActivityScript, DataActivityScript, ScienceActivityScript,
             ReadingActivityScript, PrimaryExtendedReadingScript, ReadingFitScript, ReadingSupportScript, PrimaryPromptScript, AiHintScript, PunctuationScript, RetryGuidanceScript,
@@ -14,7 +21,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, "\n  renderVals(){", "\n" + scripts + "\n  renderVals(){", StringComparison.Ordinal);
         markup = PatchPrimaryReader(markup);
         markup = PatchAiHints(markup);
-        return ReplaceRequired(markup, "<style id=\"kt-data-figures\">", LearningActivityStyles + "\n<style id=\"kt-data-figures\">", StringComparison.Ordinal);
+        return ReplaceRequired(markup, "<style id=\"kt-data-figures\">", LearningActivityStyles + PlaygroundGameStyles + CoasterGameStyles + "\n<style id=\"kt-data-figures\">", StringComparison.Ordinal);
     }
 
     // Every model is a pure function of the question and a bounded step number.
@@ -28,7 +35,10 @@ internal static partial class LearningMarkupPatcher
       (q.grade<=6?this.solidActivity(q,step)||this.areaActivity(q,step):null);
     if(q.grade>6)return null;
     if(q.topic==='bun'&&(q.punctuation||q.subtype==='particle-blank'))return this.punctuationActivity(q,step);
-    if(q.topic==='clock')return this.clockMotionActivity(q,step);
+    if(q.topic==='clock')return this.clockMotionActivity(q,step)||this.timeUnitGame(q,step);
+    if(q.topic==='measure'&&(q.grade===2||q.grade===3))
+      return this.waterActivity(q,step)||this.lengthActivity(q,step)||this.massActivity(q,step)||
+        this.walkActivity(q,step)||this.unitMatchActivity(q,step);
     if(q.topic==='story')return this.storyActivity(q,step);
     if(q.topic==='rika')return this.scienceObservationActivity(q,step)||this.scienceActivity(q,step);
     if(q.topic==='shakai')return this.socialSourceActivity(q,step)||this.industryFlowActivity(q,step);
@@ -44,28 +54,43 @@ internal static partial class LearningMarkupPatcher
     if(['add','sub','mul','div'].includes(q.topic))return this.numberActivity(q,step);
     return null;
   }
-  learningActivityView(q){
+  learningActivityView(q,picker){
     const e=React.createElement,active=this.state.learningTool;
     const opened=active?.question===q,step=opened?active.step:0;
     // Typing an answer re-renders the quiz. Reuse the preview until the question changes.
-    if(this._learningIntro?.question!==q)this._learningIntro={question:q,model:this.learningActivity(q,0)};
-    const model=step||opened&&q.topic==='dokkai'?this.learningActivity(q,step):this._learningIntro.model;
-    if(!model)return null;
-    const current=()=>this.state.screen==='quiz'&&this.state.session&&this.cur()===q&&this.state.learningTool===active;
-    const go=next=>{
-      if(!current()||!Number.isSafeInteger(next)||next<0||model.slider&&next>model.slider.max||next===step&&opened)return;
-      this.setState({learningTool:{question:q,step:next}});
+    if(this._learningIntro?.question!==q){
+      const initial=q.sampleGame?null:this.learningActivity(q,0);
+      const game=q.topic==='shape'&&initial?.targets?
+        {name:'クッキーゲーム',play:n=>this.cookieGame(q,initial.targets,n)}:
+        this.everydayGames(q.unitId).find(item=>q.sampleGame?item.name===q.sampleGame:item.matches(q));
+      this._learningIntro={question:q,initial,game};
+    }
+    const {initial,game}=this._learningIntro;
+    const playing=opened&&!!active.game;
+    const model=playing?game.play(step):step||opened&&q.topic==='dokkai'?this.learningActivity(q,step):initial;
+    if(!model&&(opened||!game))return null;
+    const current=()=>this.state.learningTool===active&&(picker?
+      this.state.screen==='unit-picker'&&this.state.unitChoice===picker:
+      this.state.screen==='quiz'&&this.state.session&&this.cur()===q);
+    const go=(next,asGame=playing)=>{
+      if(!current()||!Number.isSafeInteger(next)||next<0||model?.slider&&next>model.slider.max||next===step&&opened)return;
+      if(playing&&model.speech)this.stopEnglishSpeech();
+      this.setState({learningTool:{question:q,step:next,...(picker?{picker}:{}),...(asGame?{game:true}:{})}});
     };
     const reading=['dokkai','bun','goi'].includes(q.topic);
-    const label=q.reading?.scene&&!q.reading.early?'段落を読む':reading?'よんでみる':q.isCount||q.isOrder||q.isMoney?'かぞえる':'うごかしてみる';
+    const label=initial?.launcher||(q.reading?.scene&&!q.reading.early?'段落を読む':reading?'よんでみる':q.isCount||q.isOrder||q.isMoney?'かぞえる':'うごかしてみる');
     const icon=e('svg',{viewBox:'0 0 24 24',width:22,height:22,'aria-hidden':true,fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinecap:'round',strokeLinejoin:'round'},
       e('path',{d:reading?'M12 6Q7 2 2 5V19Q7 16 12 20Q17 16 22 19V5Q17 2 12 6V20':'M4 3H20Q22 3 22 5V19Q22 21 20 21H4Q2 21 2 19V5Q2 3 4 3M8 3V21M8 12H22'}),
       reading?null:e('circle',{cx:15,cy:8,r:2,fill:'currentColor'}));
-    const launcher=e('button',{type:'button',className:'kt-tool-launch','aria-haspopup':'dialog',
-      onClick:()=>{if(current()&&!opened){this.stopEnglishSpeech();go(0);}}},icon,label);
-    if(!opened)return e(React.Fragment,null,launcher);
+    const open=asGame=>{if(current()&&!opened){this.stopEnglishSpeech();go(0,asGame);}};
+    const launcher=initial&&e('button',{type:'button',className:'kt-tool-launch','aria-haspopup':'dialog',title:initial.launcher?initial.title:undefined,
+      onClick:()=>open(false)},icon,label);
+    const play=game?e('button',{type:'button',className:'kt-tool-launch kt-game-launch',
+      'aria-haspopup':'dialog',onClick:()=>open(true)},game.name):null;
+    if(!opened)return e(React.Fragment,null,launcher,play);
     const close=event=>{
       if(!current())return;
+      if(playing&&model.speech)this.stopEnglishSpeech();
       const dialog=event.currentTarget.closest('dialog');
       if(dialog?.open)dialog.close();
       this.setState({learningTool:null});
@@ -73,24 +98,28 @@ internal static partial class LearningMarkupPatcher
     const caption=text=>q.grade<=3&&/[一-龯]/.test(text)?e('span',null,this.withFurigana(text)):text;
     const button=(name,props)=>e('button',{type:'button',...props},caption(name));
     const choices=model.actions.map((action,index)=>button(action.label,{key:index,
-      disabled:!!action.disabled,'aria-pressed':action.selected,onClick:()=>{if(!action.disabled)go(action.step);}}));
+      disabled:!!action.disabled,'aria-pressed':action.selected,lang:model.speech&&this.isEnglishChoice(action.label)?'en':undefined,
+      onClick:()=>{if(!action.disabled)go(action.step);}}));
     const slider=model.slider?e('input',{type:'range',min:0,max:model.slider.max,step:1,value:step,
       'aria-label':model.slider.label,onChange:event=>go(Number(event.currentTarget.value))}):null;
-    const prompt=reading?null:e('div',{className:'kt-tool-prompt'},this.questionRich(q,'prompt',q.prompt));
+    const secondary=playing&&q.grade>=7;
+    const prompt=reading||playing&&!initial?.targets?null:e('div',{className:'kt-tool-prompt'},this.questionRich(q,'prompt',q.prompt));
     const dialog=e('dialog',{className:'kt-tool','aria-labelledby':'kt-tool-title',
       ref:node=>{if(node&&!node.open)node.showModal();},
       onCancel:close,onKeyDown:event=>event.stopPropagation()},
       e('div',{className:'kt-tool-heading'},e('h2',{id:'kt-tool-title'},caption(model.title)),
         button('×',{'aria-label':'とじる',onClick:close})),
       prompt,
-      e('div',{className:'kt-tool-board'},model.targets?this.polygonBoard(model,go):model.visual),
+      e('div',{className:'kt-tool-board'},model.water?
+        e(this.WaterBoard,{app:this,model,step,go}):model.targets?this.polygonBoard(model,go):model.visual),
       model.comparison||null,
-      e('div',{className:'kt-tool-guide',role:'status','aria-atomic':true},this.withFurigana(model.guide)),
-      slider,e('div',{className:'kt-tool-actions'},...choices),
+      playing&&model.speech?this.englishGameReader(model.speech,current,secondary):null,
+      e('div',{className:'kt-tool-guide',role:'status','aria-atomic':true},secondary?model.guide:this.withFurigana(model.guide)),
+      slider,choices.length?e('div',{className:'kt-tool-actions'},...choices):null,
       e('div',{className:'kt-tool-footer'},
-        button('はじめから',{disabled:step===0,onClick:()=>go(0)}),
-        button('もんだいに もどる',{className:'kt-tool-back',onClick:close})));
-    return e(React.Fragment,null,launcher,dialog);
+        button(secondary?'最初から':'はじめから',{disabled:step===0,onClick:()=>go(0)}),
+        button(secondary?(picker?'閉じる':'問題に戻る'):(picker?'とじる':'もんだいに もどる'),{className:'kt-tool-back',onClick:close})));
+    return picker?dialog:e(React.Fragment,null,launcher,play,dialog);
   }
 """;
 
@@ -131,6 +160,13 @@ internal static partial class LearningMarkupPatcher
     white-space: nowrap;
   }
   .kt-tool-launch:active, .kt-tool button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+  .kt-tool-launch.kt-game-launch{margin-left:0;background:#8a4821;border-color:#6d361d;box-shadow:0 3px #6d361d;}
+  @media(prefers-reduced-motion:no-preference){
+    .kt-train-go{animation:kt-depart .9s ease-in-out;}
+    @keyframes kt-depart{from{transform:translateX(10px);}to{transform:translateX(245px);}}
+    .kt-car-run{animation:kt-car-run .95s ease-out;}
+    @keyframes kt-car-run{from{transform:translateX(0);}}
+  }
   .kt-tool-launch:focus-visible, .kt-tool :focus-visible { outline: 4px solid #d67011 !important; outline-offset: 3px; }
   .kt-tool {
     box-sizing: border-box;
@@ -169,6 +205,16 @@ internal static partial class LearningMarkupPatcher
   .kt-tool h2 { margin: 0; color: #085b58; font-size: clamp(20px, 3.4vw, 27px); line-height: 1.35; }
   .kt-tool-prompt { line-height: 1.7; text-wrap: balance; margin-top: 6px; }
   .kt-tool-board { margin: 10px 0; background: #edf7f8; border-radius: 18px; padding: 5px; }
+  .kt-tool-board:has(.kt-pour){position:relative;overflow:hidden;background:#ddf5ff;}
+  .kt-tool button.kt-pour{position:absolute;left:2%;bottom:5%;width:26%;padding:4px 0;background:#13638f;
+    box-shadow:0 3px #123d5f;color:white;border-color:#154d71;font-size:clamp(15px,3.4vw,21px);}
+  .kt-tool button.kt-pour[aria-pressed=true]{background:#a64025;border-color:#842e1e;box-shadow:0 3px #712418;}
+  .kt-tool:has(.kt-pour) .kt-tool-actions button{padding-inline:9px;}
+  .kt-tool button{user-select:none;}
+  @media(max-width:360px){
+    .kt-tool-board:has(.kt-pour){padding-bottom:12px;}
+    .kt-tool button.kt-pour{bottom:6px;}
+  }
   .kt-tool-board > svg, .kt-shape-board > svg { display: block; width: 100%; height: auto; max-height: min(38dvh, 300px); margin: auto; }
   .kt-shape-board { display: grid; grid-template-columns: minmax(0, 1fr); }
   .kt-shape-board > svg { grid-area: 1 / 1; }

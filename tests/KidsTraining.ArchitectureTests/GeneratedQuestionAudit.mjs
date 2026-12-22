@@ -61,6 +61,8 @@ import { auditDrillLanguages } from './DrillLanguageAudit.mjs';
 import { auditElementaryLearning } from './ElementaryLearningAudit.mjs';
 import { auditQuestionDiagrams } from './QuestionDiagramAudit.mjs';
 import { auditLearningActivities } from './LearningActivityAudit.mjs';
+import { auditMeasureGames } from './MeasureGameAudit.mjs';
+import { auditEverydayGames } from './EverydayGameAudit.mjs';
 import { auditClockMotion } from './ClockMotionAudit.mjs';
 import { auditWorkedParts } from './WorkedPartsAudit.mjs';
 import { auditStoryDiagram } from './StoryDiagramAudit.mjs';
@@ -4402,6 +4404,8 @@ auditPrimarySceneDetails(app.constructor, observe, violated);
 auditExtendedReading(app.constructor, observe, violated);
 auditLongReading(app.constructor, observe, violated, furiganaCorpus);
 auditReadingSupport(app.constructor, observe, violated);
+auditMeasureGames(app.constructor, observe, violated);
+auditEverydayGames(app.constructor, observe, violated);
 const furiganaCorpusSummary = furiganaCorpus.finish(observe, violated);
 for (const [check, count] of observed) {
   if (count === 0) violated(check, 'the check never saw a matching question, so it protects nothing', '');

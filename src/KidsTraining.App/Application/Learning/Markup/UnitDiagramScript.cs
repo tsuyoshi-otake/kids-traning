@@ -3,17 +3,38 @@ namespace KidsTraining.App.Application.Learning.Markup;
 internal static partial class LearningMarkupPatcher
 {
     private const string UnitDiagramScript = """
+  measureExpression(q){
+    // Shared by the static unit diagrams and the hands-on measuring games.
+    // Do not treat unit selection or word problems as bare quantities.
+    const expr=/^(\d+[a-zA-Z]+(?:\d+[a-zA-Z]+)?)(?: ([+-]) (\d+[a-zA-Z]+(?:\d+[a-zA-Z]+)?))? は ?((?:何[a-zA-Z]+)*)？$/.exec(q.prompt);
+    if(!expr)return null;
+    const [,left,op,right,target]=expr;
+    return {left,op,right,target};
+  }
+  measurePrompt(q){
+    // Keep the original expression for the diagram, records and review
+    // matching. The question, its reader and the game share one story.
+    if(q?.topic!=='measure'||![2,3].includes(q.grade)||q.display)return null;
+    const expr=this.measureExpression(q);
+    if(!expr)return null;
+    const {left,op,right,target}=expr;
+    if(left.endsWith('km'))return 'いえから こうえんまで '+left+'。'+target+'？';
+    const water=left.endsWith('L'),fruit=left.endsWith('g');
+    const what=water?'えんそくの 水':fruit?'みかん':'プレゼントの リボン';
+    if(!op)return what+' '+left+'は '+target+'？';
+    if(op==='+')return what+' '+left+'と '+right+'。あわせて'+(target?' '+target:'')+'？';
+    if(water)return '水が '+left+' いるよ。いま '+right+'。あと どれだけ？';
+    return 'リボン '+left+'から '+right+' きると、のこりは？';
+  }
   unitDiagram(q,worked){
     // A resumed ruler question from before the endpoints were saved.
     if(q.subtype==='ruler-span'){
       const old=/^ものさしの (\d+)cmから (\d+)cmまで、長さは 何cm？$/.exec(q.prompt);
       return old?this.earlyMathDiagram({...q,visual:{start:+old[1],end:+old[2]}},worked):null;
     }
-    // Only the two bare quantity expressions from pickMeasure. Unit selection
-    // and word problems must not be interpreted as conversions.
-    const expr=/^(\d+[a-zA-Z]+(?:\d+[a-zA-Z]+)?)(?: ([+-]) (\d+[a-zA-Z]+(?:\d+[a-zA-Z]+)?))? は ?((?:何[a-zA-Z]+)*)？$/.exec(q.prompt);
+    const expr=this.measureExpression(q);
     if(!expr)return null;
-    const [,left,op,right,target]=expr,items=op?[left,right]:[left],water=q.prompt.includes('L');
+    const {left,op,right,target}=expr,items=op?[left,right]:[left],water=q.prompt.includes('L');
     const [large,small,base]=water?(/^\d+dL$/.test(left)&&target==='何mL'?
       ['dL','mL',100]:['L','dL',10]):q.prompt.includes('kg')?['kg','g',1000]:
       q.prompt.includes('km')?['km','m',1000]:q.prompt.includes('mm')?['cm','mm',10]:['m','cm',100];

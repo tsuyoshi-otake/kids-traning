@@ -202,6 +202,8 @@ internal static partial class LearningMarkupPatcher
   questionRich(q,field,fallback){
     if(field==='prompt'&&q&&fallback===q.prompt){
       if(q.longReading)return this.longReadingPrompt(q,false);
+      const measure=this.measurePrompt(q);
+      if(measure)return this.withFurigana(measure);
       const support=this.readingPrompt(q);
       if(support)return React.createElement('span',{className:'kt-reading-support',style:{whiteSpace:'pre-line'}},
         this.withFurigana(support));

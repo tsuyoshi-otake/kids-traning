@@ -107,7 +107,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     const selected=eligible.some(u=>u.subjectId===subject)?subject:eligible[0]?.subjectId;
     const chosen=eligible.find(u=>u.subjectId===selected&&u.id===id);
     this.sfx('select');
-    this.setState({screen:'unit-picker',unitChoice:{grade:g,subject:selected,id:chosen?.id},unitSummary:null});
+    this.setState({screen:'unit-picker',unitChoice:{grade:g,subject:selected,id:chosen?.id},unitSummary:null,learningTool:null});
   }
   practiceReadingPreference(p,grade){
     const id=this.readingUnitId(grade);
@@ -336,6 +336,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       onRestart:onPage(()=>summary.book?this.startLongReading(unit,summary.stage):this.startUnitPractice(summary.id,summary.stage))};
     wording.readings=this.longReadingPicker(pick,onPage);
     if(unit&&this.unitPracticeAvailable(unit))return {...wording,chooseLevel:true,title:secondary?'レベルを選ぶ':'レベルを えらぼう',unit:this.gradeText(grade,unit.label),back:back,
+      games:this.unitGames(unit,pick,onPage),
       levelHelp:secondary?'数字が大きいほど難しくなります。':'すうじが おおきいほど むずかしいよ。',
       practiceHelp:secondary?'1回最大5問。練習記録は通常学習の成績や★に影響しません。':'1かい 5もんまで。できた かずを きろくするよ。★は かわらないよ。',
       stages:this.unitStages(unit).map(stage=>({label:'レベル '+stage,onClick:onPage(()=>this.startUnitPractice(unit.id,stage))}))};
@@ -354,6 +355,41 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
         progress:progress.labels[u.id]||'',
         label:this.gradeText(grade,u.label.replace(/^(?:小学|中学|高校)?[1-6]年\s*/,'')),
         onClick:onPage(()=>this.openUnitPicker(pick.grade,pick.subject,u.id))}))};
+  }
+  unitGames(unit,pick,onPage){
+    // Let learners try the activities without drawing random questions,
+    // creating a session or writing a unit result.
+    const {topicId:topic,grade}=unit;
+    const everyday=this.everydayGames(unit.id);
+    if(!everyday.length&&(!['measure','shape','clock'].includes(topic)||grade>3||topic==='measure'&&grade===1))return null;
+    const h=React.createElement,tool=this.state.learningTool;
+    const sample=(name,prompt,extra)=>h('button',{type:'button','aria-haspopup':'dialog',onClick:onPage(()=>{
+      if(this.state.learningTool)return;
+      const question={topic,grade,prompt,...extra};
+      this.setState({learningTool:{question,step:0,picker:pick,game:topic==='shape'||!!question.sampleGame}});
+    })},name);
+    const games=everyday.length?everyday.map(item=>sample(item.name,'',{unitId:unit.id,sampleGame:item.name})):topic==='shape'?[
+        sample('さんかく クッキー','へんと かどを かざろう。',{figureKind:'triangle'}),
+        sample('しかく クッキー','かどから かざろう。',{figureKind:'rectangle',partTask:'count-vertices',turnDegrees:20})
+      ]:topic==='clock'?[
+        sample('とけいゲーム','えきの とけいに あわせよう。',{isClock:true,ask:grade===1?'hour':'both',h:8,m:grade===1?0:35}),
+        sample('カレンダーゲーム','金曜日 の つぎの ようびは？',{subtype:'weekday'}),
+        grade>1?sample('タイマーゲーム',grade===2?'1時間 は 何分？':'2分 は 何秒？'):null
+      ]:[
+        sample('みずくみゲーム','1Lの すいとうに みずが 3dL。あと なんdL はいる？',
+          {subtype:'capacity-fill',visual:{full:1,inside:3}}),
+        sample('ものさしゲーム','ものさしの 3cmから 11cmまで、リボンは なんcm？',
+          {subtype:'ruler-span',visual:{start:3,end:11}}),
+        sample('どうぐゲーム','えんぴつの ながさ に あう たんいは？'),
+        grade===3?sample('はかりゲーム','かごと みかんで 1200g。かごは 300g。みかんだけで なんg？',
+          {subtype:'mass-net',visual:{whole:'1200g',first:'かご 300g'}}):null,
+        grade===3?sample('おさんぽゲーム','いえから こうえんまで 1km200m。いって かえると なんm？',
+          {subtype:'distance-return',visual:{distance:'1km200m'}}):null
+      ];
+    return h('section',{className:'kt-unit-games'},
+      h('h3',null,grade>=7?'ゲームで試す':'ゲームで ためそう'),
+      h('div',{className:'kt-unit-tabs'},...games),
+      tool?.picker===pick?this.learningActivityView(tool.question,pick):null);
   }
   unitPracticeGarden(S){
     // The garden reflects completed work, not independent credit. A revealed
@@ -488,6 +524,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
           </div>
           <p>{{ unitPicker.practiceHelp }}</p>
           {{ unitPicker.readings }}
+          {{ unitPicker.games }}
         </div>
       </sc-if>
       <sc-if value="{{ unitPicker.finished }}" hint-placeholder-val="{{ false }}">
@@ -541,7 +578,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
   .kt-unit-plan[role=alert]{background:#fff2da;color:#783d00;}
   .kt-unit-list small{display:block;font-size:15px;font-weight:600;color:#325870;}
   .kt-unit-log{margin-top:14px;}
-  .kt-unit-entry,.kt-unit-screen button,.kt-unit-keys button{cursor:pointer;color:#265674;background:#fff;border:3px solid #bad6e7;border-radius:16px;font:inherit;font-size:19px;font-weight:800;padding:9px 15px;min-height:48px;line-height:1.4;}
+  .kt-unit-entry,.kt-unit-screen button:where(:not(.kt-tool button)),.kt-unit-keys button{cursor:pointer;color:#265674;background:#fff;border:3px solid #bad6e7;border-radius:16px;font:inherit;font-size:19px;font-weight:800;padding:9px 15px;min-height:48px;line-height:1.4;}
   .kt-unit-entry{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:3px 12px;flex:1 0 100%;color:#224f80;background:#e8f4ff;border-color:#90c6f3;text-align:left;}
   .kt-unit-entry span+span{font-size:16px;}
   .kt-unit-entry:focus-visible,.kt-unit-screen button:focus-visible,.kt-unit-keys button:focus-visible{outline:4px solid #185b92;outline-offset:2px;}
@@ -587,6 +624,9 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
   @keyframes kt-unit-blossom{from{transform:scale(.64) rotate(-9deg)}68%{transform:scale(1.07) rotate(2deg)}to{transform:scale(1) rotate(0)}}
   @media(prefers-reduced-motion:reduce){.kt-unit-bloom{animation:none!important;}}
   .kt-unit-summary .kt-unit-tabs button:not([aria-pressed="true"]){background:#e8f4ff;}
+  .kt-unit-games{border-top:2px solid #f0e2c8;padding-top:14px;color:#105554;}
+  .kt-unit-games>.kt-unit-tabs{justify-content:center;margin-top:10px;}
+  .kt-unit-games>.kt-unit-tabs button:not([aria-pressed="true"]){background:#dff8ef;border-color:#69b7a2;color:#125d53;}
   .kt-unit-result{margin-top:15px;gap:12px;}
   .kt-unit-result button.kt-unit-peer{color:#155846;background:#e4faf2;border-color:#66b59c;}
   .kt-unit-review{min-width:0;border-block:2px solid #d7e7ef;padding:15px 0;}

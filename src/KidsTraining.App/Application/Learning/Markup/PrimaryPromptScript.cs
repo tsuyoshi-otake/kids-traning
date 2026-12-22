@@ -52,7 +52,7 @@ internal static partial class LearningMarkupPatcher
       if(subtype==='romaji')return 'ろーまじを よんで、あう ひらがなを えらぼう。';
       return subtype==='katakana'?'おなじ おとの かたかなを えらぼう。':'おなじ おとの ひらがなを えらぼう。';
     }
-    let text=String(this.readingPrompt(q)||q.prompt||'');
+    let text=String(this.measurePrompt(q)||this.readingPrompt(q)||q.prompt||'');
     if(topic==='bun'&&text.includes('カタカナに かえると'))return 'かっこの なかの ことばを、かたかなに かえてみよう。';
     if(q.punctuation||subtype==='punctuation'){
       text=text.split('\n')[1]||'ぶんを みて、しるしに あう こたえを えらぼう。';

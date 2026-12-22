@@ -45,6 +45,7 @@ export function auditLearningActivities(Component, observe, violated) {
           const q = app.genFor(unit.id,p,item.stage,fixed ? item : undefined);
           const initial = app.learningActivity(q,0);
           if (grade<=3 && q.topic==='shape') assert.ok(initial,q.prompt);
+          if (grade<=3 && q.topic==='clock') assert.ok(initial?.launcher,q.prompt);
           if (!initial) continue;
           topics.add(q.topic);
           if (q.topic === 'rika') scienceGrades.add(grade);
@@ -363,6 +364,51 @@ export function auditLearningActivities(Component, observe, violated) {
         assert.equal(angles.size,right,kind);
         if (sides===4) assert.equal(maxSides,4,kind);
       }
+    }
+  });
+
+  check('cookie decorations follow the rotated edges and corners exactly once', app => {
+    profile(app,2);
+    const view=()=>app.renderVals().learningActivity;
+    const buttons=()=>nodes(view()).filter(el=>el.props.className==='kt-shape-target');
+    const action=label=>childrenOfType(view(),'button').find(el=>el.children.includes(label)).props.onClick;
+    for(const [figureKind,partTask,n] of [['triangle','count-sides',3],['rectangle','count-vertices',4]]){
+      const q={grade:2,topic:'shape',figureKind,partTask,turnDegrees:20,unitId:'math.g2.shape',
+        mode:'choices',prompt:'かざろう',answer:String(n),choices:['2','3','4','5']};
+      quiz(app,q);
+      action('クッキーゲーム')();
+      const regions=app.shapeActivity(q,0).targets;
+      const before=structuredClone(app.state.session);
+      const first=partTask==='count-sides'?0:n;
+      const tap=i=>buttons()[i].props.onClick();
+      tap(n-first);
+      assert.ok(buttons().every(el=>!el.props['aria-pressed']));
+      for(const start of [first,n-first]){
+        for(let i=start;i<start+n;i++){
+          tap(i);
+          tap(i);
+          const target=regions[i],props=buttons()[i].props;
+          assert.ok(props['aria-pressed']);
+          if(target.b){
+            const mark=marks(view(),'data-icing').find(el=>el.props['data-icing']===i).props;
+            assert.deepEqual([mark.x1,mark.y1,mark.x2,mark.y2],[...target.a,...target.b]);
+          }else{
+            const mark=marks(view(),'data-chip').find(el=>el.props['data-chip']===i-n).props;
+            assert.deepEqual([mark.cx,mark.cy],target.a);
+          }
+        }
+      }
+      assert.equal(marks(view(),'data-cookie')[0].props['data-cookie'],'done');
+      assert.equal(marks(view(),'data-chip').length,n);
+      assert.equal(marks(view(),'data-icing').length,n);
+      action('はじめから')();
+      assert.ok(buttons().every(el=>!el.props['aria-pressed']));
+      action('もんだいに もどる')({currentTarget:{closest:()=>null}});
+      assert.deepEqual(app.state.session,before);
+      assert.equal(app.state.screen,'quiz');
+      action('うごかしてみる')();
+      assert.equal(buttons().length,2*n);
+      assert.equal(marks(view(),'data-cookie').length,0);
     }
   });
 

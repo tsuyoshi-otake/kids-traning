@@ -35,7 +35,10 @@ internal static partial class LearningMarkupPatcher
       done(false);
       this.stopDrillSpeech();
     },30000);
-    if(!this.drillSpeak(text,done,true))done(false);
+    // For game dialogue use the web question reader's check for a silent,
+    // immediate end event without a preceding start.
+    const checkStart=!!this.state.learningTool?.game;
+    if(!this.drillSpeak(text,done,true,false,checkStart))done(false);
   }
   isEnglishChoice(value){
     return /[a-z]/i.test(value)&&!/[^ -~’‘–—]/.test(value);
@@ -62,6 +65,16 @@ internal static partial class LearningMarkupPatcher
     if(!this.state.muted&&!this.state.englishReadError&&this.englishSpeechAvailable()&&(q.speakChoices||this.englishReading(q)))
       return '補助活動：音声を聞き、声に出してまねしてから答えよう。';
     return '英語のことばを自分の声で読んでみよう。';
+  }
+  englishGameReader(text,current,secondary){
+    // Games are also playable from the unit picker, with no current quiz.
+    // Use the dialogue on the board, never the quiz prompt or its choices.
+    const h=React.createElement,playing=this.state.speakingEnglish===text;
+    if(this.state.muted||!this.englishSpeechAvailable())
+      return h('small',null,secondary?'音声なしで、画面の英文を読んで進めます。':'おとが でないよ。えいごを よんでみよう。');
+    return h('div',null,h('button',{type:'button',onClick:()=>{if(current())this.speakEnglish(text);}},
+        secondary?(playing?'■ 停止':'🔊 英語を聞く'):(playing?'■ とめる':'🔊 えいごを きく')),
+      this.state.englishReadError?h('small',{role:'status'},secondary?' 音声を再生できませんでした。':' おとが でなかったよ。'):null);
   }
   englishQuestionReader(q){
     if(q.topic!=='eigo')return null;

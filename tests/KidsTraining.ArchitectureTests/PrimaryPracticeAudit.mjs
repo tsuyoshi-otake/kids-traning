@@ -171,7 +171,7 @@ export function auditPrimaryPractice(runtime) {
     assert.match(c.primaryReading(kanji,'feedback'),/しごと/);
     assert.equal(c.primaryPromptText({grade:1,topic:'add',prompt:'□ + 3 = 8'}),'しかく たす 3 は 8');
     assert.equal(c.primaryPromptText({grade:2,topic:'frac',prompt:'1/3'}),'3ぶんの1');
-    assert.equal(c.primaryPromptText({grade:3,topic:'measure',prompt:'2m は 何cm？'}),'2メートル は なんセンチメートル？');
+    assert.equal(c.primaryPromptText({grade:3,topic:'measure',prompt:'2m は 何cm？'}),'プレゼントの リボン 2メートルは なんセンチメートル？');
     assert.equal(c.primaryPromptText({grade:4,topic:'add',prompt:'1+1'}),'');
     const q=c.genFor('japanese.g3.dokkai',c.curP(),1);
     q.sessionRole='mixed';
