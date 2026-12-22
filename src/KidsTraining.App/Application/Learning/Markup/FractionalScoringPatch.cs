@@ -106,7 +106,18 @@ checkNumeric(val){if(this._answerBusy||this._terminalQuestionToken===this.curren
 """;
 
     private static string BuildFractionalChoiceSubmitScript() => """
-submit(ans){this.stopEnglishSpeech();if(this._answerBusy||this._terminalQuestionToken===this.currentQuestionToken())return;this._answerBusy=true;const q=this.cur(),correct=String(ans)===String(q.answer);if(correct){this._answerBusy=false;this.finishScoredQuestion(q,this.state.choiceMiss||0,{userAnswer:ans});return;}const miss=(this.state.choiceMiss||0)+1;if(miss>=3){this._answerBusy=false;this.exhaustQuestion(ans);return;}this.sfx('wrong');this.setState({choiceMiss:miss,firstReason:this.firstMissReason(q,ans),combo:0,retryHint:this.choiceRetryHint(q,ans,miss)},()=>{this._answerBusy=false;});}
+submit(ans){
+    this.stopEnglishSpeech();
+    if(this._answerBusy||this._terminalQuestionToken===this.currentQuestionToken())return;
+    this._answerBusy=true;
+    const q=this.cur(),correct=String(ans)===String(q.answer);
+    this.timeFirstChoice(q);
+    if(correct){this._answerBusy=false;this.finishScoredQuestion(q,this.state.choiceMiss||0,{userAnswer:ans});return;}
+    const miss=(this.state.choiceMiss||0)+1;
+    if(miss>=3){this._answerBusy=false;this.exhaustQuestion(ans);return;}
+    this.sfx('wrong');
+    this.setState({choiceMiss:miss,firstReason:this.firstMissReason(q,ans),combo:0,retryHint:this.choiceRetryHint(q,ans,miss)},()=>{this._answerBusy=false;});
+  }
 """;
 
     private static string BuildFractionalNextScript() => """

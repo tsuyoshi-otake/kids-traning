@@ -45,6 +45,8 @@ export function auditParentAnalysis(app) {
   };
   try {
     Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
+    auditChoiceTiming(app.constructor);
+    values.delete(probe.learningHistoryKey());
     probe.state.settings = probe.defaultSettings();
     probe.state.muted = true;
     const learner = probe.ensureLearningProfile({ name: 'テスト', grade: 12, mastery: {} });
@@ -84,10 +86,86 @@ export function auditParentAnalysis(app) {
     assert.deepEqual(probe.renderVals().parentAnalysis, probe.parentAnalysis(probe.historySnapshot().history));
     probe.clearLearningHistory();
     assert.equal(probe.renderVals().parentAnalysis.rows.length, 0);
+    assert.equal(probe.renderVals().parentAnalysis.weekly.choicePace, '');
   } finally {
     if (descriptor) Object.defineProperty(globalThis, 'localStorage', descriptor);
     else delete globalThis.localStorage;
   }
+}
+
+function auditChoiceTiming(Component) {
+  const app = new Component();
+  app.props = {};
+  app.scheduleAutoAdvance = () => {};
+  const p = app.ensureLearningProfile({name:'テスト', grade:2, stars:0, xp:0, mastery:{}});
+  app.setState({profiles:[p], profileIdx:0, muted:true, screen:'start',
+    settings:{...app.defaultSettings(), schoolGrade:2, preferSchoolGrade:true}});
+  const prior = Array.from({length:4}, (_, i) => ({
+    timestamp:new Date().toISOString(), outcome:i<2?'assisted':'independent',
+    firstChoiceMs:1000, answerMs:5000, mistakes:i<2?1:0,
+    question:{mode:'choices', prompt:String(i), answer:'a', choices:['a','b','c']},
+  }));
+  localStorage.setItem(app.learningHistoryKey(), JSON.stringify(prior));
+  const session = app.buildSession(p, 1);
+  const q = {...app.clockReadingQuestion(9, 30, 'both'), unitId:'math.g2.clock',
+    grade:2, difficulty:2, sessionRole:'mixed'};
+  session.questions[0] = q;
+  app.setState({...app.freshQ(), session, screen:'quiz'});
+  app.setIntroLesson(q, false);
+  assert.ok(!app.renderVals().choiceReminder, 'four questions cannot trigger a reminder');
+  app.restoreAnswerTiming(q, 1100);
+  const right = q.choices.indexOf(q.answer);
+  assert.ok(right >= 0);
+  app.renderVals().choices[(right + 1) % q.choices.length].onClick();
+  assert.equal(app.state.choiceMiss, 1);
+  assert.equal(app.saveLearningCheckpoint(true), true);
+  app.restoreAnswerTiming(null);
+  assert.ok(app.restoreLearningCheckpoint());
+  app.syncAnswerTiming(true, false, 100);
+  app.syncAnswerTiming(false, false, 4100);
+  app.renderVals().choices[right].onClick();
+  app.submit(q.answer);
+  const history = app.historySnapshot().history;
+  assert.equal(history.length, 5);
+  assert.equal(history[4].firstChoiceMs, 1100);
+  assert.equal(history[4].answerMs, 5100);
+  assert.equal(history[4].mistakes, 1);
+  assert.equal(history[4].points, .5);
+  assert.equal(history[4].outcome, 'assisted');
+  assert.match(app.parentAnalysis(history).weekly.choicePace, /5問のうち3問/);
+  assert.ok(!app.renderVals().choiceReminder);
+  assert.ok(app.choiceReminderDue(app.buildSession(p, 2), q), 'carry a final-question signal into the next set');
+  assert.ok(app.saveLearningCheckpoint(true));
+  assert.ok(app.restoreLearningCheckpoint());
+  app.generateSessionQuestion = () => ({...q});
+  app.next();
+  const active = app.state.session;
+  assert.ok(!app.choiceReminderDue({...active, unitPractice:{}}, q));
+  assert.ok(!app.choiceReminderDue({...active, choiceReminderUntil:Date.now()}, q));
+  assert.ok(!app.choiceReminderDue(active, {...q, mode:'num'}));
+  assert.ok(!app.choiceReminderDue(active, {...q, choices:['a','b']}));
+  const before = JSON.stringify(active);
+  assert.match(app.renderVals().choiceReminder, /かんがえてから えらぼう/);
+  assert.equal(JSON.stringify(active), before, 'render must not consume the reminder');
+  app.setIntroLesson(app.cur(), true);
+  assert.ok(!app.renderVals().choiceReminder);
+  app.setIntroLesson(app.cur(), false);
+  app.cur().grade = 10;
+  assert.match(app.renderVals().choiceReminder, /根拠を考えて/);
+  app.cur().grade = 2;
+  app.renderVals().choices[(right + 1) % q.choices.length].onClick();
+  assert.ok(!app.renderVals().choiceReminder);
+  assert.ok(app.renderVals().hasAttemptNotice);
+  assert.ok(app.saveLearningCheckpoint(true));
+  assert.ok(app.restoreLearningCheckpoint());
+  assert.ok(!app.renderVals().choiceReminder);
+  app.renderVals().choices[right].onClick();
+  assert.equal(app.state.session.correct, 1);
+  assert.ok(app.saveLearningCheckpoint(true));
+  assert.ok(app.restoreLearningCheckpoint());
+  app.next();
+  assert.ok(!app.renderVals().choiceReminder, 'do not repeat the reminder in the same set');
+  app.clearLearningCheckpoint();
 }
 
 function auditAnswerTiming(Component) {
@@ -108,6 +186,7 @@ function auditAnswerTiming(Component) {
   app.state.session.idx = 1;
   app.syncAnswerTiming(true, false, 290000);
   assert.equal(app.answerElapsedMs(next, 291000), 1000);
+  assert.equal(app.firstChoiceTime(next), undefined);
   assert.equal(app.answerElapsedMs(q, 291000), undefined);
   app.state.session.unitPractice = true;
   app.syncAnswerTiming(true, false, 292000);
@@ -125,6 +204,7 @@ function auditWeeklyAnalysis(app) {
       outcome, answerMs, diagnosis: 'calculation',
     });
     const latest = entry(5, 'independent', 60000);
+    auditChoicePace(app, latest);
     const prior = entry(4, 'independent', 30000);
     const { weekly } = app.parentAnalysis([
       entry(-3, 'assisted', 60000), entry(-2, 'incorrect', 30000), prior,
@@ -155,6 +235,31 @@ function auditWeeklyAnalysis(app) {
   } finally {
     Date.now = actualNow;
   }
+}
+
+function auditChoicePace(app, latest) {
+  const answer = (prompt, wrong) => ({
+    ...latest, firstChoiceMs:1999, mistakes:wrong ? 1 : 0,
+    outcome:wrong ? 'assisted' : 'independent',
+    question:{mode:'choices', prompt, choices:['a','b','c'], answer:'a'},
+  });
+  const sample = Array.from({length:5}, (_, i) => answer(String(i), i < 3));
+  const pace = events => app.parentAnalysis(events).weekly.choicePace;
+  assert.match(pace(sample), /5問のうち3問.*2秒未満/);
+  assert.equal(pace(sample.slice(0, 4)), '');
+  assert.equal(pace([...sample, answer('new', false)]), '');
+  assert.equal(pace(Array(5).fill(sample[0])), '');
+  assert.equal(pace(sample.map(e => answer(e.question.prompt, false))), '');
+  for (const change of [
+    {firstChoiceMs:2000}, {firstChoiceMs:undefined}, {firstChoiceMs:0}, {answerMs:500},
+    {timestamp:new Date(2026, 0, 4).toISOString()}, {timestamp:new Date(2026, 0, 8).toISOString()},
+    {question:{...sample[0].question, choices:['a','b']}},
+    {question:{...sample[0].question, mode:'num'}}, {outcome:'revealed', mistakes:3},
+  ]) {
+    const events = [answer('older', false), {...sample[0], ...change}, ...sample.slice(1)];
+    assert.equal(pace(events), '', JSON.stringify(change));
+  }
+  assert.match(pace([{...sample[0], outcome:'incorrect', mistakes:3}, ...sample.slice(1)]), /3問/);
 }
 
 function auditParentUnitMastery(Component) {

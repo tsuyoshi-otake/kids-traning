@@ -63,6 +63,12 @@ import { auditQuestionDiagrams } from './QuestionDiagramAudit.mjs';
 import { auditLearningActivities } from './LearningActivityAudit.mjs';
 import { auditMeasureGames } from './MeasureGameAudit.mjs';
 import { auditEverydayGames } from './EverydayGameAudit.mjs';
+import { auditEnglishQuestionGame } from './EnglishQuestionGameAudit.mjs';
+import { auditSecondaryStemQuestionGame } from './SecondaryStemQuestionGameAudit.mjs';
+import { auditUnitRuby } from './UnitRubyAudit.mjs';
+import { auditGradeTwoJapanese } from './GradeTwoJapaneseAudit.mjs';
+import { auditElementaryDifficulty } from './ElementaryDifficultyAudit.mjs';
+import { auditPrimaryInquiryQuestionGame } from './PrimaryInquiryQuestionGameAudit.mjs';
 import { auditClockMotion } from './ClockMotionAudit.mjs';
 import { auditWorkedParts } from './WorkedPartsAudit.mjs';
 import { auditStoryDiagram } from './StoryDiagramAudit.mjs';
@@ -874,10 +880,9 @@ const expectedMinuteWord = (minute) => ([0, 1, 3, 4, 6, 8].includes(minute % 10)
 
 const GOJUON = 'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわん';
 // を is deliberately outside the drill: it shares "o" with お and would make two choices correct.
-const STANDARD_ROMAJI = { し: 'shi', ち: 'chi', つ: 'tsu', ふ: 'fu' };
-const LEGACY_INPUT_ROMAJI = new Set(['si', 'ti', 'tu', 'hu']);
-const romajiKanaSeen = new Set();
-const romajiSpellingsSeen = new Map();
+const syllables = 'a i u e o ka ki ku ke ko sa shi su se so ta chi tsu te to na ni nu ne no ha hi fu he ho ma mi mu me mo ya yu yo ra ri ru re ro wa n'.split(' ');
+const standardRomaji = new Map([...GOJUON].map((kana, i) => [kana, syllables[i]]));
+const romajiStages = new Set();
 
 const COMPARISON_SYMBOLS = new Set(['＞', '＜', '＝']);
 // Grade-1 comparison has exactly three possible answers, so three choices is the whole
@@ -1158,7 +1163,7 @@ const CHECK_G2_WORKBOOK = 'grade 2 generators cover the 2年上 workbook problem
     ['math.g2.kazu', 3, 'make-1000', 240, (q) => q.answer === '1000', '100を 10こ / 999の つぎ'],
     ['math.g2.story', 2, 'story-tens', 300, (q) => Number(q.answer) > 0 && /なん(?:こ|本|まい|さつ)？$/.test(String(q.prompt)), '34本 + 30本'],
     ['math.g2.story', 2, 'story-combine', 300, (q) => { const m = String(q.prompt).match(/^1くみが (\d+)人、2くみが (\d+)人。あわせて 何人？$/); return !!m && Number(q.answer) === Number(m[1]) + Number(m[2]); }, '24人 + 35人'],
-    ['math.g2.story', 2, 'story-group', 300, (q) => { const m = String(q.prompt).match(/^バスに (\d+)人 のっていました。つぎの バスていで (\d+)人と (\d+)人が のりました。ぜんぶで 何人？$/); return !!m && Number(q.answer) === Number(m[1]) + Number(m[2]) + Number(m[3]); }, '10人に 4人と 2人'],
+    ['math.g2.story', 3, 'story-group', 300, (q) => { const m = String(q.prompt).match(/^バスに (\d+)人 のっていました。つぎの バスていで (\d+)人と (\d+)人が のりました。ぜんぶで 何人？$/); return !!m && Number(q.answer) === Number(m[1]) + Number(m[2]) + Number(m[3]); }, '10人に 4人と 2人'],
     ['math.g2.story', 3, 'story-reverse', 300, (q) => q.isTape === true && Array.isArray(q.tapeParts) && Number(q.answer) === q.tapeParts.reduce((s, p) => s + Number(p), 0) && /ぜんぶは なん/.test(String(q.prompt)), 'つかった+のこり=ぜんぶ'],
     ['math.g2.chart', 3, 'chart-total', 600, (q) => q.isChart === true && q.isTable === true && Number(q.answer) === (q.rows || []).reduce((s, r) => s + r.count, 0) * (q.chartScale || 1), '表の 数の 合計'],
     ['math.g2.order', 2, 'paren-add', 200, (q) => { const m = String(q.prompt).match(/^\(?(\d+)\)? \+ \(\)?(\d+)\)? \+ \(\)?(\d+)\)? は？$/) || String(q.prompt).match(/^(\d+) \+ \((\d+) \+ (\d+)\) は？$/) || String(q.prompt).match(/^\((\d+) \+ (\d+)\) \+ (\d+) は？$/); return !!m && Number(q.answer) === Number(m[1]) + Number(m[2]) + Number(m[3]); }, '(4 + 5) + 7'],
@@ -2373,13 +2378,12 @@ for (const unit of UNITS) {
           const romaji = prompt.match(/ローマ字「([a-z]+)」/);
           if (romaji) {
             observe('the romaji drill covers the gojuon in the current standard spelling');
-            romajiKanaSeen.add(answer);
-            if (!romajiSpellingsSeen.has(answer)) romajiSpellingsSeen.set(answer, new Set());
-            romajiSpellingsSeen.get(answer).add(romaji[1]);
-            if (LEGACY_INPUT_ROMAJI.has(romaji[1])) {
+            romajiStages.add(stage);
+            if (grade !== 3 || stage < 3) violated('romaji starts in grade 3 at level 3', prompt, context);
+            if (standardRomaji.get(answer) !== romaji[1]) {
               violated(
                 'the romaji drill uses the current standard spelling',
-                `${romaji[1]} is an input hint, not the primary spelling shown for ${answer}`,
+                `expected ${standardRomaji.get(answer)} for ${answer}, got ${romaji[1]}`,
                 context,
               );
             }
@@ -4370,19 +4374,19 @@ drillStorage.clear();
 
 // --- aggregate checks -------------------------------------------------------------------
 
-const missingKana = [...GOJUON].filter((kana) => !romajiKanaSeen.has(kana));
-if (missingKana.length) {
-  violated('the romaji drill covers the gojuon in the current standard spelling', `the drill never teaches ${missingKana.join('')}`, '');
-}
-for (const [kana, standard] of Object.entries(STANDARD_ROMAJI)) {
-  const spellings = romajiSpellingsSeen.get(kana);
-  if (!spellings) continue;
-  if (!spellings.has(standard)) {
-    violated(
-      'the romaji drill covers the gojuon in the current standard spelling',
-      `${kana} is never spelled the standard way (${standard}); seen ${[...spellings].join('/')}`,
-      '',
-    );
+// Unrelated changes to math draw counts must not decide which kana are tested.
+// Check ordinary availability above and exercise every item via targeted practice.
+const romajiProfile = profileFor(3);
+for (const stage of [3,4,5]) {
+  const check = 'the romaji drill covers the gojuon in the current standard spelling';
+  if (!romajiStages.has(stage)) violated(check, 'no ordinary romaji questions', 'stage ' + stage);
+  for (const [kana, standard] of standardRomaji) {
+    const prompt = 'ローマ字「' + standard + '」は ひらがなで？';
+    const focus = app.practiceCode({topic:'moji', subtype:'romaji', prompt});
+    const q = app.genFor('japanese.g3.moji', romajiProfile, stage, null, focus);
+    if (q.prompt !== prompt || q.answer !== kana) {
+      violated(check, prompt + ' expected ' + kana, 'stage ' + stage + ' / ' + q.prompt + ' → ' + q.answer);
+    }
   }
 }
 
@@ -4406,6 +4410,12 @@ auditLongReading(app.constructor, observe, violated, furiganaCorpus);
 auditReadingSupport(app.constructor, observe, violated);
 auditMeasureGames(app.constructor, observe, violated);
 auditEverydayGames(app.constructor, observe, violated);
+auditEnglishQuestionGame(app.constructor, observe, violated);
+auditSecondaryStemQuestionGame(app.constructor, observe, violated);
+auditUnitRuby(app.constructor, observe, violated);
+auditGradeTwoJapanese(app.constructor, observe, violated);
+auditElementaryDifficulty(app.constructor, observe, violated);
+auditPrimaryInquiryQuestionGame(app.constructor, observe, violated);
 const furiganaCorpusSummary = furiganaCorpus.finish(observe, violated);
 for (const [check, count] of observed) {
   if (count === 0) violated(check, 'the check never saw a matching question, so it protects nothing', '');

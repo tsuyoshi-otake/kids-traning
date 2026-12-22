@@ -14,7 +14,7 @@ internal static partial class LearningMarkupPatcher
     [()=>{let price=this.rand(2,9)*10;if(price===50)price=this.rand(0,1)?40:60;const change=100-price;return mc('100円を もって '+price+'円の ものを かうと、おつりは？',change+'円',[price+'円',(change+10)+'円',Math.max(0,change-10)+'円',(change+20)+'円'],'100−'+price+'='+change+'円。',{kind:'change',paid:100,price});}]
   ];}else{
   // 同じ両替を、枚数・金額・あと何枚の三方向から練習する。千円札では両替後の残金も問う。
-  const exchange=(large,small)=>{
+  const exchange=(large,small,askMissing=true)=>{
     const count=large/small,source=large+'円'+(large===1000?'札':'玉'),piece=small+'円玉';
     const coins=n=>n+'まい',yen=n=>(n*small)+'円';
     const near=(n,format)=>[n-1,n+1,n-2,n+2,n-3,n+3].filter(x=>x>0&&x<=count).map(format);
@@ -25,13 +25,13 @@ internal static partial class LearningMarkupPatcher
         const n=this.rand(2,count),steps=Array.from({length:n},(_,i)=>(i+1)*small);
         return mc(piece+'が '+coins(n)+'。ぜんぶで いくら？',yen(n),near(n,yen),
           small+'円ずつ かぞえると、'+steps.join('、')+'円。',{kind:'total',small,n});
-      },
-      ()=>{
-        const n=this.rand(1,count-1),missing=count-n;
-        return mc(piece+'が '+coins(n)+'。'+large+'円に するには、あと '+piece+'が なんまい？',
-          coins(missing),near(missing,coins),rule+count+' − '+n+' = '+missing+'。あと '+coins(missing)+'。',{kind:'missing',large,small,n});
       }
     ];
+    if(askMissing)questions.push(()=>{
+      const n=this.rand(1,count-1),missing=count-n;
+      return mc(piece+'が '+coins(n)+'。'+large+'円に するには、あと '+piece+'が なんまい？',
+        coins(missing),near(missing,coins),rule+count+' − '+n+' = '+missing+'。あと '+coins(missing)+'。',{kind:'missing',large,small,n});
+    });
     if(large===1000)questions.push(()=>{
       const spent=this.rand(1,count-1),left=count-spent;
       return mc(source+' 1まいを '+piece+'に かえて、'+coins(spent)+' つかいました。のこりは いくら？',
@@ -40,8 +40,8 @@ internal static partial class LearningMarkupPatcher
     return questions;
   };
   buckets=[
-    exchange(100,10),
-    exchange(500,100),
+    exchange(100,10,g!==2),
+    g===2?[...exchange(100,10),...exchange(500,100)]:exchange(500,100),
     [()=>{const hundreds=this.rand(1,4),tens=this.rand(1,9);return coin(Array(hundreds).fill(100).concat(Array(tens).fill(10)));},
     // 2つの ものを かう 代金（120円の ノートと 80円の けしゴム）。
     ()=>priceSum(this.rand(3,9)*10+(Math.random()<.5?100:0),this.rand(2,9)*10)],
@@ -50,12 +50,22 @@ internal static partial class LearningMarkupPatcher
     // 1000円を こえる 代金（650円の 本と 480円の ふでばこ）。
     ()=>priceSum(this.rand(3,8)*100+this.rand(1,9)*10,this.rand(3,7)*100+this.rand(0,9)*10)]
   ];}return this.pickStage(stage,buckets,0);}
-  pickGroups(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'groups'),make=(count,size,prompt,answer,ex)=>({topic:'groups',mode:'choices',isGroups:true,groupCount:count,groupSize:size,prompt:prompt,answer:''+answer,choices:this.pick4(''+answer,[answer+1,answer-1,answer+size,count,size,answer+count,answer+2].filter(v=>v>0&&v!==answer).map(String)),explanation:ex});const buckets=[
-    [()=>{const count=this.rand(2,4),size=this.rand(2,4),total=count*size;return make(count,size,size+'こずつの まとまりが '+count+'つ。ぜんぶで いくつ？',total,size+'こが '+count+'つで '+total+'こ。');}],
-    [()=>{const count=this.rand(2,5),size=this.rand(2,5),total=count*size;return make(count,size,total+'こを '+size+'こずつ かこむと、まとまりは いくつ？',count,size+'こずつで '+count+'まとまり。');}],
-    [()=>{const people=this.rand(2,5),each=this.rand(2,5),total=people*each;return make(people,each,total+'こを '+people+'人に おなじかずずつ わけると、ひとりぶんは？',each,total+'こを '+people+'人に わけると '+each+'こずつ。');}],
-    [()=>{const count=this.rand(2,6),size=this.rand(2,6),total=count*size;return make(count,size,'1さらに '+size+'こずつ、'+count+'さら。ぜんぶで いくつ？',total,size+'こずつが '+count+'つで '+total+'こ。');}],
-    [()=>{const count=this.rand(3,8),size=this.rand(3,8),total=count*size;return make(count,size,size+'人の チームが '+count+'チーム。みんなで 何人？',total,size+'人が '+count+'チームで '+total+'人。');},
+  pickGroups(p){
+    const g=this.effectiveGrade(p),stage=this.topicStage(p,'groups');
+    // Grade 1 pupils can count the dots. Keep the picture and all choices
+    // within ten on entry, then use groups of up to twenty dots in total.
+    const limit=g===1?(stage===1?10:20):Infinity;
+    const make=(count,size,prompt,answer,ex)=>{
+      const near=[answer+1,answer-1,answer+size,count,size,answer+count,answer+2,answer-2,answer-3];
+      return {topic:'groups',mode:'choices',isGroups:true,groupCount:count,groupSize:size,prompt,
+        answer:String(answer),choices:this.pick4(String(answer),near.filter(v=>v>0&&v!==answer&&v<=limit).map(String)),explanation:ex};
+    };
+    const buckets=[
+    [()=>{const count=this.rand(2,4),size=this.rand(2,Math.min(4,Math.floor(limit/count))),total=count*size;return make(count,size,size+'こずつの まとまりが '+count+'つ。ぜんぶで いくつ？',total,size+'こが '+count+'つで '+total+'こ。');}],
+    [()=>{const count=this.rand(2,g===1?4:5),size=this.rand(2,g===1?3:5),total=count*size;return make(count,size,total+'こを '+size+'こずつ かこむと、まとまりは いくつ？',count,size+'こずつで '+count+'まとまり。');}],
+    [()=>{const max=g===1?4:5,people=this.rand(2,max),each=this.rand(2,max),total=people*each;return make(people,each,total+'こを '+people+'人に おなじかずずつ わけると、ひとりぶんは？',each,total+'こを '+people+'人に わけると '+each+'こずつ。');}],
+    [()=>{const count=this.rand(2,g===1?4:6),size=this.rand(2,g===1?5:6),total=count*size;return make(count,size,'1さらに '+size+'こずつ、'+count+'さら。ぜんぶで いくつ？',total,size+'こずつが '+count+'つで '+total+'こ。');}],
+    [()=>{const count=this.rand(3,g===1?5:8),size=this.rand(3,g===1?Math.floor(20/count):8),total=count*size;return make(count,size,size+'人の チームが '+count+'チーム。みんなで 何人？',total,size+'人が '+count+'チームで '+total+'人。');},
     // ばい: 4cmの 3ばいの 長さ、12cmは 4cmの 何ばい（ばいは 2年から）。
     ...(g<2?[]:[()=>{const size=this.rand(2,6),count=this.rand(2,5),total=size*count,ask=Math.random()<.5,answer=ask?total+'cm':count+'ばい';return{topic:'groups',mode:'choices',subtype:'times-of',visual:{size,count,findLength:ask},prompt:ask?size+'cmの テープの '+count+'ばいの 長さは？':total+'cmの テープは、'+size+'cmの テープの 何ばい？',answer:answer,choices:this.pick4(answer,ask?[total+size,total-size,size+count,total+1].filter(v=>v>0&&v!==total).map(v=>v+'cm'):[count+1,count-1,size,total].filter(v=>v>0&&v!==count).map(v=>v+'ばい')),explanation:ask?size+'cmの '+count+'つ分が '+count+'ばい。'+Array(count).fill(size).join('+')+'='+total+'cm。':total+'cmは '+size+'cmの '+count+'つ分。だから '+count+'ばい。'};}])]
   ];return this.pickStage(stage,buckets,0);}

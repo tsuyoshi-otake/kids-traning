@@ -351,7 +351,7 @@ export function auditQuestionDiagrams(app) {
     assert.equal(capacity.size, 0);
     // A seeded draw can miss a pair. Exercise the entire 5 × 7 input space,
     // including a checkpoint saved before ruler endpoints were stored.
-    for (let start = 1; start <= 5; start++) for (let n = 3; n <= 9; n++) {
+    for (let start = 0; start <= 5; start++) for (let n = 3; n <= 9; n++) {
       const end = start + n, prompt = 'ものさしの ' + start + 'cmから ' + end + 'cmまで、長さは 何cm？';
       const q = { topic: 'measure', subtype: 'ruler-span', prompt, answer: n + 'cm', visual: { start, end } };
       const quiz = app.problemDiagram(q, false);
@@ -359,7 +359,7 @@ export function auditQuestionDiagrams(app) {
       verifyRuler(q, quiz, app.workedDiagram(q));
       rulerPairs.add(prompt);
     }
-    assert.equal(rulerPairs.size, 35);
+    assert.equal(rulerPairs.size, 42);
     const multiplicationFacts = verifyMultiplication(app);
     const readingScenes = verifyReadingScenes(app, fixedScenes, feelingScenes);
     const historyScenes = auditHistoryScenes(app, social);

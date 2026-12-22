@@ -9,7 +9,8 @@ internal static partial class LearningMarkupPatcher
     const {full,inside,cups}=q.visual||{};
     if(q.subtype==='capacity-fill'){
       if(!Number.isInteger(full)||full<1||full>3||!Number.isInteger(inside)||inside<1||inside>=full*10)return null;
-      return {base:inside,goal:full*10,task:inside+'dLに たして '+full+'Lに しよう。'};
+      return {base:inside,goal:full*10,container:q.prompt?.includes('はこ')?'はこ':null,
+        task:inside+'dLに たして '+full+'Lに しよう。'};
     }
     if(q.subtype==='dl-cups')return Number.isInteger(cups)&&cups>=11&&cups<=29?
       {base:0,goal:cups,task:'1dLの コップ '+cups+'はいぶんを くもう。'}:null;
@@ -36,7 +37,8 @@ internal static partial class LearningMarkupPatcher
     const actions=[{label:'＋ 1dL',step:step+1,disabled:level>plan.goal}];
     if(plan.goal>10)actions.push({label:'＋ 1L',step:step+10,disabled:level>90||level>=plan.goal});
     actions.push({label:'− 1dL',step:step-1,disabled:step===0});
-    return {title:'えんそくの みずくみ',launcher:'みずくみゲーム',guide,actions,water:plan,
+    const title=plan.container?'はこに みずを いれよう':q.subtype==='dl-cups'?'ますで はかろう':'えんそくの みずくみ';
+    return {title,launcher:'みずくみゲーム',guide,actions,water:plan,
       visual:this.waterDrawing(plan,step)};
   }
   waterDrawing(plan,step,motion){
@@ -53,7 +55,7 @@ internal static partial class LearningMarkupPatcher
     const status=exact?'ぴったり！':over?'おおいよ':'まだ はいるよ。';
     const poured=step+'dL'+(plan.ml?'（'+step*100+'mL）':'');
     const total=amount+'dL',desc='くんだ みずは '+poured+'。ぜんぶで '+total+'。'+(step?status:'');
-    const bottles=Array.from({length:packed},(_,i)=>
+    const bottles=Array.from({length:plan.container?0:packed},(_,i)=>
       h('g',{key:'bottle'+i,'data-packed-litre':i+1,transform:'translate('+(298+i%5*31)+' '+(126+Math.floor(i/5)*52)+')'},
         rect(-7,0,14,8,2,'#ff925b',ink),rect(-11,7,22,36,6,'#53c6ed',ink),
         rect(-8,11,4,22,2,'#b8efff'),path('M-10 23H10','none','#fff',5)));
@@ -73,7 +75,10 @@ internal static partial class LearningMarkupPatcher
       path('M66 70Q65 55 81 55Q92 32 110 54Q128 53 130 70Z','#fff'),
       rect(191,10,248,65,19,'#fff'),
       text(315,34,'くんだ みず',17,blue),text(315,62,poured,plan.ml?20:25,shade),
-      text(359,107,packed?'1L × '+packed:'すいとう',19),...bottles,
+      text(359,107,plan.container||(packed?'1L × '+packed:'すいとう'),19),...bottles,
+      plan.container?h('g',null,rect(305,124,108,96,4,'#fff',ink),
+        rect(307,218-92*Math.min(1,level/plan.goal),104,92*Math.min(1,level/plan.goal),2,'#74d3f2'),
+        text(359,180,plan.goal/10+'L',20,ink)):
       !packed?h('g',null,rect(340,124,36,13,4,'#ff9d6e',ink),
         rect(330,137,56,87,12,'#ffffff99',ink),rect(334,166,48,29,6,'#fff'),text(358,187,'1L',20,blue)):null,
       h('ellipse',{cx:188,cy:245,rx:64,ry:7,fill:'#67baa3'}),

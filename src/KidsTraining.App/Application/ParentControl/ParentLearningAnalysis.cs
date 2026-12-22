@@ -119,7 +119,10 @@ internal static class ParentLearningAnalysis
     const plan=current.alone<current.total?'週の前半に例題を1問、後半に似た問題を自力で1問。':'';
     const activity=next?next.reason+'。'+plan+next.action:'まずは通常学習に取り組み、最初に迷った問題を一緒に確認しましょう。';
     const note='月曜始まりで今週は今日まで。通常学習の解答画面で計測し、例題・画面を離れた時間・操作が途切れて2分を超えた分は除きます。古い記録などの未計測分は時間に含めません。';
-    const weekly={weeks,comparison,activity,note};
+    const pace=this.choicePace(input,now);
+    const choicePace=pace?'今週の選択問題（3択以上）で、計測できた直近の異なる5問のうち'+pace.misses+
+      '問は、2秒未満で最初の答えを選び、まちがえました。押し間違いもあり、時間だけでは理由はわかりません。「どこを見て選んだの？」と、1問だけ一緒に振り返ってみましょう。':'';
+    const weekly={weeks,comparison,activity,note,choicePace};
     if(!overall.total)return {weekly,headline:'まだ通常学習の記録がありません。',detail:'問題に答えると、学年ごとの結果がここに表示されます。',rows:[]};
     const rows=[];
     for(const grade of gradeLabels.map((_,index)=>index+1).concat(0)){

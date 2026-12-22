@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) :
   tree?.type ? [tree, ...nodes(tree.children)] : [];
 const marked = (tree, attr) => nodes(tree).filter(el => attr in el.props);
-const button = (tree, label) => nodes(tree).find(el => el.type === 'button' && el.children.includes(label));
+const baseText = tree => Array.isArray(tree) ? tree.map(baseText).join('') :
+  tree?.type === 'rt' ? '' : tree?.type ? baseText(tree.children) : String(tree ?? '');
+const button = (tree, label) => nodes(tree).find(el => el.type === 'button' && baseText(el) === label);
 
 export function auditMeasureGames(Component, observe, violated) {
   const check = (name, run) => {
@@ -89,6 +91,23 @@ export function auditMeasureGames(Component, observe, violated) {
       }
     }
   });
+  check('stories retain the original object, measurements and target notation',app=>{
+    const start=(q,step)=>app.learningActivity({topic:'measure',grade:2,...q},step);
+    const tape={subtype:'length-story',prompt:'長さ 13cm の テープから 10cm9mm 切りとると、のこりは 何cm何mm？',
+      visual:{whole:'13cm',first:'10cm9mm'}};
+    assert.match(start(tape,21).guide,/21mm ＝ 2cm1mm/);
+    assert.match(start(tape,0).title,/テープ/);
+    assert.doesNotMatch(JSON.stringify(start(tape,21)),/リボン/);
+    const cord={subtype:'length-compare-mm',visual:{cm:7,mm:2}};
+    assert.match(start(cord,8).title,/ひも/);
+    assert.match(start(cord,8).guide,/8mm/);
+    const box={subtype:'capacity-fill',prompt:'3L はいる はこに 水が 5dL。いっぱいに するには あと 何dL？',
+      visual:{full:3,inside:5}};
+    assert.match(start(box,25).title,/はこ/);
+    assert.equal(start(box,25).visual.props['data-fill'],'exact');
+    assert.equal(marked(start(box,25).visual,'data-packed-litre').length,0);
+    assert.doesNotMatch(JSON.stringify(start(box,0)),/すいとう/);
+  });
   check('measured lengths, weights and return journeys hit their targets', app => {
     const task = (q,n)=>app.learningActivity({topic:'measure',grade:3,...q},n);
     const ribbon = {subtype:'ruler-span',visual:{start:3,end:11}};
@@ -115,6 +134,7 @@ export function auditMeasureGames(Component, observe, violated) {
     button(games(),'みずくみゲーム').props.onClick();
     const q=app.state.learningTool.question;
     const add=button(games(),'＋ 1dL');
+    assert.ok(nodes(add).some(n=>n.type==='rt'&&baseText(n.children)==='デシリットル'));
     add.props.onClick();
     add.props.onClick();
     assert.equal(app.state.learningTool.step,1);
@@ -133,6 +153,7 @@ export function auditMeasureGames(Component, observe, violated) {
     for(let i=0;i<7;i++)button(view(),'＋ 1dL').props.onClick();
     assert.equal(app.state.learningTool.step,7);
     const stale=button(view(),'＋ 1dL');
+    assert.ok(nodes(stale).some(n=>n.type==='rt'&&baseText(n.children)==='デシリットル'));
     button(view(),'もんだいに もどる').props.onClick(close);
     stale.props.onClick();
     assert.equal(app.state.learningTool,null);

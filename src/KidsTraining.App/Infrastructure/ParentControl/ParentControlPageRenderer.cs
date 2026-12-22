@@ -1,4 +1,5 @@
 using System.Net;
+using KidsTraining.App.Application.Learning;
 using KidsTraining.App.Application.ParentControl;
 using KidsTraining.App.Domain.ParentControl;
 
@@ -221,7 +222,7 @@ internal static class ParentControlPageRenderer
     const analysisButton = document.getElementById('showAnalysis');
     const analysisPanel = document.getElementById('analysisPanel');
     const analysisResults = document.getElementById('analysisResults');
-    const historySummary = { {{ParentLearningAnalysis.Method}} };
+    const historySummary = { {{ChoicePace.Eligible}}, {{ChoicePace.Method}}, {{ParentLearningAnalysis.Method}} };
     let analysisRevision = 0;
     const resetHistoryButton = document.getElementById('resetHistory');
     const resetFullButton = document.getElementById('resetFull');
@@ -412,6 +413,10 @@ internal static class ParentControlPageRenderer
       }
       append(analysisResults, 'strong', weekly.comparison);
       append(analysisResults, 'p', weekly.note);
+      if (weekly.choicePace) {
+        append(analysisResults, 'h3', '答えを選ぶペース');
+        append(analysisResults, 'p', weekly.choicePace);
+      }
       const next = document.createElement('article');
       next.className = 'next';
       append(next, 'h3', '来週のおすすめ');

@@ -41,6 +41,8 @@ internal static partial class LearningMarkupPatcher
     const plan=this.ribbonPlan(q);
     if(!plan)return null;
     const {start,end,unit,join,compare}=plan,span=end-start;
+    const tape=q.subtype==='length-story'||q.subtype==='length-to-meter';
+    const item=compare?'ひもの さ':tape?'テープ':'リボン';
     // Keep the slider evenly spaced. On long, fine-grained orders, lay
     // out whole hundreds first so even the last millimetre is reachable.
     const stride=span>100&&span%10===0?10:1;
@@ -53,13 +55,22 @@ internal static partial class LearningMarkupPatcher
     const extent=start+laid+max*stride,x=n=>24+312*n/extent;
     const status=exact?'ぴったり！':tip<end?'みじかい':'ながい';
     const color=exact?teal:orange;
-    box(16,17,37,28,'#ffcf62','#aa5b32',4);
-    box(13,13,43,10,'#ffe693','#aa5b32',3);
-    if(exact){
-      box(30,13,9,32,'#ee557b','#b42f59',1);
-      put('path',{d:'M34 14C8 16 22 -10 34 14C46 -10 60 16 34 14Z',fill:'#ff91ac',stroke:'#b42f59',strokeWidth:2});
+    if(compare){
+      line(12,21,56,21,'#d34058',6);
+      line(12,35,39,35,'#357ec3',6);
+    }else if(tape){
+      put('circle',{cx:32,cy:27,r:15,stroke:'#3979bf',strokeWidth:8,fill:'white'});
+      line(32,42,60,42,'#3979bf',7);
+    }else{
+      box(16,17,37,28,'#ffcf62','#aa5b32',4);
+      box(13,13,43,10,'#ffe693','#aa5b32',3);
+      if(exact){
+        box(30,13,9,32,'#ee557b','#b42f59',1);
+        put('path',{d:'M34 14C8 16 22 -10 34 14C46 -10 60 16 34 14Z',fill:'#ff91ac',stroke:'#b42f59',strokeWidth:2});
+      }
     }
-    label(145,35,'リボン '+length+unit,teal,21);
+    label(104,35,item,teal,17);
+    this.measureLabel(label,188,35,length+unit,teal,20);
     box(237,9,114,36,exact?'#c6f4dc':'#fff0d6',color,18);
     label(294,34,status,color,19);
     const band=(from,to,y,fill)=>put('rect',{x:x(from),y,width:x(to)-x(from),height:16,fill});
@@ -86,15 +97,19 @@ internal static partial class LearningMarkupPatcher
       line(x(i),141,x(i),big?163:155,ink,big?2:1);
       if(big)label(x(i),182,String(i),ink,14);
     }
-    label(180,213,'1めもり '+tick+unit,blue,18);
-    const guide=exact?'ぴったり！ プレゼントに リボンを むすべたよ。':
+    label(150,220,'1めもり',blue,18);
+    this.measureLabel(label,220,220,tick+unit,blue,18);
+    const grouped=unit==='mm'&&length>=10?Math.floor(length/10)+'cm'+(length%10?length%10+'mm':''):
+      unit==='cm'&&length>=100?Math.floor(length/100)+'m'+(length%100?length%100+'cm':''):'';
+    const guide=exact?'ぴったり！ '+length+unit+(grouped?' ＝ '+grouped:'')+' だよ。':
       tip>end?'ながすぎたね。すこし もどそう。':laid&&step===0?laid+unit+'まで はかったよ。つづきを のばそう。':plan.guide;
     const actions=[{label:'− '+stride+unit,step:step-1,disabled:step===0},
       {label:'＋ '+stride+unit,step:step+1,disabled:step===max}];
     if(max>=10)actions.push({label:'＋ '+(stride*10)+unit,step:step+10,disabled:step+10>max});
-    const description=plan.guide+' リボンは '+length+unit+'。'+status;
-    return {title:'プレゼントの リボンやさん',launcher:'ものさしゲーム',guide,
-      visual:draw(220,description),actions,slider:{max,label:'リボンの ながさ'}};
+    const description=plan.guide+' '+item+'は '+length+unit+'。'+status;
+    const title=compare?'ひもの ながさを くらべよう':tape?'テープを はかろう':'プレゼントの リボンやさん';
+    return {title,launcher:'ものさしゲーム',guide,
+      visual:draw(230,description),actions,slider:{max,label:compare?item:item+'の ながさ'}};
   }
 """;
 }

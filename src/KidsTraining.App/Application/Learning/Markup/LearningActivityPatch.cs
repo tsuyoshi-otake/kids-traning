@@ -6,6 +6,9 @@ internal static partial class LearningMarkupPatcher
     {
         var scripts = string.Join("\n", LearningActivityScript, NumberActivityScript, ClockMotionScript, TimeUnitGameScript, ShapeActivityScript, CookieGameScript,
             WaterActivityScript, WaterPourScript, LengthActivityScript, MassActivityScript, WalkActivityScript, UnitMatchActivityScript,
+            QuestionGameScript, PrimaryLanguageQuestionGameScript, EvidenceQuestionGameScript, MarketQuestionGameScript,
+            EnglishQuestionGameScript, SecondaryStemQuestionGameScript, SecondaryScienceQuestionGameScript,
+            PrimaryInquiryQuestionGameScript, PrimarySocialQuestionGameScript,
             EverydayGameScript, DeliveryGameScript, ShopGameScript, InvitationGameScript, LightGameScript, CarGameScript, PlaygroundGameScript,
             TownWalkGameScript, BakeryGameScript, ProduceGameScript, ReuseGameScript, TownBudgetGameScript,
             PicnicGameScript, BalloonGameScript, ClubGameScript, PostcardGameScript,
@@ -58,12 +61,13 @@ internal static partial class LearningMarkupPatcher
     const e=React.createElement,active=this.state.learningTool;
     const opened=active?.question===q,step=opened?active.step:0;
     // Typing an answer re-renders the quiz. Reuse the preview until the question changes.
-    if(this._learningIntro?.question!==q){
-      const initial=q.sampleGame?null:this.learningActivity(q,0);
+    if(this._learningIntro?.question!==q||this._learningIntro.picker!==picker){
+      const sample=picker&&q.sampleGame;
+      const initial=sample?null:this.learningActivity(q,0);
       const game=q.topic==='shape'&&initial?.targets?
         {name:'クッキーゲーム',play:n=>this.cookieGame(q,initial.targets,n)}:
-        this.everydayGames(q.unitId).find(item=>q.sampleGame?item.name===q.sampleGame:item.matches(q));
-      this._learningIntro={question:q,initial,game};
+        picker?this.everydayGames(q.unitId).find(item=>item.name===sample):this.questionGame(q);
+      this._learningIntro={question:q,picker,initial,game};
     }
     const {initial,game}=this._learningIntro;
     const playing=opened&&!!active.game;
@@ -95,7 +99,7 @@ internal static partial class LearningMarkupPatcher
       if(dialog?.open)dialog.close();
       this.setState({learningTool:null});
     };
-    const caption=text=>q.grade<=3&&/[一-龯]/.test(text)?e('span',null,this.withFurigana(text)):text;
+    const caption=text=>q.grade<=3&&/[一-龯]/.test(text)?e('span',null,this.withFurigana(text)):this.withUnitReadings(text);
     const button=(name,props)=>e('button',{type:'button',...props},caption(name));
     const choices=model.actions.map((action,index)=>button(action.label,{key:index,
       disabled:!!action.disabled,'aria-pressed':action.selected,lang:model.speech&&this.isEnglishChoice(action.label)?'en':undefined,
@@ -103,7 +107,8 @@ internal static partial class LearningMarkupPatcher
     const slider=model.slider?e('input',{type:'range',min:0,max:model.slider.max,step:1,value:step,
       'aria-label':model.slider.label,onChange:event=>go(Number(event.currentTarget.value))}):null;
     const secondary=playing&&q.grade>=7;
-    const prompt=reading||playing&&!initial?.targets?null:e('div',{className:'kt-tool-prompt'},this.questionRich(q,'prompt',q.prompt));
+    const showPrompt=playing?!picker:!reading;
+    const prompt=showPrompt?e('div',{className:'kt-tool-prompt'},this.promptRich(q)):null;
     const dialog=e('dialog',{className:'kt-tool','aria-labelledby':'kt-tool-title',
       ref:node=>{if(node&&!node.open)node.showModal();},
       onCancel:close,onKeyDown:event=>event.stopPropagation()},
@@ -114,7 +119,7 @@ internal static partial class LearningMarkupPatcher
         e(this.WaterBoard,{app:this,model,step,go}):model.targets?this.polygonBoard(model,go):model.visual),
       model.comparison||null,
       playing&&model.speech?this.englishGameReader(model.speech,current,secondary):null,
-      e('div',{className:'kt-tool-guide',role:'status','aria-atomic':true},secondary?model.guide:this.withFurigana(model.guide)),
+      e('div',{className:'kt-tool-guide',role:'status','aria-atomic':true},secondary?this.withUnitReadings(model.guide):this.withFurigana(model.guide)),
       slider,choices.length?e('div',{className:'kt-tool-actions'},...choices):null,
       e('div',{className:'kt-tool-footer'},
         button(secondary?'最初から':'はじめから',{disabled:step===0,onClick:()=>go(0)}),
@@ -203,7 +208,12 @@ internal static partial class LearningMarkupPatcher
   .kt-tool-heading { justify-content: space-between; text-align: left; }
   .kt-tool-heading button { flex: 0 0 46px; width: 46px; padding: 0; background: #fff; font-size: 26px; }
   .kt-tool h2 { margin: 0; color: #085b58; font-size: clamp(20px, 3.4vw, 27px); line-height: 1.35; }
-  .kt-tool-prompt { line-height: 1.7; text-wrap: balance; margin-top: 6px; }
+  .kt-tool-prompt { line-height: 1.7; text-wrap: balance; margin-top: 6px; white-space: pre-line; overflow-wrap: anywhere; }
+  .kt-game-cards { padding: 8px; display: grid; gap: 8px; line-height: 1.65; overflow-wrap: anywhere; }
+  .kt-game-cards > strong { color: #155b63; }
+  .kt-game-card { background: white; color: #193b5b; border-radius: 12px; padding: 6px 10px; white-space: pre-line; }
+  .kt-game-card mark { color: #573609; background: #ffe499; padding: 2px; border-radius: 4px; }
+  .kt-tool-actions button { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
   .kt-tool-board { margin: 10px 0; background: #edf7f8; border-radius: 18px; padding: 5px; }
   .kt-tool-board:has(.kt-pour){position:relative;overflow:hidden;background:#ddf5ff;}
   .kt-tool button.kt-pour{position:absolute;left:2%;bottom:5%;width:26%;padding:4px 0;background:#13638f;

@@ -2,8 +2,8 @@ namespace KidsTraining.App.Application.Learning.Markup;
 
 internal static partial class LearningMarkupPatcher
 {
-    // One catalogue drives the unit picker and the optional companion to a
-    // question. Only the matcher sees the question. Play uses a separate task.
+    // Free play owns its scenarios. A match only enables a question-bound
+    // activity in a quiz, never the catalogue's free-play task.
     private const string EverydayGameScript = """
   everydayGames(unitId){
     const game=(name,play,...skills)=>({name,play,matches:q=>skills.includes(q.skill||q.subtype)});

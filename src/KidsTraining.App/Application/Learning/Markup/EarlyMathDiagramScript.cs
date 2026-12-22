@@ -109,7 +109,7 @@ internal static partial class LearningMarkupPatcher
           if(active)put('circle',{cx:x(i),cy:110,r:13,fill:orange});
           label(x(i),116,i,active?'white':ink,17);
         }
-        label((left+right)/2,24,unknown('cm'),teal,22);
+        this.measureLabel(label,(left+right)/2,25,unknown('cm'),teal,17);
         box(left,31,right-left,26,teal,teal);
         if(worked){
           for(let i=start;i<end;i++){
@@ -126,8 +126,8 @@ internal static partial class LearningMarkupPatcher
       }
       case 'length-compare-mm':{
         const {cm,mm}=v,step=234/((cm+1)*10),end=342-(10-mm)*step;
-        label(49,32,(cm+1)+'cm',orange);
-        label(49,72,cm+'cm'+mm+'mm',blue,19);
+        this.measureLabel(label,52,32,(cm+1)+'cm',orange);
+        this.measureLabel(label,52,72,cm+'cm'+mm+'mm',blue,16);
         line(108,25,342,25,'#cb4728',12);
         line(108,65,end,65,blue,12);
         line(108,13,108,78);
@@ -135,22 +135,22 @@ internal static partial class LearningMarkupPatcher
         line(342,18,342,94,orange);
         line(end,91,342,91,teal,5);
         line((end+342)/2,91,278,113,teal);
-        label(227,121,unknown('mm'),teal);
+        this.measureLabel(label,227,121,unknown('mm'),teal);
         return draw(132,'ひだりを そろえた あかい ひも '+(cm+1)+'cmと あおい ひも '+cm+'cm'+mm+'mm。さは '+unknown('mm'));
       }
       case 'length-to-meter':case 'length-story':case 'distance-left':case 'mass-net':case 'mass-room':{
         const {whole,first,second,fraction}=v;
         if(typeof first!=='string'||!(fraction>0&&fraction<1))return null;
         const split=16+328*fraction,total=whole||unknown(''),rest=second||unknown(v.unit||'');
-        label(180,23,total,whole?ink:teal);
+        this.measureLabel(label,180,27,total,whole?ink:teal,18);
         put('path',{d:'M16 46 V35 H344 V46',stroke:ink,strokeWidth:2,fill:'none'});
         box(16,52,split-16,26,'#ffdb98');
         box(split,52,344-split,26,'#aae8dc');
         line((16+split)/2,78,90,99,orange);
         line((344+split)/2,78,270,99,teal);
-        label(90,123,first,orange,first.length>10?17:21);
-        label(270,123,rest,teal);
-        return draw(134,'ぜんぶで '+total+'。ひだりが '+first+'、みぎが '+rest+'。');
+        this.measureLabel(label,90,130,first,orange,first.length>10?17:19);
+        this.measureLabel(label,270,130,rest,teal);
+        return draw(140,'ぜんぶで '+total+'。ひだりが '+first+'、みぎが '+rest+'。');
       }
       case 'distance-return':{
         for(const dir of [1,-1]){

@@ -213,6 +213,12 @@ internal static partial class LearningMarkupPatcher
     font-size: clamp(30px, 3.5vw, 48px) !important;
   }
 
+  .kt-choice-instruction:has(+ .kt-choice-reminder) { display:none; }
+  .kt-choice-reminder {
+    max-width:100%; box-sizing:border-box; padding:6px 14px; border-radius:14px;
+    background:#e7f5ee; color:#15543e; font-size:clamp(16px,2vw,21px);
+    font-weight:800; line-height:1.45; text-align:center; text-wrap:balance;
+  }
   .kt-choice-grid {
     width: min(var(--kt-choice-max), 100%) !important;
     max-width: none !important;
@@ -1241,7 +1247,7 @@ internal static partial class LearningMarkupPatcher
       & > .kt-calibration-prompt { text-align: start !important; }
       & > :is(.kt-shape-visual, .kt-placement-figure) { grid-area: 1 / 2; align-self: end; justify-self: center; }
       & > .kt-shape-visual > div { width: min(100%, 42vh, 386px); }
-      & > :is(.kt-choice-instruction, .kt-placement-figure + div) { grid-area: 2 / 2; text-align: center; }
+      & > :is(.kt-choice-instruction, .kt-choice-reminder, .kt-placement-figure + div) { grid-area: 2 / 2; text-align: center; }
       & > .kt-choice-grid { grid-area: 3 / 2; align-self: start; }
       & .kt-choice-button { font-size: clamp(16px, 2.3vh, 21px) !important; padding: 6px 10px !important; }
     }

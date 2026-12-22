@@ -1716,6 +1716,7 @@ internal static class Program
         Assert(page.Contains("id=\"exportPassword\"", StringComparison.Ordinal) && page.Contains("fetch('/api/export'", StringComparison.Ordinal) && page.Contains("kids-training-learning-history.json", StringComparison.Ordinal), "parent page does not expose the protected learning-history JSON export");
         Assert(page.Contains("id=\"showAnalysis\"", StringComparison.Ordinal) &&
             page.Contains("parentAnalysis(history)", StringComparison.Ordinal) &&
+            page.Contains("append(analysisResults, 'p', weekly.choicePace)", StringComparison.Ordinal) &&
             page.Contains("renderAnalysis(historySummary.parentAnalysis(snapshot.history))", StringComparison.Ordinal),
             "the PIN-protected LAN page must render the shared parent analysis");
         Assert(page.Contains("min=\"10\" max=\"50\"", StringComparison.Ordinal) && page.Contains("10〜50問", StringComparison.Ordinal), "parent page does not expose the 10-to-50 fixed question range");

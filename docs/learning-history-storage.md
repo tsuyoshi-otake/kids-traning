@@ -24,6 +24,24 @@ missing, invalid, oversized, or inaccessible data return a schema-v1 empty snaps
 modifying the file. A read checks the opened file's length before allocating its contents and
 does not permit concurrent in-place modification while that handle is open.
 
+## First choice timing (答えを選ぶペース)
+
+Normal learning can include an optional `firstChoiceMs` in each history entry. It uses
+the same foreground clock as `answerMs` and survives a pause after an incorrect choice.
+Retries leave it unchanged. Older records without this value remain valid.
+
+Both parent reports and the quiz use `ChoicePace` to check this week's latest five
+distinct measured questions with at least three choices. The report shows a note
+when at least three initial choices were wrong and took less than two seconds each.
+It skips answer reveals and questions with an AI hint before the first choice.
+The next regular question with three or more choices shows a reminder before
+the first selection, at most once per set. A new set checks this week's history
+again. The checkpoint keeps the reminder deadline and whether the question has
+been completed. After an incorrect choice, the retry hint takes priority.
+No reminder appears in unit practice or when multiple profiles share the history.
+The reminder has no effect on scoring or progression.
+See `ParentAnalysisAudit.mjs` for timing, restart and reporting cases.
+
 ## Publication and failure ownership
 
 Each write stages a unique file beside the destination, closes it, and replaces the destination.

@@ -3,6 +3,10 @@ namespace KidsTraining.App.Application.Learning.Markup;
 internal static partial class LearningMarkupPatcher
 {
     private const string LanguageDiagramScript = """
+  counterSymbol(unit){
+    return {本:'✏️',冊:'📘',枚:'📄',匹:'🐈',台:'🚗',杯:'🥛',個:'🍎',羽:'🐦',
+      足:'👟👟',着:'👕',軒:'🏠',人:'🧑'}[unit];
+  }
   languageDiagram(q,worked){
     const scene=this.readingSceneDiagram(q,worked);
     if(scene)return scene;
@@ -14,8 +18,7 @@ internal static partial class LearningMarkupPatcher
     if(k==='counter'){
       const match=/^([1-3])([本冊枚匹台杯個羽足着軒人])$/.exec(q.readingTarget);
       if(!match)return null;
-      const n=+match[1],unit=match[2],item={本:'✏️',冊:'📘',枚:'📄',匹:'🐈',台:'🚗',杯:'🥛',個:'🍎',羽:'🐦',
-        足:'👟👟',着:'👕',軒:'🏠',人:'🧑'}[unit];
+      const n=+match[1],unit=match[2],item=this.counterSymbol(unit);
       for(let i=0;i<n;i++){
         const x=180+100*(i-(n-1)/2);
         box(x-45,7,90,61,'#fff',blue,12);

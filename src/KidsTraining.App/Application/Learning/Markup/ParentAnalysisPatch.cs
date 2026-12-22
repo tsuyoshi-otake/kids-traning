@@ -29,6 +29,12 @@ internal static partial class LearningMarkupPatcher
         </div>
         <div style="font-size:16px; font-weight:700;">{{ parentAnalysis.weekly.comparison }}</div>
         <div style="font-size:15px; color:#614e38;">{{ parentAnalysis.weekly.note }}</div>
+        <sc-if value="{{ parentAnalysis.weekly.choicePace }}" hint-placeholder-val="{{ false }}">
+          <div style="background:#eff6ff; border-radius:16px; padding:12px 16px; margin-top:12px; font-size:16px;">
+            <b>答えを選ぶペース</b>
+            <div>{{ parentAnalysis.weekly.choicePace }}</div>
+          </div>
+        </sc-if>
         <div style="background:#fff5dd; border-radius:16px; padding:12px 16px; margin:12px 0 18px; font-size:16px;">
           <b>来週のおすすめ</b>
           <div>{{ parentAnalysis.weekly.activity }}</div>

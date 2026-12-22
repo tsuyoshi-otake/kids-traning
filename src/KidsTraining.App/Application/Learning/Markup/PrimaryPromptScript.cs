@@ -62,9 +62,8 @@ internal static partial class LearningMarkupPatcher
   }
   primarySpokenText(q,text){
     if(q.topic==='frac')text=text.replace(/(\d+)\/(\d+)/g,'$2ぶんの$1');
-    const units={mm:'ミリメートル',cm:'センチメートル',km:'キロメートル',m:'メートル',
-      mL:'ミリリットル',dL:'デシリットル',L:'リットル',kg:'キログラム',g:'グラム'};
-    return text.replace(/(\d|何)\s*(mm|cm|km|mL|dL|L|m|kg|g)(?![a-zA-Z])/g,
+    const units=this.measurementUnits();
+    return text.replace(/(\d|何)\s*(mm|cm|km|mL|dL|L|m|kg|mg|g)(?![a-zA-Z])/g,
         (_,n,unit)=>(n==='何'?'なん':n)+units[unit])
       .replace(/（\s*）/g,' かっこ ').replace(/□/g,' しかく ')
       .replace(/\(/g,' かっこ ').replace(/\)/g,' かっことじ ')

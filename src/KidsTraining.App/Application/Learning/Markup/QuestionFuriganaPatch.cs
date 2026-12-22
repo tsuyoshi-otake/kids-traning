@@ -200,6 +200,7 @@ internal static partial class LearningMarkupPatcher
     return this.questionRich(q,'explanation',explanation);
   }
   questionRich(q,field,fallback){
+    if(q?.topic==='measure'&&field==='answer'&&/^[gmL]$/.test(fallback))return this.withUnitReadings(fallback,true);
     if(field==='prompt'&&q&&fallback===q.prompt){
       if(q.longReading)return this.longReadingPrompt(q,false);
       const measure=this.measurePrompt(q);
@@ -221,11 +222,19 @@ internal static partial class LearningMarkupPatcher
     const display=q&&q.display,value=display&&typeof display==='object'&&!Array.isArray(display)?display[field]:(field==='prompt'?display:undefined),assessment=this.assessmentFurigana(q),protectedWords=field==='prompt'&&assessment?[assessment.surface]:[],reading=assessment&&(field==='answer'||field==='explanation')?{...assessment,allowBare:field==='answer'}:null;return typeof value==='string'&&value.trim()?this.withRichText(value,false,protectedWords,reading):this.withFurigana(fallback,false,protectedWords,reading);}
   kanjiTargetChoices(q){return !!q&&q.topic==='kokugo'&&(q.subtype==='kanji-choice'||q.subtype==='kanji-picture');}
   questionChoiceRich(q,index,fallback,skipFurigana){
+    if(q?.topic==='measure'&&!skipFurigana&&/^[gmL]$/.test(fallback))return this.withUnitReadings(fallback,true);
     if(q?.grade>=10)return this.gradeText(q.grade,fallback);
     if(q?.punctuation&&!q.display)return this.punctuationText(fallback);
     const display=q&&q.display,choices=display&&typeof display==='object'&&!Array.isArray(display)?display.choices:undefined,value=Array.isArray(choices)?choices[index]:undefined;return typeof value==='string'&&value.trim()?this.withRichInline(value,skipFurigana):this.withFurigana(fallback,skipFurigana);}
-  withFurigana(value,skip,protectedWords=[],assessmentReading=null){if(value===null||value===undefined)return '';if(skip||Array.isArray(value)||React.isValidElement(value))return value;const text=String(value);if(!/[一-龯々]/.test(text))return this.withLearningNotation(text);const protectedAt=new Map();for(const word of protectedWords){if(!word)continue;for(let at=text.indexOf(word);at>=0;at=text.indexOf(word,at+word.length)){if(!protectedAt.has(at)||protectedAt.get(at).length<word.length)protectedAt.set(at,word);}}const trie=this.furiganaTrie(),out=[],kanji=ch=>!!ch&&/[一-龯々]/.test(ch);let plain='',i=0;const flush=()=>{if(plain){out.push(this.withLearningNotation(plain));plain='';}};
-    while(i<text.length){const protectedWord=protectedAt.get(i);if(protectedWord){plain+=protectedWord;i+=protectedWord.length;continue;}
+  withFurigana(value,skip,protectedWords=[],assessmentReading=null){if(value===null||value===undefined)return '';if(skip||Array.isArray(value)||React.isValidElement(value))return value;const text=String(value);if(!protectedWords.length&&!/[一-龯々]/.test(text))return this.withLearningNotation(text);const protectedAt=new Map();for(const word of protectedWords){if(!word)continue;for(let at=text.indexOf(word);at>=0;at=text.indexOf(word,at+word.length)){if(!protectedAt.has(at)||protectedAt.get(at).length<word.length)protectedAt.set(at,word);}}const trie=this.furiganaTrie(),out=[],kanji=ch=>!!ch&&/[一-龯々]/.test(ch);let plain='',i=0;const flush=()=>{
+      // Preserve the left context of a unit after a separately annotated 何.
+      if(plain){
+        const from=i-plain.length;
+        out.push(this.withLearningNotation(plain,{previous:text.slice(Math.max(0,from-4),from)}));
+        plain='';
+      }
+    };
+    while(i<text.length){const protectedWord=protectedAt.get(i);if(protectedWord){flush();out.push(protectedWord);i+=protectedWord.length;continue;}
       let node=trie,j=i,best=null;while(j<text.length&&node[text[j]]){node=node[text[j]];j++;if(node.$)best=node.$;}
       const counted=this.furiganaNumberAt(text,i);if(counted&&(!best||counted[0].length>=best[0].length))best=counted;
       const assessed=assessmentReading&&assessmentReading.surface&&text.startsWith(assessmentReading.surface,i)&&((assessmentReading.allowBare&&text===assessmentReading.surface)||(text[i-1]==='「'&&text[i+assessmentReading.surface.length]==='」')||(text[i-1]==='『'&&text[i+assessmentReading.surface.length]==='』'));if(assessed)best=[assessmentReading.surface,assessmentReading.reading];

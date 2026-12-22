@@ -294,6 +294,9 @@
             <div style="font-size:54px; font-weight:900; text-align:center; margin-bottom:6px; white-space:nowrap;">{{ prompt }}</div>
             <div style="font-size:20px; color:#9a8662;">こたえを えらんでね</div>
           </sc-if>
+          <sc-if value="{{ choiceReminder }}" hint-placeholder-val="{{ false }}">
+            <div class="kt-choice-reminder" role="status">{{ choiceReminder }}</div>
+          </sc-if>
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:18px; width:660px; max-width:90%;">
             <sc-for list="{{ choices }}" as="c" hint-placeholder-count="4">
               <div onclick="{{ c.onClick }}" style="{{ c.style }}">{{ c.text }}</div>

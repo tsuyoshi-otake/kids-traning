@@ -45,9 +45,9 @@ internal static partial class CurriculumPolicy
         yield return ("social.g4.disaster-culture", Q(3, "同じ祭りの写真で、30年前は木の橋を、今年は石の橋をみこしが渡っている。写真だけでくらべられるのは？", "みこしが通った橋の様子", ["橋を木から石に変えた理由", "橋を作り直したときの費用", "橋を作り直した年と月"], "30年前の木の橋と今年の石の橋を見比べよう。橋の様子は分かるけれど、変えた理由や時期を知るには町の記録などがいるね。", skill: "photo-evidence"));
         yield return ("social.g4.disaster-culture", Q(3, "昔の水害の写真で、家の戸の半分まで水が来ていた。写真から分かることと、さらに調べたいことの組は？", "水の高さは見えるが、何時間続いたかは分からない", ["何時間続いたかは分かるが、水の高さは分からない", "雨の量は分かるが、水が引いた時こくは分からない", "水が来た時こくは分かるが、雨の量は分からない"], "家の戸を目じるしにすると、水が半分の高さまで来たと分かるね。何時間続いたかは、水が来た時こくと引いた時こくの記録で調べよう。", skill: "photo-evidence"));
 
-        yield return ("social.g4.local-inquiry", Q(1, "地図で1cmが実際の50m。学校から公園までの道は地図で4cm、公園から池までは3cm。公園を通って池まで歩くと？", "350m", ["150m", "200m", "700m"], "通る道をたすと地図では4＋3＝7cm。1cmが50mなので、50×7＝350mだよ。", skill: "map-distances"));
-        yield return ("social.g4.local-inquiry", Q(1, "地図で1cmが実際の150m。図書館への道は駅前を通ると9cm、川にそって行くと6cm。川ぞいは何m短い？", "450m", ["900m", "1350m", "2250m"], "地図でのちがいは9−6＝3cm。実際には150mの3つ分なので、450m短いね。", skill: "map-distances"));
-        yield return ("social.g4.local-inquiry", Q(1, "家から学校まで実際に600mの道が、地図では3cm。学校から店までの道が同じ地図で2cmなら、実際には何m？", "400m", ["200m", "300m", "900m"], "まず地図の1cmが何mか考えよう。600÷3＝200mだね。2cmなら200×2＝400mになるよ。", skill: "map-distances"));
+        yield return ("social.g4.local-inquiry", Q(3, "地図で1cmが実際の50m。学校から公園までの道は地図で4cm、公園から池までは3cm。公園を通って池まで歩くと？", "350m", ["150m", "200m", "700m"], "通る道をたすと地図では4＋3＝7cm。1cmが50mなので、50×7＝350mだよ。", skill: "map-distances"));
+        yield return ("social.g4.local-inquiry", Q(3, "地図で1cmが実際の150m。図書館への道は駅前を通ると9cm、川にそって行くと6cm。川ぞいは何m短い？", "450m", ["900m", "1350m", "2250m"], "地図でのちがいは9−6＝3cm。実際には150mの3つ分なので、450m短いね。", skill: "map-distances"));
+        yield return ("social.g4.local-inquiry", Q(3, "家から学校まで実際に600mの道が、地図では3cm。学校から店までの道が同じ地図で2cmなら、実際には何m？", "400m", ["200m", "300m", "900m"], "まず地図の1cmが何mか考えよう。600÷3＝200mだね。2cmなら200×2＝400mになるよ。", skill: "map-distances"));
 
         yield return ("english.g4.listen-speak", Q(5, "放送係になったよ。時計の短いはりが3、長いはりが12。英語で今の時こくを伝えるには？", "It's three o'clock.", ["It's twelve o'clock.", "It's two o'clock.", "It's four o'clock."], "長いはりが12を指すとき、短いはりの数字が時こくだよ。3時だから three o'clock と言おう。", skill: "ask-and-tell-time"));
         yield return ("english.g4.listen-speak", Q(5, "外国の友だちと遊んでいて、今の時こくが分からない。時計を持っている友だちにどう聞く？", "What time is it?", ["How old are you?", "How many clocks?", "What color is it?"], "今の時こくは What time is it? とたずねるよ。How old は年、How many は数をたずねる言い方だね。", skill: "ask-and-tell-time"));

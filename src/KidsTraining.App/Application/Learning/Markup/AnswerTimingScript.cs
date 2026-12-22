@@ -42,9 +42,20 @@ internal static partial class LearningMarkupPatcher
     if(visible&&clock.since===null)clock.since=now;
     this.syncAiHint(q,visible,now);
   }
-  restoreAnswerTiming(question,elapsed){
+  restoreAnswerTiming(question,elapsed,firstChoiceMs){
     const valid=Number.isSafeInteger(elapsed)&&elapsed>=0&&elapsed<=86400000;
     this._answerClock=question?{question,elapsed:valid?elapsed:0,since:null,finished:false}:null;
+    if(question&&valid&&Number.isSafeInteger(firstChoiceMs)&&firstChoiceMs>0&&firstChoiceMs<=elapsed){
+      this._answerClock.firstChoiceMs=firstChoiceMs;
+    }
+  }
+  timeFirstChoice(q){
+    if(this.state.choiceMiss||this.state.session?.unitPractice||this.state.usedAiHint)return;
+    const elapsed=this.answerElapsedMs(q);
+    if(elapsed>0)this._answerClock.firstChoiceMs=elapsed;
+  }
+  firstChoiceTime(q){
+    return this._answerClock?.question===q?this._answerClock?.firstChoiceMs:undefined;
   }
   answerElapsedMs(question,now=performance.now()){
     const clock=this._answerClock;

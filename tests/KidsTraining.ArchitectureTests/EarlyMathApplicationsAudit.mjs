@@ -85,6 +85,21 @@ function checkNumbers(q) {
   }
 }
 
+function checkGradeTwoEntry(q, stage) {
+  const kind = q.subtype || q.skill;
+  const direct = ['total','remaining','add-expression','subtract-expression'];
+  const applied = stage === 1 ? ['story-join'] : ['story-tens','story-combine'];
+  assert.ok(direct.includes(kind) || applied.includes(kind), q.prompt);
+  const {a,b,c,subtract} = q.visual;
+  assert.equal(c, undefined, q.prompt);
+  const minus = subtract || kind === 'remaining' || kind === 'subtract-expression';
+  const result = minus ? a-b : a+b;
+  assert.ok(minus ? a%10 >= b%10 : a%10+b%10 < 10, q.prompt);
+  assert.ok([a,b,result].every(n => n > 0 && n <= (stage === 1 ? 20 : 99)), q.prompt);
+  const expected = kind.endsWith('-expression') ? a+(minus?'−':'＋')+b : String(result);
+  assert.equal(q.answer, expected, q.prompt);
+}
+
 function checkStage(app, profile, stage, ready) {
   const grade = profile.grade, id = 'math.g'+grade+'.story';
   const targets = new Map();
@@ -112,6 +127,7 @@ function checkStage(app, profile, stage, ready) {
   }
   for (let i = 0; i < 500; i++) {
     const q = app.genFor(id, profile, stage);
+    if (grade === 2 && stage <= 2) checkGradeTwoEntry(q, stage);
     if (grade === 1) {
       const max = stage <= 2 ? 10 : 20;
       assert.ok(q.prompt.match(/\d+/g).every(n => Number(n) <= max), q.prompt);

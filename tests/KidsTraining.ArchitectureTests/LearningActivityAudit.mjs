@@ -217,7 +217,7 @@ export function auditLearningActivities(Component, observe, violated) {
     for (const grade of [2,3]) {
       const p = profile(app,grade);
       if (grade===2) {
-        const early=Array.from({length:120},()=>app.genFor('math.g2.shape',p,1));
+        const early=Array.from({length:120},()=>app.genFor('math.g2.shape',p,2));
         const fold=early.find(q=>q.figureKind==='rightAngle');
         assert.equal(fold?.answer,'直角');
         for (const step of [0,1,2]) assert.equal(marks(app.shapeActivity(fold,step).visual,'data-right-angle').length,step===2?1:0);

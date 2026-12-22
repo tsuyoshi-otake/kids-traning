@@ -6,6 +6,8 @@ const nodes = tree => Array.isArray(tree) ? tree.flatMap(nodes) :
 const button = (tree,name) => nodes(tree).find(el=>el.type==='button'&&el.children.includes(name));
 const description = model => model.visual.props['aria-label'];
 const diagram = model => model.visual.props['data-diagram'];
+const plain = tree => Array.isArray(tree) ? tree.map(plain).join('') :
+  tree?.type==='rt' ? '' : tree?.type ? plain(tree.children) : String(tree??'');
 const close = {currentTarget:{closest:()=>null}};
 
 // Follow the available controls, including the intermediate steps on a retry.
@@ -278,6 +280,59 @@ export function auditEverydayGames(Component,observe,violated) {
     }finally{app.stopEnglishSpeech();}
   });
   auditSecondaryGames(check,playThrough);
+  check('count the requested object, including all 36 spellings, without opening a shop sample',app=>{
+    const cases=[
+      ['えんぴつ','本','いっぽん にほん さんぼん'],['本','冊','いっさつ にさつ さんさつ'],
+      ['かみ','枚','いちまい にまい さんまい'],['ねこ','匹','いっぴき にひき さんびき'],
+      ['車','台','いちだい にだい さんだい'],['コップの 水','杯','いっぱい にはい さんばい'],
+      ['りんご','個','いっこ にこ さんこ'],['鳥','羽','いちわ にわ さんわ'],
+      ['くつ','足','いっそく にそく さんぞく'],['ようふく','着','いっちゃく にちゃく さんちゃく'],
+      ['家','軒','いっけん にけん さんげん'],['人','人','ひとり ふたり さんにん']
+    ];
+    for(const [noun,unit,readings] of cases)for(const [i,answer] of readings.split(' ').entries()){
+      const target=(i+1)+unit;
+      const q={unitId:'japanese.g2.goi',grade:2,topic:'goi',subtype:'counter',readingTarget:target,answer,
+        prompt:noun+'を 数える とき、「'+target+'」は どう よむ？'};
+      const {play}=app.questionGame(q);
+      assert.ok(!plain(play(0).visual).includes(answer));
+      const model=playThrough(play,...Array(i+1).fill('＋ 1'),'かずを たしかめる');
+      assert.ok(plain(model.visual).includes(noun));
+      assert.ok(plain(model.visual).includes(target+'　'+answer));
+      assert.match(model.guide,/ぴったり/);
+      if(i===2){
+        assert.match(playThrough(play,'＋ 1','かずを たしかめる').guide,/ふやそう/);
+        if(unit==='匹')assert.equal(plain(model.visual).split('🐈').length-1,3);
+      }
+      assert.equal(app.questionGame({...q,prompt:'ちがう ものを 数える'}),null);
+    }
+  });
+  check('particles use the original sentence, including a retry on the same blank',app=>{
+    for(const [word,verb,letter,sound] of [['みず','のむ','を','お'],['ぼく','一ねんせいです','は','わ'],['がっこう','いく','へ','え']]){
+      const q={unitId:'japanese.g2.bun',grade:2,topic:'bun',subtype:'particle-blank',answer:letter,
+        prompt:word+'（　） '+verb+'。\n「'+sound+'」と よむ じょしを （　）に いれよう。',choices:['は','を','へ',sound]};
+      const {play}=app.questionGame(q);
+      const model=playThrough(play,verb+'。',word,sound,letter);
+      assert.ok(plain(model.visual).replace(/\s/g,'').includes(word+letter+verb));
+      assert.match(model.guide,/つながった/);
+    }
+  });
+  check('report cards use the actual evidence, and market transactions preserve both quantities',app=>{
+    const report={grade:8,unitId:'japanese.g8.communication-reading-writing',skill:'confirm-sample',
+      prompt:'昼休みに図書室で聞くと、全員が読書を好きだと答えた。全校の生徒にも当てはまるとは限らない。理由は？'};
+    const {play}=app.questionGame(report);
+    assert.deepEqual(play(0).actions.map(a=>a.label),['昼休みに図書室','全校の生徒']);
+    const model=playThrough(play,'全校の生徒','昼休みに図書室','全校の生徒');
+    assert.match(plain(model.visual),/2 \/ 2/);
+    assert.equal(app.questionGame({...report,prompt:'別の調査'}),null);
+    const market={grade:12,unitId:'social.g12.political-economy',skill:'market-mechanism'};
+    for(const [demand,supply] of [[120,90],[40,55]]){
+      const game=app.questionGame({...market,prompt:'ある価格で需要量が'+demand+'個、供給量が'+supply+'個。どの状態か？'});
+      const n=Math.min(demand,supply);
+      const end=playThrough(game.play,...Array(n/10).fill('10個取引する'));
+      assert.ok(plain(end.visual).includes('買いたい量　残り '+(demand-n)+'個'));
+      assert.ok(plain(end.visual).includes('売りたい量　残り '+(supply-n)+'個'));
+    }
+  });
   check('secondary game speech follows the current invitation and stops on return',app=>{
     const p=app.ensureLearningProfile({grade:10,name:'テスト',stars:0,xp:0,mastery:{}});
     app.setState({profiles:[p],profileIdx:0,screen:'start',muted:false});
@@ -298,19 +353,41 @@ export function auditEverydayGames(Component,observe,violated) {
       assert.equal(app.state.learningTool,null);
     }finally{app.stopEnglishSpeech();}
   });
-  check('unit samples and real questions open the same games without changing learner evidence',app=>{
+  check('quiz games follow the current prompt and keep free play and scoring separate',app=>{
     let primary=0,secondary=0;
     for(const unit of app.curriculumCatalog()){
       const games=app.everydayGames(unit.id);
       if(!games.length)continue;
       const p=app.ensureLearningProfile({grade:unit.grade,name:'テスト',stars:0,xp:0,mastery:{}});
       app.setState({profiles:[p],profileIdx:0,screen:'start',session:null});
-      const samples=new Map();
-      const authored=unit.grade>=7?unit.questions:null;
+      const samples=new Map(),checked=new Set();
+      const authored=unit.questions?.length?unit.questions:null;
       for(let i=0;i<(authored?.length??400);i++){
         const item=authored?.[i],q=app.genFor(unit.id,p,item?.stage??i%5+1,item);
         const game=games.find(g=>g.matches(q));
-        if(game)samples.set(game.name,q);
+        if(game){
+          samples.set(game.name,q);
+          const key=[q.skill||q.subtype,q.prompt].join('/');
+          if(!checked.has(key)){
+            checked.add(key);
+            const bound=app.questionGame(q);
+            assert.ok(bound,unit.id+' lacks a game for '+key);
+            const steps=new Set([0]);
+            for(const step of steps){
+              const model=bound.play(step),label=unit.id+' '+key+' step '+step;
+              assert.ok(model?.title&&model.guide&&model.visual,label);
+              assert.doesNotMatch(JSON.stringify(model),/NaN|undefined|Infinity/,label);
+              const available=model.actions.filter(a=>!a.disabled&&a.step!==step);
+              assert.ok(available.length,label+' has no move');
+              for(const a of available){
+                assert.ok(a.label&&Number.isSafeInteger(a.step)&&a.step>=0,label);
+                steps.add(a.step);
+              }
+              assert.ok(steps.size<=256,'unbounded game: '+label);
+            }
+            assert.ok(steps.size>1,key);
+          }
+        }
         if(q.skill==='gis-overlays'&&q.prompt.includes('等高線'))assert.ok(!game);
         if(q.skill==='market-mechanism'&&q.prompt.includes('限界費用'))assert.ok(!game);
         if(q.skill==='light-path'&&q.prompt.includes('水へ'))assert.ok(!game);
@@ -319,10 +396,21 @@ export function auditEverydayGames(Component,observe,violated) {
       for(const {name,play} of games){
         const q=samples.get(name);
         assert.ok(q,unit.id+' has no question for '+name);
-        const original=JSON.stringify(p),expected=diagram(play(0));
-        const tryGame=view=>{
-          button(view(),name).props.onClick();
-          assert.equal(nodes(view()).find(el=>el.props['data-diagram'])?.props['data-diagram'],expected);
+        const original=JSON.stringify(p);
+        const tryGame=(view,quiz)=>{
+          const bound=quiz?app.questionGame(q):{name,play};
+          button(view(),bound.name).props.onClick();
+          const board=nodes(view()).find(el=>el.props.className==='kt-tool-board');
+          assert.deepEqual(board.children[0],bound.play(0).visual);
+          const prompt=nodes(view()).find(el=>el.props.className==='kt-tool-prompt');
+          if(quiz){
+            assert.ok(prompt,unit.id);
+            assert.equal(plain(prompt),plain(app.promptRich(q)));
+            assert.notDeepEqual(board.children[0],play(0).visual);
+          }else{
+            assert.equal(prompt,undefined);
+            assert.equal(diagram(play(0)),board.children[0].props['data-diagram']);
+          }
           const controls=nodes(view()).find(el=>el.props.className==='kt-tool-actions');
           const act=controls.children.find(el=>!el.props.disabled).props.onClick;
           act();
@@ -330,7 +418,7 @@ export function auditEverydayGames(Component,observe,violated) {
           assert.notEqual(changed,0);
           act();
           assert.equal(app.state.learningTool.step,changed,'stale double tap');
-          if(unit.grade>=7)assert.ok(!nodes(view()).some(el=>el.props.className==='kt-tool-prompt'));
+          assert.deepEqual(nodes(view()).find(el=>el.props.className==='kt-tool-board').children[0],bound.play(changed).visual);
           button(view(),unit.grade>=7?'最初から':'はじめから').props.onClick();
           assert.equal(app.state.learningTool.step,0);
           nodes(view()).find(el=>el.type==='dialog').props.onCancel(close);
@@ -345,7 +433,7 @@ export function auditEverydayGames(Component,observe,violated) {
         const session={questions:[q],idx:0,rolePlan:['target'],correct:0};
         app.setState({...app.freshQ(),screen:'quiz',session,choiceMiss:1});
         const before=structuredClone(session);
-        tryGame(()=>app.renderVals().learningActivity);
+        tryGame(()=>app.renderVals().learningActivity,true);
         assert.equal(app.state.screen,'quiz');
         assert.equal(app.state.choiceMiss,1);
         assert.deepEqual(app.state.session,before);

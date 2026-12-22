@@ -12,18 +12,10 @@ internal static partial class LearningMarkupPatcher
       return this._passageScenes.get(q.prompt.replace('　もんだい：','\nもんだい：'));
     }
     if(!this._literaryScenes)this._literaryScenes=new Map([
-      ['大切な えんぴつを なくした。 どんな 気もち？',
-       {quiz:[['plain','大切な えんぴつ','pencil','ask']], review:[['plain','なくした','child.down'], ['plain','かなしい','child.cry']]}],
-      ['れんしゅうして さか上がりが できた。 どんな 気もち？',
-       {quiz:[['grass','さか上がり','child','bar']], review:[['grass','れんしゅう','child','bar'], ['grass','うれしい','child.happy']]}],
-      ['くらい みちで 大きな 音が した。 どんな 気もち？',
-       {quiz:[['dark','くらい みちで 音','child','wave']], review:[['dark','大きな 音','wave'], ['dark','こわい','child.worry']]}],
-      ['友だちが じゅんばんを ぬかした。 どんな 気もち？',
-       {quiz:[['plain','じゅんばん','child','peer','friend']], review:[['plain','ぬかされた','peer','child'], ['plain','おこっている','child.angry']]}],
-      ['あしたは えんそくに 行く。 どんな 気もち？',
-       {quiz:[['plain','あしたは えんそく','child','bag']], review:[['plain','あしたの したく','child','bag'], ['plain','たのしみ','child.happy']]}],
-      ['みんなの 前で はじめて はっぴょうする。 どんな 気もち？',
-       {quiz:[['classroom','はじめての はっぴょう','child.paper']], review:[['classroom','みんなの 前','peer','friend'], ['classroom','どきどきする','child.shake']]}],
+      // Resumed sessions may still have the original one-sentence prompt.
+      ...this.japaneseFeelings().flatMap(({event,clue,scene})=>[
+        [event+clue+' どんな 気もち？',scene],[event+' どんな 気もち？',scene]
+      ]),
       ['「雨が降った。だから、試合は中止になった。」の「だから」の働きは？',
        {quiz:[['rain','雨'], ['plain','試合','ball']], review:[['rain','雨が降る'], ['plain','試合は中止','cancelled']]}],
       ['「電車で行きますか。□、バスで行きますか。」二つから選んでもらう言葉は？',

@@ -70,12 +70,11 @@ internal static partial class LearningMarkupPatcher
     }
     if(g===2&&stage===1)add('story-join',[
       ['人',(a,b)=>'うんどう場に 男の子が '+a+'人、女の子が '+b+'人。あわせて 何人？'],
-      ['こ',(a,b)=>'たまねぎを きのう '+a+'こ、きょう '+b+'こ とりました。二日で 何こ？'],
-      ['まい',(a,b)=>'しゃしんを きのう '+a+'まい、きょう '+b+'まい とりました。あわせて 何まい？']
+      ['こ',(a,b)=>'たまねぎを きのう '+a+'こ、きょう '+b+'こ とりました。あわせて 何こ？'],
+      ['まい',(a,b)=>'しゃしんを 朝に '+a+'まい、昼に '+b+'まい とりました。あわせて 何まい？']
     ],ask=>{
-      const a=this.rand(1,4)*10+this.rand(1,8),b=this.rand(1,4)*10+this.rand(1,9-a%10);
-      const tens=a-a%10+b-b%10,ones=a%10+b%10;
-      return ask([a,b],a+b,'十のくらいを あわせると '+tens+'、一のくらいは '+a%10+' + '+b%10+' = '+ones+'。'+tens+' + '+ones+' = ');
+      const a=this.rand(11,17),b=this.rand(1,19-a);
+      return ask([a,b],a+b,'あわせる ときは たし算。'+a+' + '+b+' = ');
     });
     if(g===2&&stage===2)add('story-tens',[
       ['まい',(a,b)=>'くじが '+a+'まい。おまつりで '+b+'まい くばりました。のこりは なんまい？'],

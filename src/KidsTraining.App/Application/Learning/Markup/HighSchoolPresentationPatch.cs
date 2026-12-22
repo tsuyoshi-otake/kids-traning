@@ -134,6 +134,10 @@ internal static partial class LearningMarkupPatcher
     view.studyTone=high?'senior':'standard';
     view.useSchoolCopy=high;
     view.useChildCopy=!high;
+    if(view.isQuiz&&view.modeChoices&&!this.state.choiceMiss&&this.choiceReminderDue(this.state.session,this.cur())){
+      view.choiceReminder=high?'問題をよく読み、答えの根拠を考えてから選びましょう。':
+        'あわてなくて いいよ。もんだいを よんで、かんがえてから えらぼう。';
+    }
     if(!high)return view;
     const {session,lastResult,lessonVoiceStatus,muted}=this.state;
     if(view.isStart)this.highSchoolHome(view);

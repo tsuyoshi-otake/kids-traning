@@ -18,7 +18,7 @@ export function auditStoryDiagram(Component, observe, violated) {
       const focus = app.practiceCode({topic:'story',skill,subtype});
       return app.genFor('math.g2.story',p,stage,null,focus);
     };
-    const q = sample(1,'difference');
+    const q = sample(3,'difference');
     assert.equal(q.answer,'封筒が 9枚 おおい');
     const quiz = app.problemDiagram(q,false);
     const worked = app.workedDiagram(q);

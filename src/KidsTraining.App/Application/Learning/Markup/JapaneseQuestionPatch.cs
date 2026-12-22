@@ -38,7 +38,15 @@ pickKokugo(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'kokugo');c
   {g:6,k:'郵便',r:'ゆうびん',pre:'手紙を ',post:' で送る',mean:'手紙などを集めて届けるしくみ'},
   {g:6,k:'展覧会',r:'てんらんかい',pre:'絵の ',post:' に行く',mean:'作品をならべて多くの人に見せる会'}
 ]);const pool=L.filter(x=>x.g<=g),current=pool.filter(x=>x.g===g);
-  const context=g>=4&&stage<=2?current.filter(x=>x.pre||x.post):[];
+  // Start with familiar words in a sentence. The full grade, including
+  // on-readings in isolation, is available from the third stage.
+  let context=[];
+  if(g===2&&stage<=2){
+    const names='春 夏 秋 冬 朝 昼 夜 魚 鳥 馬 雲 風 星 海 岩 弟 妹 兄 姉 声 顔 体 羽 家 歌 絵 外 牛 戸 紙';
+    const actions='歩く 走る 近い 高い 新しい 読む 書く 聞く 考える 教える 帰る 作る 楽しい 明るい 強い 引く 丸い 言う 古い 広い 細い 止まる';
+    const words=new Set((stage===1?names:names+' '+actions).split(' '));
+    context=current.filter(x=>(x.pre||x.post)&&words.has(x.k));
+  }else if(g>=4&&stage<=2)context=current.filter(x=>x.pre||x.post);
   const use=context.length?context:current.length?current:pool;
   const focused=this.practiceCandidates(p,use,x=>({topic:'kokugo',subtype:'reading',word:x.word||x.k}));
   const items=focused.length?focused:use,it=items[this.rand(0,items.length-1)];
@@ -145,18 +153,55 @@ pickKokugo(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'kokugo');c
     Q.push(()=>{const it=SH[this.rand(0,SH.length-1)],rest=SH.filter(x=>x[3]!==it[3]),other=rest[this.rand(0,rest.length-1)];return mc('「'+it[3]+'」で 「'+it[0]+'」が くわしく して いる ことばは？',it[1],it[2].concat([other[1],other[0]]),'「'+it[0]+'」は 「'+it[1]+'」を くわしく する ことば（しゅうしょくご）だよ。');});
     }
     return this.practiceVariant(p,Q);}
+  japaneseCounters(){
+    return [
+      ['えんぴつ','本',['いっぽん','にほん','さんぼん']],['本','冊',['いっさつ','にさつ','さんさつ']],
+      ['かみ','枚',['いちまい','にまい','さんまい']],['ねこ','匹',['いっぴき','にひき','さんびき']],
+      ['車','台',['いちだい','にだい','さんだい']],['コップの 水','杯',['いっぱい','にはい','さんばい']],
+      ['りんご','個',['いっこ','にこ','さんこ']],['鳥','羽',['いちわ','にわ','さんわ']],
+      ['くつ','足',['いっそく','にそく','さんぞく']],['ようふく','着',['いっちゃく','にちゃく','さんちゃく']],
+      ['家','軒',['いっけん','にけん','さんげん']],['人','人',['ひとり','ふたり','さんにん']]
+    ];
+  }
+  japaneseFeelings(){
+    // Give evidence about this speaker and avoid plausible competing feelings.
+    return [
+      {event:'大切な えんぴつを なくした。',clue:'なみだが ぽろぽろ こぼれた。',answer:'かなしい',
+       others:['うれしい','たのしみ','ほっとした'],why:'なくして なみだが 出たんだね。',
+       scene:{quiz:[['plain','大切な えんぴつ','pencil','ask']], review:[['plain','なくした','child.down'], ['plain','かなしい','child.cry']]}},
+      {event:'れんしゅうして さか上がりが できた。',clue:'「やったあ！」と にっこり。',answer:'うれしい',
+       others:['かなしい','こわい','おこっている'],why:'できた ときに わらって いるね。',
+       scene:{quiz:[['grass','さか上がり','child','bar']], review:[['grass','れんしゅう','child','bar'], ['grass','うれしい','child.happy']]}},
+      {event:'くらい みちで 大きな 音が した。',clue:'「おばけかな」と ふるえて かくれた。',answer:'こわい',
+       others:['うれしい','たのしみ','ほっとした'],why:'おばけかと おもって かくれたんだね。',
+       scene:{quiz:[['dark','くらい みちで 音','child','wave']], review:[['dark','大きな 音','wave'], ['dark','こわい','child.worry']]}},
+      {event:'友だちが じゅんばんを ぬかした。',clue:'「ずるい！」と ぷんぷん。',answer:'おこっている',
+       others:['うれしい','たのしみ','ほっとした'],why:'「ぷんぷん」は おこった ときの ようすだよ。',
+       scene:{quiz:[['plain','じゅんばん','child','peer','friend']], review:[['plain','ぬかされた','peer','child'], ['plain','おこっている','child.angry']]}},
+      {event:'あしたは えんそくに 行く。',clue:'「はやく あしたに なあれ」と わくわく。',answer:'たのしみ',
+       others:['かなしい','こわい','おこっている'],why:'あしたが まちどおしいんだね。',
+       scene:{quiz:[['plain','あしたは えんそく','child','bag']], review:[['plain','あしたの したく','child','bag'], ['plain','たのしみ','child.happy']]}},
+      {event:'みんなの 前で はじめて はっぴょうする。',clue:'むねが どくん、どくんと はやく うつ。',answer:'どきどきする',
+       others:['ほっとした','ねむい','おこっている'],why:'「どくん、どくん」は むねが はやく うつ 音だね。',
+       scene:{quiz:[['classroom','はじめての はっぴょう','child.paper']], review:[['classroom','みんなの 前','peer','friend'], ['classroom','どきどきする','child.shake']]}}
+    ];
+  }
   pickGoi(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'goi');const mc=(pr,ans,pool,ex)=>({topic:'goi',mode:'choices',prompt:pr,answer:ans,choices:this.pick4(ans,pool),explanation:ex});const Q=[];
     const H=[['大きい','小さい'],['たかい','ひくい'],['ながい','みじかい'],['あつい','さむい'],['はやい','おそい'],['あかるい','くらい'],['おもい','かるい'],['つよい','よわい'],['ひろい','せまい'],['あたらしい','ふるい'],['うえ','した'],['まえ','うしろ'],['みぎ','ひだり'],['あさ','よる'],['いく','くる'],['あける','しめる']];
     Q.push(()=>{const it=H[this.rand(0,H.length-1)];const flip=Math.random()<0.5;const w=flip?it[1]:it[0],ans=flip?it[0]:it[1];const others=this.shuffle(H.filter(x=>x!==it)).slice(0,3).map(x=>x[this.rand(0,1)]);return mc('「'+w+'」の はんたいの ことばは？',ans,others,'「'+w+'」の はんたいは 「'+ans+'」だよ。');});
     const N=[['くだもの',['りんご','みかん','ばなな','ぶどう']],['どうぶつ',['いぬ','ねこ','うま','ぞう']],['のりもの',['バス','でんしゃ','ふね','ひこうき']],['やさい',['にんじん','だいこん','きゅうり','なす']],['いろ',['あか','あお','しろ','きいろ']],['てんき',['はれ','あめ','くもり','ゆき']]];
     Q.push(()=>{const it=N[this.rand(0,N.length-1)];const members=this.shuffle(it[1].slice()).slice(0,3);const others=this.shuffle(N.filter(x=>x!==it)).slice(0,3).map(x=>x[0]);return mc(members.join('・')+' は なんの なかま？',it[0],others,members.join('・')+' は みんな '+it[0]+' の なかまだよ。');});
     Q.push(()=>{const it=N[this.rand(0,N.length-1)];const other=this.shuffle(N.filter(x=>x!==it))[0];const odd=other[1][this.rand(0,other[1].length-1)];const members=this.shuffle(it[1].slice()).slice(0,3);return mc('なかまはずれは どれ？',odd,members,'「'+odd+'」は '+other[0]+'。ほかは みんな '+it[0]+' の なかまだよ。');});
-    const counters=[['えんぴつ','本',['いっぽん','にほん','さんぼん']],['本','冊',['いっさつ','にさつ','さんさつ']],['かみ','枚',['いちまい','にまい','さんまい']],['ねこ','匹',['いっぴき','にひき','さんびき']],['車','台',['いちだい','にだい','さんだい']],['コップの 水','杯',['いっぱい','にはい','さんばい']],['りんご','個',['いっこ','にこ','さんこ']],['鳥','羽',['いちわ','にわ','さんわ']],['くつ','足',['いっそく','にそく','さんぞく']],['ようふく','着',['いっちゃく','にちゃく','さんちゃく']],['家','軒',['いっけん','にけん','さんげん']],['人','人',['ひとり','ふたり','さんにん']]];
+    const counters=this.japaneseCounters().filter(([,unit])=>
+      g!==2||stage>=3||(stage===1?'本台羽人':'本台羽人足').includes(unit));
     Q.push(()=>{const it=counters[this.rand(0,counters.length-1)],n=this.rand(1,3),answer=it[2][n-1],pool=this.shuffle(counters.filter(x=>x!==it)).slice(0,3).map(x=>x[2][n-1]),target=''+n+it[1];return{topic:'goi',mode:'choices',subtype:'counter',readingTarget:target,prompt:it[0]+'を 数える とき、「'+target+'」は どう よむ？',answer:answer,choices:this.pick4(answer,pool),explanation:'「'+target+'」は 「'+answer+'」と よむよ。'};});
     const greetings=[['あさ、先生に 会いました。','おはようございます',['こんばんは','さようなら','いただきます']],['ひる、友だちに 会いました。','こんにちは',['おやすみなさい','ごちそうさま','いってきます']],['よる、近所の 人に 会いました。','こんばんは',['おはようございます','ただいま','いただきます']],['学校から 帰る とき、先生に 言います。','さようなら',['おはよう','おかえりなさい','ごちそうさま']],['ごはんを 食べる 前に 言います。','いただきます',['ただいま','いってらっしゃい','おやすみなさい']],['家に 帰ってきた ときに 言います。','ただいま',['いってきます','こんにちは','さようなら']]];
     Q.push(()=>{const it=greetings[this.rand(0,greetings.length-1)];return{topic:'goi',mode:'choices',subtype:'greeting',prompt:it[0]+' あう あいさつは？',answer:it[1],choices:this.pick4(it[1],it[2]),explanation:it[0]+'「'+it[1]+'」と あいさつするよ。'};});
-    const feelings=[['大切な えんぴつを なくした。','かなしい','大切な ものを なくしたから'],['れんしゅうして さか上がりが できた。','うれしい','がんばって できるように なったから'],['くらい みちで 大きな 音が した。','こわい','見えない ところで 大きな 音が したから'],['友だちが じゅんばんを ぬかした。','おこっている','きまりを まもって もらえなかったから'],['あしたは えんそくに 行く。','たのしみ','あしたの えんそくを まっているから'],['みんなの 前で はじめて はっぴょうする。','どきどきする','うまく できるか しんぱいだから']];
-    Q.push(()=>{const it=feelings[this.rand(0,feelings.length-1)],others=this.shuffle(feelings.filter(x=>x!==it)).slice(0,3).map(x=>x[1]);return{topic:'goi',mode:'choices',subtype:'feeling-reason',prompt:it[0]+' どんな 気もち？',answer:it[1],choices:this.pick4(it[1],others),explanation:it[2]+'、'+(it[1]==='たのしみ'?'たのしみな':it[1])+' 気もちに なると 考えられるよ。'};});
+    Q.push(()=>{
+      const feelings=this.japaneseFeelings();
+      const {event,clue,answer,others,why}=feelings[this.rand(0,feelings.length-1)];
+      return {...mc(event+clue+' どんな 気もち？',answer,others,why+' ぴったりの ことばは「'+answer+'」だよ。'),subtype:'feeling-reason'};
+    });
     if(g>=3){
     const KW=[['さるも木から落ちる','じょうずな 人でも しっぱいする ことが ある'],['犬も歩けばぼうに当たる','出歩くと 思いがけない ことに 出会う'],['石の上にも三年','がまんして つづければ うまくいく'],['ねこの手もかりたい','とても いそがしい'],['花よりだんご','見た目より 役に立つ ものが よい'],['口がかるい','ひみつを すぐ 話して しまう'],['頭をひねる','いっしょうけんめい 考える'],['耳にたこができる','同じ 話を なんども 聞かされる'],['馬が合う','気が 合う'],['手をかす','手つだう']];
     Q.push(()=>{const it=KW[this.rand(0,KW.length-1)];const others=this.shuffle(KW.filter(x=>x!==it)).slice(0,3).map(x=>x[1]);return mc('「'+it[0]+'」の いみは？',it[1],others,'「'+it[0]+'」は 「'+it[1]+'」と いう いみだよ。');});
@@ -312,7 +357,7 @@ pickKokugo(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'kokugo');c
      scene:{quiz:[['plain','お店の りんご','apple','greenApple']], review:[['plain','まり','friend','apple'], ['plain','弟','little','greenApple']], parallel:true}},
     {g:2,s:1,t:'本を かえす ときは、入口の よこに ある はこに 入れます。',q:'本を かえす はこは どこに ある？',a:'入口の よこ',c:['まどの 下','本だなの 上','いすの よこ'],e:'はこの ばしょを あらわす「入口の よこに」を 見つけよう。',
      scene:{quiz:[['plain','本を かえす はこ','book','box','ask']], review:[['room','入口の よこ','door','returnBox']]}},
-    {g:2,s:1,t:'「今日は 何を して あそぶ？」と りくが 聞きました。「おにごっこが いいな」と まいが こたえました。',q:'まいが したい あそびは？',a:'おにごっこ',c:['なわとび','かくれんぼ','あやとり'],e:'まいが こたえた「 」の 中に あそびの 名前が あるよ。',
+    {g:2,s:1,t:'りくが「何を する？」と 聞きました。まいは「おにごっこ」と こたえました。',q:'まいが したい あそびは？',a:'おにごっこ',c:['なわとび','かくれんぼ','あやとり'],e:'まいが こたえた「 」の 中に あそびの 名前が あるよ。',
      scene:{quiz:[['plain','「何をして あそぶ？」','child.talk','friend']], review:[['plain','りくが 聞く','child.talk'], ['plain','おにごっこ','friend.run','child.run']]}},
     {g:2,s:1,t:'花の たねを 土に まきました。ふくろには、まいた 日を 書いて とって おきました。',q:'ふくろに 書いたのは？',a:'たねを まいた 日',c:['たねを 買った 日','花が さいた 日','たねの 数'],e:'「まいた 日を 書いて」と あるね。何を まいたかは、はじめの 文の「花の たね」で わかるよ。',
      scene:{quiz:[['garden','たねを まく','seed'], ['plain','ふくろに？','bag']], review:[['garden','たねを まく','seed'], ['table','まいた 日','packet']]}},
@@ -320,9 +365,9 @@ pickKokugo(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'kokugo');c
      scene:{quiz:[['table','色紙を おる','fold'], ['plain','つぎは？','ask']], review:[['table','おる','quarter'], ['table','かどを 切る','roundCut'], ['table','ひらく','cutout']]}},
     {g:2,s:2,t:'月曜日に 木の えだに 小さな つぼみを 見つけました。水曜日に 赤い 色が 見え、金曜日に 花が さきました。',q:'赤い 色が 見えた あとに おきた ことは？',a:'花が さいた',c:['つぼみを 見つけた','つぼみの 色が 赤く なった','花が ちった'],e:'赤い 色が 見えたのは 水曜日。あとの 金曜日に 花が さいたね。つぼみを 見つけた 月曜日は その 前だよ。',
      scene:{quiz:[['yard','月よう日','bud'], ['yard','水よう日','redBud'], ['yard','金よう日','ask']], review:[['yard','月よう日','bud'], ['yard','水よう日','redBud'], ['yard','金よう日','flower']]}},
-    {g:2,s:2,t:'音楽の 時間です。先生が 手を 上げると、みんなが 立ちました。ピアノの 音を 聞いてから、うたいはじめました。',q:'みんなが 立った あと、うたう 前に した ことは？',a:'ピアノの 音を 聞いた',c:['先生が 手を 上げた','いすから 立った','うたいはじめた'],e:'立つ、音を 聞く、うたうの じゅんだよ。「聞いてから」が 手がかりだね。',
+    {g:2,s:2,t:'先生が 手を 上げると、みんなが 立ちました。ピアノの 音を 聞いてから、うたいました。',q:'みんなが 立った すぐ あとは？',a:'ピアノの 音を 聞いた',c:['先生が 手を 上げた','いすから 立った','うたいはじめた'],e:'立つ、音を 聞く、うたうの じゅんだよ。「聞いてから」が 手がかりだね。',
      scene:{quiz:[['classroom','先生が 手を 上げる','adult.wave']], review:[['classroom','立つ','child','friend'], ['classroom','音を 聞く','piano'], ['classroom','うたう','child.sing']]}},
-    {g:2,s:2,t:'ゆきは 家に 帰る 前に、パンを 買いました。パンを 買う 前に、公園で 友だちと わかれました。',q:'ゆきが はじめに した ことは？',a:'友だちと わかれた',c:['パンを 買った','家に 帰った','パンを 食べた'],e:'「買う 前に」に 気を つけよう。友だちと わかれ、パンを 買って、家に 帰ったね。',
+    {g:2,s:2,t:'ゆきは 公園で 友だちと わかれました。つぎに パンを 買い、家に 帰りました。',q:'ゆきが はじめに した ことは？',a:'友だちと わかれた',c:['パンを 買った','家に 帰った','パンを 食べた'],e:'一つめの 文を 読もう。友だちと わかれてから、パンを 買ったね。',
      scene:{quiz:[['plain','家に 帰る 前は？','friend','ask']], review:[['park','わかれる','friend.wave','child'], ['plain','パンを 買う','🍞'], ['yard','家へ','friend.walk']]}},
     {g:2,s:3,t:'かめの 水が よごれて きたので、まことは 水を かえました。かめが 休めるように 石も おきました。',q:'水を かえた わけは？',a:'水が よごれたから',c:['かめが 休めるように する ため','水が へったから','石が よごれたから'],e:'水を かえた わけは「ので」の 前に あるよ。石を おいた わけとは 分けて 読もう。',
      scene:{quiz:[['water','かめと 水','turtle']], review:[['muddy','よごれた 水','turtle'], ['water','水を かえる','turtle','stone']]}},
@@ -499,19 +544,19 @@ pickKokugo(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'kokugo');c
        scene:{quiz:[['plain','しごとを こうたい','fish','flower']], review:[['water','きょうの ゆう','fish'], ['yard','きょうの はる','waterFlower']], parallel:true}},
       {g:1,s:5,t:'あめなら へやで、はれなら にわで あそびます。あさは あめでした。いまは はれて います。',q:'いま あそぶのは どこ？',a:'にわ',c:['へや','ひろば','うみ'],e:'あさと いまの おてんきを くらべよう。いまは はれだから「はれなら にわで」を みるよ。',
        scene:{quiz:[['rain','あさ'], ['sun','いま']], review:[['rain','あめは へや','roomToy'], ['yard','はれは にわ']]}},
-      {g:2,s:1,t:'赤い かさは ゆうの ものです。青い かさは あいの ものです。風で 青い かさが とびました。',q:'とんだ かさは だれの もの？',a:'あい',c:['ゆう','あいと ゆう','先生'],e:'とんだ かさの 色は 青だね。青い かさの もちぬしを 二つめの 文で 見つけよう。',
+      {g:2,s:1,t:'ゆうの かさは 赤です。風で あいの 青い かさが とびました。',q:'とんだ かさは だれの もの？',a:'あい',c:['ゆう','あいと ゆう','先生'],e:'「あいの 青い かさが とびました」と あるね。',
        scene:{quiz:[['plain','ゆうと あいの かさ','redUmbrella','umbrella']], review:[['plain','ゆう','redUmbrella'], ['sky','あいの かさ','flyingUmbrella']], parallel:true}},
-      {g:2,s:1,t:'「山に 行きたいな」と 父が 言いました。「海は どう？」と 母が 聞きました。弟は「お父さんと 同じ」と こたえました。',q:'弟が 行きたい ばしょは？',a:'山',c:['海','川','池'],e:'弟は お父さんと 同じ ばしょに 行きたいんだね。父の ことばに「山」と あるよ。',
-       scene:{quiz:[['plain','家ぞくの はなし','adult.talk','little','peer']], review:[['mountain','父'], ['sea','母'], ['mountain','弟']], parallel:true}},
-      {g:2,s:1,t:'一年生は 白い ぼうしを、二年生は 赤い ぼうしを かぶります。そらの ぼうしは 赤です。',q:'そらは 何年生？',a:'二年生',c:['一年生','三年生','四年生'],e:'そらの ぼうしは 赤だね。「赤い ぼうし」の 前に 学年が 書いて あるよ。',
+      {g:2,s:1,t:'母は「海に 行きたい」と 言いました。弟は「山が いい」と 言いました。',q:'弟が 行きたい ばしょは？',a:'山',c:['海','川','池'],e:'弟が 言った「山が いい」を 見つけよう。海は 母が 行きたい ところだよ。',
+       scene:{quiz:[['plain','家ぞくの はなし','adult.talk','little']], review:[['sea','母'], ['mountain','弟']], parallel:true}},
+      {g:2,s:1,t:'一年生の ぼうしは 白です。二年生の そらは 赤い ぼうしです。',q:'そらは 何年生？',a:'二年生',c:['一年生','三年生','四年生'],e:'「そら」の すぐ 前に「二年生の」と あるね。',
        scene:{quiz:[['plain','そらの ぼうし','child.redHat']], review:[['plain','一年生','peer.whiteHat'], ['plain','二年生','child.redHat']], parallel:true}},
-      {g:2,s:1,t:'午前は 校庭で なわとびを しました。午後は 雨で 校庭が つかえず、教室で かるたを しました。',q:'雨が ふった ときの あそびと ばしょは？',a:'教室で かるた',c:['校庭で かるた','教室で なわとび','校庭で なわとび'],e:'雨が ふったのは 午後だよ。午後の 文から「教室で」「かるたを」を さがそう。',
-       scene:{quiz:[['school','午前','rope'], ['rain','午後は？','ask']], review:[['school','午前','rope'], ['classroom','午後の かるた','cards']]}},
-      {g:2,s:2,t:'「えさを あげる 前に、水を かえてね」と あにが 言いました。えさを あげたら、ノートに しるしを つけます。',q:'いちばん さきに する しごとは？',a:'水を かえる',c:['えさを あげる','しるしを つける','ノートを しまう'],e:'「えさを あげる 前に」に 気を つけよう。水を かえて、えさを あげて、しるしを つけるよ。',
+      {g:2,s:1,t:'午前は なわとびを しました。午後は 教室で かるたを しました。',q:'午後に した あそびは？',a:'かるた',c:['なわとび','おにごっこ','かくれんぼ'],e:'「午後は」の 文に「かるたを しました」と あるね。',
+       scene:{quiz:[['school','午前','rope'], ['plain','午後は？','ask']], review:[['school','午前','rope'], ['classroom','午後の かるた','cards']]}},
+      {g:2,s:2,t:'まず 水を かえます。つぎに えさを あげます。さいごに ノートに しるしを つけます。',q:'いちばん さきに する しごとは？',a:'水を かえる',c:['えさを あげる','しるしを つける','ノートを しまう'],e:'「まず」は、いちばん さきに する ことの しるしだよ。',
        scene:{quiz:[['plain','水と えさと ノート','cup','feed','notebook']], review:[['plain','水を かえる','cup'], ['plain','えさ','feed'], ['plain','しるし','checked']]}},
-      {g:2,s:2,t:'月曜日に たねを まきました。金曜日に はじめて めが 出ました。水曜日には まだ めが 出て いませんでした。',q:'月曜日の あと、金曜日の 前の ようすは？',a:'まだ めが 出て いない',c:['めが 出て いる','花が さいて いる','まだ たねを まいて いない'],e:'月曜日、水曜日、金曜日の じゅんだね。さいごの 文に ある 水曜日は、めが 出る 前だよ。',
+      {g:2,s:2,t:'月曜日に たねを まきました。水曜日は まだ めが 出ません。金曜日に めが 出ました。',q:'たねを まいた あと、水曜日の ようすは？',a:'まだ めが 出て いない',c:['めが 出て いる','花が さいて いる','まだ たねを まいて いない'],e:'「水曜日は まだ めが 出ません」と あるね。めが 出たのは 金曜日だよ。',
        scene:{quiz:[['garden','月よう日','seed'], ['garden','水よう日','ask'], ['garden','金よう日','sprout']], review:[['garden','月よう日','seed'], ['garden','水よう日','soil'], ['garden','金よう日','sprout']]}},
-      {g:2,s:2,t:'「よんだら 本を もどそう」と みきが 言いました。「もどす 前に、すきな ページを メモしよう」と なおが 言いました。',q:'二人の 話では、よんだ あと、本を もどす 前に 何を する？',a:'すきな ページを メモする',c:['本を かりる','本を もどす','つぎの 本を よむ'],e:'みきの 話では、よんでから 本を もどすね。なおは その 間に メモを しようと 言ったよ。',
+      {g:2,s:2,t:'みきは 本を よみました。すきな ページを メモしてから、本を もどしました。',q:'本を よんだ すぐ あとは？',a:'すきな ページを メモする',c:['本を かりる','本を もどす','つぎの 本を よむ'],e:'「メモしてから」と あるね。本を もどしたのは メモの あとだよ。',
        scene:{quiz:[['room','読んだ あとに？','friend.book']], review:[['room','読む','friend.book'], ['table','メモを する','memo'], ['library','もどす','book']]}},
       {g:2,s:2,t:'バスは 駅を 出て、学校、公園、川の じゅんに とまります。りんは 学校から のり、つぎの ばしょで おりました。',q:'学校を 出た あと、りんが おりたのは？',a:'公園',c:['駅','学校','川'],e:'駅からの じゅんを たどろう。りんが のった 学校の 一つ つぎは 公園だよ。',
        scene:{quiz:[['school','バスに のる','bus'], ['plain','つぎは？','ask']], review:[['plain','駅','bus'], ['school','学校','bus'], ['park','公園','bus'], ['river','川','bus']]}},
