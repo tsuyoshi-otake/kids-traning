@@ -177,6 +177,15 @@ internal static partial class LearningMarkupPatcher
   .kt-reflect button:focus-visible{outline:4px solid #3681c7;outline-offset:3px;}
   .kt-reflect button.kt-reflect-next{font-size:clamp(19px,2vw,24px);padding:7px 28px;color:white;background:#12694f;border-color:#12694f;box-shadow:0 4px 0 #054331;}
   .kt-reflect button:active{transform:translateY(2px);}
+  @media(min-width:961px){
+    .kt-drill-screen .kt-reflect{
+      width:min(100%,1180px);display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+      justify-items:center;gap:6px 18px;font-size:clamp(17px,2.4vh,21px);padding:14px 18px;
+      & > *{grid-column:1}
+      & .kt-reflect-how{grid-area:1/2/9/3}
+      & .kt-reflect-answer{font-size:clamp(24px,3.6vh,34px)}
+    }
+  }
   @media(max-height:800px) and (min-width:801px){
     .kt-reflect{padding:16px 24px;gap:8px;font-size:20px;}
     .kt-reflect-answer{font-size:30px;}

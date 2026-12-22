@@ -180,6 +180,17 @@ internal static partial class LearningMarkupPatcher
   .kt-lesson-result>span {background:#128067;}
   .kt-lesson-actions {font-size:17px;}
   .kt-lesson-actions .kt-lesson-start {background:#126b54;color:white;border-color:#11614d;font-size:22px;padding:10px 24px;}
+  @media(min-width:901px){
+    .kt-lesson {width:min(100%,1280px);padding:12px 22px;gap:8px;font-size:clamp(17px,2.4vh,23px);}
+    .kt-lesson .kt-lesson-body {padding:12px 18px;font-size:inherit!important;}
+    .kt-lesson .kt-lesson-body h2 {font-size:1.1em!important;line-height:1.6!important;margin:4px 0 8px;}
+    .kt-lesson-board {padding:10px;gap:10px;}
+    .kt-lesson-step {margin-top:8px;gap:10px;}
+    .kt-lesson-board:has(.kt-lesson-art) {
+      display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);justify-items:center;
+    }
+    .kt-lesson-art .kt-data-figure svg {max-height:24vh;}
+  }
   @media(max-width:620px),(max-height:670px){
     .kt-lesson {font-size:18px;padding:10px;gap:8px;}
     .kt-lesson-body {padding:12px;}

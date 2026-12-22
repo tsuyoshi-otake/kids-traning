@@ -598,7 +598,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
   .kt-unit-list button{background:#fff;border-color:#78c7b5;color:#20574e;min-height:75px;box-shadow:0 4px 0 #badfd5;font-size:22px;line-height:1.65;}
   /* Use the spare width beside the grade and subject captions. Keep the
      review plan, unit progress and record button on the same desktop page. */
-  @media (min-width:1360px){
+  @media (min-width:961px){
     .kt-unit-screen:has(> .kt-unit-grades){
       width:min(100%,1510px);padding-block:16px;
       display:grid;grid-template-columns:9em minmax(0,1fr);
@@ -606,12 +606,20 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
       & > *{grid-column:1/-1;margin:0}
       & > .kt-unit-caption:has(+ .kt-unit-tabs){grid-column:1}
       & > .kt-unit-tabs{grid-column:2}
-      & .kt-unit-list button{padding:6px 10px}
+      & .kt-unit-list button{padding:6px 10px;min-height:60px;font-size:19px}
+      & .kt-unit-tabs button{font-size:clamp(15px,1.4vw,19px)}
       & .kt-unit-log{justify-self:start;margin-top:4px}
     }
   }
   .kt-unit-summary{display:flex;flex-direction:column;gap:18px;max-width:770px;margin:6vh auto 0;padding:clamp(14px,3vw,30px);background:#fff;border:4px solid #f0e2c8;border-radius:28px;text-align:center;font-size:20px;}
   .kt-unit-summary h3,.kt-unit-summary p{margin:0;}
+  @media (min-width:961px) and (max-height:820px){
+    .kt-unit-screen{padding-block:12px;}
+    .kt-unit-screen:has(> .kt-unit-grades){padding-block:10px;}
+    .kt-unit-heading{margin-bottom:10px;}
+    .kt-unit-summary{margin-top:12px;gap:10px;padding:14px 20px;font-size:18px;}
+    .kt-unit-summary .kt-reading-shelf{margin-top:4px;padding-top:10px;}
+  }
   .kt-unit-finish-line{display:flex;gap:10px 20px;align-items:center;justify-content:center;flex-wrap:wrap;}
   .kt-unit-finish-line strong{font-size:36px;color:#177053;}
   .kt-unit-garden{display:block;pointer-events:none;width:100%;max-width:248px;height:44px;min-width:0;margin-inline:auto;}
@@ -641,6 +649,29 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
   .kt-unit-review-how h4{margin:0 0 3px;color:#815211;font-size:17px;}
   .kt-unit-review-answer{font-size:1.12em;color:#13634e;}
   .kt-unit-review-art>svg{max-width:min(100%,480px);height:auto;}
+  @media (min-width:961px){
+    .kt-unit-screen:has(.kt-unit-result .kt-unit-review){
+      width:min(100%,1500px);height:100dvh;padding-block:12px;
+      display:grid;grid-template-rows:auto minmax(0,1fr);
+      & .kt-unit-heading{margin-bottom:10px}
+    }
+    .kt-unit-result:has(.kt-unit-review){
+      display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+      grid-template-rows:repeat(6,auto);align-content:center;align-items:center;
+      max-width:none;margin:0;gap:8px 18px;padding:14px 18px;font-size:18px;
+      & > *{grid-column:1}
+      & > button{font-size:17px;padding:6px 10px}
+      & .kt-unit-finish-line{gap:4px}
+      & .kt-unit-garden{max-height:12vh}
+      & .kt-unit-review{
+        grid-area:1/2/7/3;align-self:stretch;border:0;padding:0;
+        display:grid;grid-template-rows:auto auto minmax(0,1fr);min-height:0;
+      }
+      & .kt-unit-review-body{overflow:auto;align-content:start;font-size:17px;line-height:1.55;gap:8px;padding-inline:8px}
+      & .kt-unit-review-art>svg{max-height:32vh}
+      & .kt-unit-review .kt-unit-tabs{margin:6px 0}
+    }
+  }
   .kt-unit-review-art .kt-soroban-bead{padding:3px 0;background:transparent;min-height:0;border:0;cursor:default;}
   .kt-unit-blocks{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;}
   .kt-unit-blocks span{padding:3px 8px;color:#235d76;background:#e2f1fa;border:2px solid #87bddb;border-radius:12px;}

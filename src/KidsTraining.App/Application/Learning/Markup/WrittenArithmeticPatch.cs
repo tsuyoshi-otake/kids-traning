@@ -308,7 +308,7 @@ internal static partial class LearningMarkupPatcher
   .kt-written-step-pad [role="button"],.kt-written-step-choice-grid [role="button"]{min-width:44px;min-height:44px;touch-action:manipulation;}
   .kt-written-step-pad [role="button"]:hover,.kt-written-step-choice-grid [role="button"]:hover{filter:brightness(.97);transform:translateY(-1px);}.kt-written-step-pad [role="button"]:active,.kt-written-step-choice-grid [role="button"]:active{transform:translateY(3px);box-shadow:0 2px 0 #d8c4a0!important;}.kt-written-step-pad [role="button"]:focus-visible,.kt-written-step-choice-grid [role="button"]:focus-visible{outline:4px solid #155eef;outline-offset:3px;}
   @media (prefers-reduced-motion:reduce){.kt-written-step-pad [role="button"],.kt-written-step-choice-grid [role="button"]{transition:none!important;}}
-  @media (min-width:761px) and (max-height:900px){
+  @media (min-width:761px) and (max-height:1000px){
     .kt-written-step-shell{gap:18px;margin-top:6px;}.kt-written-step-work,.kt-written-step-controls{gap:8px;}
     .kt-written-step-note{padding:5px 10px;border-width:2px;border-radius:12px;font-size:14px;line-height:1.25;}
     .kt-written-step-board{min-height:0;padding:8px 14px;border-width:3px;border-radius:20px;box-shadow:0 3px 0 #ead9bd;font-size:clamp(28px,4.2vh,38px);line-height:1.02;}

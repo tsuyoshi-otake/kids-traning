@@ -109,7 +109,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "const plen=String(q.prompt||'').length;promptStyle='font-size:'+(plen>16?30:(plen>11?40:54))+'px; font-weight:900; text-align:center; margin-bottom:6px; white-space:'+(plen>16?'normal':'nowrap')+'; max-width:880px; line-height:1.35;';",
-            "const plen=String(q.prompt||'').length,promptSize=plen>48?28:(plen>32?32:(plen>20?36:(plen>12?44:56)));promptStyle='font-size:'+promptSize+'px; font-weight:900; text-align:center; margin-bottom:8px; white-space:pre-line; max-width:min(880px,92vw); line-height:1.65; padding:.5em 16px .15em; overflow-wrap:break-word; word-break:normal;';",
+            "const plen=String(q.prompt||'').length,promptSize=plen>48?28:(plen>32?32:(plen>20?36:(plen>12?44:56)));promptStyle='font-size:calc('+promptSize+'px * var(--kt-prompt-scale, 1)); font-weight:900; text-align:center; margin-bottom:8px; white-space:pre-line; max-width:min(880px,92vw); line-height:1.65; padding:.5em 16px .15em; overflow-wrap:break-word; word-break:normal;';",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -1054,18 +1054,60 @@ internal static partial class LearningMarkupPatcher
   .kt-lesson-art:has(svg[data-diagram]) { width: min(336px, 100%); }
   .kt-lesson-art svg[data-diagram] { width: 100%; }
   @media (min-width: 901px) {
+    .kt-question-prompt { --kt-prompt-scale: .875; }
+    .kt-attempt-notice { font-size: 16px !important; padding: 4px 12px !important; margin-top: 6px !important; }
+    /* The second miss adds both a hint and four answer keys. Keep the
+       column work beside the current step and its input, not above them. */
+    .kt-hissan-layout, .kt-numeric-layout { margin-top: 8px !important; gap: 16px !important; }
+    .kt-hissan-work {
+      display: grid !important;
+      grid-template-columns: minmax(240px, 38%) minmax(0, 1fr);
+      align-content: center;
+      gap: 10px 16px !important;
+      & > :first-child { grid-row: 1 / span 4; align-items: center; }
+    }
+    .kt-number-entry { height: 56px !important; font-size: 36px !important; }
+    .kt-number-hint { font-size: 16px !important; padding: 5px 12px !important; }
+    .kt-numeric-layout {
+      & > :first-child { min-width: 0; }
+      & > :first-child > div { margin-top: 6px !important; }
+      & > :first-child > :first-child { margin-top: 0 !important; gap: 6px !important; padding: 8px !important; }
+      & .kt-numeric-prompt { padding: 0 !important; margin: 0 !important; line-height: 1.4 !important; }
+      & .kt-numeric-figure svg { max-height: min(22vh, 216px); }
+      & :has(> .kt-numeric-figure):has(> .kt-numeric-prompt) {
+        flex-direction: row !important;
+        & .kt-numeric-figure { flex: 0 1 46%; }
+        & .kt-numeric-prompt { min-width: 0; flex: 1; font-size: clamp(20px, min(2.5vw, 3.5vh), 28px) !important; }
+      }
+    }
+    :is(.kt-numeric-layout,.kt-hissan-layout) .kt-keypad { align-content: center !important; }
+    .kt-calibration-prompt { font-size: clamp(21px, 3.2vh, 32px) !important; }
+    .kt-kokugo-prompt { font-size: clamp(26px, 3vw, 42px) !important; }
+    .kt-choice-stage .kt-choice-button { font-size: clamp(18px, 1.5vw, 22px) !important; }
+    .kt-choice-stage .kt-choice-instruction { font-size: 17px !important; }
+    .kt-question-metadata :is(.kt-tool-launch, .kt-speech-button, .kt-lesson-open) {
+      font-size: 16px; padding-inline: 10px;
+    }
+    .kt-choice-stage:has(.kt-measure-row[data-viz-kind="chart"]) .kt-choice-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+    .kt-feedback-screen .kt-feedback-next { font-size: clamp(21px, 2.8vh, 26px); }
+    .kt-feedback-screen .kt-feedback-title { font-size: clamp(36px, 4.8vh, 50px); }
+    .kt-clear-title { font-size: clamp(40px, 6vh, 54px) !important; }
     .kt-feedback-explanation .kt-feedback-figure:has(svg[data-diagram]) { width: min(320px, 30vw); }
     [data-screen-label]:has(> .kt-choice-stage):has(> .kt-data-figure) {
       display: grid !important;
       grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
       column-gap: 20px;
       align-content: center;
+      /* A retry hint is inserted between the figure and the choices. Place
+         full-width hints first so the figure and choices still share a row. */
+      & > :not(.kt-choice-stage, .kt-data-figure) { grid-column: 1 / -1; }
+      & > .kt-data-figure, & > .kt-choice-stage { order: 1; align-self: center; min-width: 0; }
+      & > .kt-quiz-reveal { order: 2; }
     }
-    [data-screen-label]:has(> .kt-data-figure) > :not(.kt-choice-stage, .kt-data-figure) { grid-column: 1 / -1; }
-    [data-screen-label]:has(> .kt-data-figure) > .kt-data-figure { align-self: center; }
-    [data-screen-label]:has(> .kt-data-figure) > .kt-choice-stage { align-self: center; min-width: 0; }
     [data-screen-label]:has(> .kt-data-figure) .kt-question-prompt { font-size: clamp(24px, 2.2vw, 33px) !important; }
-    .kt-choice-stage:has(.kt-shape-visual svg[data-diagram]) {
+    .kt-choice-stage:has(.kt-shape-visual svg[data-diagram]):where(:not(:has(.kt-reading-passage))) {
       display: grid !important;
       grid-template-columns: minmax(300px, 35%) minmax(0, 1fr);
       column-gap: 22px;
@@ -1078,33 +1120,66 @@ internal static partial class LearningMarkupPatcher
       width: 100%;
     }
     .kt-choice-stage .kt-shape-visual:has(svg[data-diagram]) > div { width: min(100%, 386px); margin: auto; }
-    .kt-choice-stage:has(svg[data-diagram]) .kt-question-prompt { font-size: clamp(26px, 2.4vw, 38px) !important; padding-top: .15em !important; }
+    .kt-choice-stage:has(svg[data-diagram]) .kt-question-prompt {
+      font-size: clamp(23px, 3.4vh, 32px) !important;
+      padding-top: .15em !important;
+    }
     .kt-choice-stage:has(svg[data-diagram]) .kt-choice-grid { justify-self: center; }
     .kt-choice-stage:has(svg[data-diagram]) .kt-choice-instruction { text-align: center; }
   }
 
-  /* A 1080p desktop at 125% is 864 CSS pixels tall. Give long passages
-     and the answer-copy choices more width before reducing any text. */
-  @media (min-width: 901px) and (max-height: 900px) {
-    .kt-feedback-screen { --kt-feedback-measure: min(1040px, 92vw); }
-    .kt-feedback-screen:has(.kt-answer-copy) .kt-feedback-mark { width: 80px; height: 80px; }
-    .kt-feedback-screen:has(.kt-feedback-figure) { padding: 10px 20px 18px !important; }
-    .kt-feedback-screen:has(.kt-feedback-figure) .kt-feedback-mark { width: 66px; height: 66px; }
-    .kt-feedback-screen:has(.kt-feedback-figure) .kt-feedback-title { font-size: 34px; }
-    .kt-feedback-screen:has(.kt-feedback-figure) .kt-answer-copy { padding: 6px 12px; }
-    .kt-feedback-screen:has(.kt-feedback-figure) .kt-answer-copy-choice { padding: 6px; font-size: 19px; }
-    .kt-feedback-screen:has(.kt-feedback-figure) > div { margin-top: 6px !important; }
-    .kt-feedback-screen:has(.kt-data-figure):has(.kt-answer-copy) {
+  /* Use the available width even above 900px. A 760px feedback column
+     wraps a long prompt into more lines at 100% than at 125% scaling. */
+  @media (min-width: 901px) {
+    .kt-feedback-screen {
+      --kt-feedback-measure: min(1180px, 92vw);
+      & .kt-feedback-answer, & .kt-feedback-explanation-body { font-size: clamp(17px, 2.2vh, 22px); line-height: 1.5; }
+      & .kt-answer-copy-choice { font-size: clamp(17px, 2.2vh, 22px); overflow-wrap: anywhere; }
+    }
+    .kt-feedback-screen:has(.kt-feedback-xp + .kt-feedback-score):not([data-unit-practice="true"]) {
       display: grid !important;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       align-content: safe center;
       justify-items: center;
       column-gap: 12px;
+      & > div:not(.kt-feedback-xp, .kt-feedback-score) { grid-column: 1 / -1; }
+      & .kt-feedback-xp { justify-self: end; }
+      & .kt-feedback-score { justify-self: start; }
     }
-    .kt-feedback-screen:has(.kt-data-figure) > div:not(.kt-feedback-xp, .kt-feedback-score) { grid-column: 1 / -1; }
-    .kt-feedback-screen:has(.kt-data-figure) .kt-feedback-xp { justify-self: end; }
-    .kt-feedback-screen:has(.kt-data-figure) .kt-feedback-score { justify-self: start; }
-    .kt-feedback-screen:has(.kt-data-figure) .kt-feedback-explanation { padding: 6px 12px; }
+    .kt-feedback-screen:has(.kt-feedback-figure, .kt-answer-copy) {
+      padding: 10px 20px 18px !important;
+      & .kt-feedback-mark { width: clamp(54px, 7.5vh, 100px); height: auto; }
+      & .kt-feedback-title { font-size: clamp(32px, 4vh, 44px); }
+      & > div { margin-top: 6px !important; }
+    }
+  }
+  @media (min-width: 901px) and (max-height: 900px) {
+    [data-screen-label="出題"]:has(> .kt-question-metadata) {
+      padding: 12px 24px 16px !important;
+      & .kt-question-metadata { margin-top: 8px !important; gap: 6px !important; }
+      & .kt-question-metadata > span:not(.kt-primary-reader) { font-size: 16px !important; padding: 4px 10px !important; }
+      & .kt-choice-grid { grid-auto-rows: minmax(62px, auto); gap: 10px !important; margin-top: 10px !important; }
+      & .kt-choice-button { min-height: 62px !important; padding: 6px 10px !important; font-size: clamp(17px, 2.4vh, 21px) !important; }
+      & .kt-choice-stage > .kt-question-prompt:not(:has(.kt-reading-passage, .kt-rich-math)) {
+        max-width: min(1060px, 100%) !important;
+        padding-block: .15em !important;
+        line-height: 1.55 !important;
+      }
+      & .kt-quiz-reveal { margin-top: 8px; padding-block: 6px; }
+      @media (max-width: 1100px) {
+        & .kt-question-metadata > span:not(.kt-primary-reader) { font-size: 15px !important; padding-inline: 6px !important; }
+        & .kt-question-metadata :is(.kt-tool-launch, .kt-speech-button, .kt-lesson-open) {
+          font-size: 15px !important; padding-inline: 7px !important;
+        }
+      }
+    }
+    [data-screen-label="プロフィール作成"] { padding-block: 12px !important; }
+    .kt-feedback-screen {
+      & .kt-feedback-answer, & .kt-feedback-explanation, & .kt-answer-copy { padding: 6px 12px; margin-top: 6px; }
+      & .kt-answer-copy-choice { min-height: 44px; padding: 4px 8px; }
+      & .kt-feedback-next { margin-top: 10px; }
+    }
+    .kt-feedback-screen:has(.kt-feedback-figure) .kt-feedback-figure { max-width: min(30vw, 36vh); }
     .kt-feedback-screen:has(.kt-data-figure) .kt-feedback-figure { width: min(36vw, 350px); }
     .kt-feedback-screen:has(.kt-data-figure) .kt-feedback-mark { width: 52px; height: 52px; }
   }
@@ -1143,6 +1218,50 @@ internal static partial class LearningMarkupPatcher
     padding-top: 8px;
     color: #214e70;
     font-weight: 900;
+  }
+
+  /* Keep the illustrated passage beside its answer controls. The illustration
+     must not reserve an entire column while text and choices stack in the other. */
+  @media (min-width: 901px) {
+    .kt-choice-stage:has(> .kt-question-prompt .kt-reading-passage),
+    div:has(> .kt-placement-figure svg[data-diagram]) {
+      display: grid !important;
+      grid-template-columns: minmax(0, 57fr) minmax(0, 43fr);
+      grid-template-rows: auto auto auto;
+      column-gap: clamp(12px, 1.5vw, 28px);
+      align-content: center;
+      & > .kt-question-prompt {
+        grid-area: 1 / 1 / 4 / 2;
+        width: 100%;
+        max-width: 100% !important;
+        margin: 0 !important;
+        font-size: clamp(17px, min(1.55vw, 2.45vh), 23px) !important;
+        line-height: 1.7 !important;
+      }
+      & > .kt-calibration-prompt { text-align: start !important; }
+      & > :is(.kt-shape-visual, .kt-placement-figure) { grid-area: 1 / 2; align-self: end; justify-self: center; }
+      & > .kt-shape-visual > div { width: min(100%, 42vh, 386px); }
+      & > :is(.kt-choice-instruction, .kt-placement-figure + div) { grid-area: 2 / 2; text-align: center; }
+      & > .kt-choice-grid { grid-area: 3 / 2; align-self: start; }
+      & .kt-choice-button { font-size: clamp(16px, 2.3vh, 21px) !important; padding: 6px 10px !important; }
+    }
+  }
+
+  /* Keep fixed bead offsets and PIN keys proportional on short laptop displays. */
+  @media (min-width: 961px) and (max-height: 719px) {
+    [data-screen-label="プロフィール作成"] > div { zoom: .85; }
+    [data-screen-label="緊急解除"] { padding-block: 12px !important; }
+    [data-screen-label="緊急解除"] > div { zoom: .94; }
+    [data-screen-label="出題"]:has(> .kt-question-metadata) {
+      padding-block: 6px 10px !important;
+      & .kt-question-metadata { margin-top: 4px !important; }
+      & .kt-quiz-reveal { margin-top: 4px; }
+      & .kt-soroban { zoom: .82; }
+      & .kt-choice-stage:has(.kt-kokugo-prompt, .kt-shape-visual, > div > svg):not(:has(.kt-reading-passage)) { zoom: .9; }
+      & .kt-number-entry { height: 48px !important; }
+    }
+    .kt-feedback-screen > div, .kt-lesson-body { zoom: .9; }
+    .kt-tool .kt-reading-activity { zoom: .9; }
   }
 
   @media (prefers-reduced-motion: reduce) {

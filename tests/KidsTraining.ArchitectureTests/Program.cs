@@ -189,7 +189,7 @@ internal static class Program
             "written-work rows are not a clean shared column grid or still show placeholder/inline annotations");
         Assert(
             html.Contains("class=\"kt-written-step-controls\"", StringComparison.Ordinal) &&
-            html.Contains("@media (min-width:761px) and (max-height:900px)", StringComparison.Ordinal) &&
+            html.Contains("@media (min-width:761px) and (max-height:1000px)", StringComparison.Ordinal) &&
             html.Contains(".kt-written-step-board{min-height:0", StringComparison.Ordinal) &&
             html.Contains("height:clamp(48px,7.2vh,64px)!important", StringComparison.Ordinal),
             "written-work does not use a viewport-height-aware control column and compact board");
@@ -1203,10 +1203,30 @@ internal static class Program
             "feedback hanamaru/batsu SVG marks or their draw animation are missing");
         Assert(
             html.Contains("@media (min-width: 901px) and (max-height: 900px)", StringComparison.Ordinal) &&
-            html.Contains("--kt-feedback-measure: min(1040px, 92vw)", StringComparison.Ordinal) &&
-            html.Contains(".kt-feedback-screen:has(.kt-answer-copy) .kt-feedback-mark", StringComparison.Ordinal) &&
-            html.Contains(".kt-feedback-screen:has(.kt-data-figure):has(.kt-answer-copy)", StringComparison.Ordinal),
+            html.Contains("--kt-feedback-measure: min(1180px, 92vw)", StringComparison.Ordinal) &&
+            html.Contains(".kt-feedback-screen:has(.kt-feedback-figure, .kt-answer-copy)", StringComparison.Ordinal) &&
+            html.Contains(".kt-feedback-screen:has(.kt-feedback-xp + .kt-feedback-score)", StringComparison.Ordinal) &&
+            html.Contains(".kt-feedback-screen:has(.kt-data-figure) .kt-feedback-figure", StringComparison.Ordinal),
             "compact desktop feedback must cover 864px at 125% scaling, including answer-copy and chart questions");
+        Assert(
+            html.Contains(".kt-choice-stage:has(> .kt-question-prompt .kt-reading-passage)", StringComparison.Ordinal) &&
+            html.Contains("div:has(> .kt-placement-figure svg[data-diagram])", StringComparison.Ordinal) &&
+            html.Contains("grid-template-columns: minmax(0, 57fr) minmax(0, 43fr)", StringComparison.Ordinal) &&
+            html.Contains("grid-area: 1 / 1 / 4 / 2", StringComparison.Ordinal),
+            "desktop reading and illustrated placement prompts must share the available width with their choices");
+        Assert(
+            html.Contains("class=\"kt-hissan-work\"", StringComparison.Ordinal) &&
+            html.Contains("class=\"kt-attempt-notice\"", StringComparison.Ordinal) &&
+            html.Contains(".kt-soroban ~ .kt-numeric-layout", StringComparison.Ordinal) &&
+            html.Contains(".kt-soroban:has(+ .kt-attempt-notice)", StringComparison.Ordinal),
+            "the remaining-attempt notice must not separate the abacus and number pad into stacked rows");
+        Assert(
+            html.Contains(".kt-unit-result:has(.kt-unit-review)", StringComparison.Ordinal) &&
+            html.Contains(".kt-drill-feedback:has(> .kt-drill-multiplication, > .kt-drill-dots)", StringComparison.Ordinal) &&
+            html.Contains(".kt-drill-stage:has(.kt-keyboard)", StringComparison.Ordinal) &&
+            html.Contains("className:'kt-exam-review'", StringComparison.Ordinal) &&
+            html.Contains("& > .kt-study-panel, & .kt-exam-review{overflow:auto}", StringComparison.Ordinal),
+            "desktop reviews and drill corrections must keep controls accessible beside long feedback");
 
         var markupRoot = Path.Combine(
             repositoryRoot,

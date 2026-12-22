@@ -229,6 +229,21 @@ internal static partial class LearningMarkupPatcher
   .kt-tool button:disabled { cursor: default; color: #637681; background: #f0f3f4; border-color: #ced7da; box-shadow: none; }
   .kt-tool input[type=range] { display: block; margin: 4px auto 0; width: min(95%, 440px); min-height: 42px; accent-color: #067870; }
   .kt-tool-footer { padding-top: 12px; border-top: 2px solid #efe0c6; }
+  @media (min-width:901px) {
+    .kt-tool:has(.kt-reading-activity) { width:min(94vw,1100px); }
+    .kt-tool .kt-reading-activity {
+      font-size:clamp(17px,2.3vh,21px)!important;line-height:1.65!important;gap:5px!important;
+    }
+    .kt-tool .kt-reading-activity > div { padding-block:3px!important; }
+    .kt-tool .kt-reading-activity button { min-height:36px;padding-block:3px!important; }
+    @media (max-height:820px) {
+      .kt-tool { padding:8px 18px 12px;font-size:17px; }
+      .kt-tool-board { margin:6px 0; }
+      .kt-tool-guide { min-height:0;font-size:17px; }
+      .kt-tool-actions { gap:6px;margin:8px 0; }
+      .kt-tool-footer { padding-top:6px; }
+    }
+  }
   @media (max-width: 640px) {
     .kt-question-metadata:has(.kt-primary-reader) :is(.kt-lesson-open,.kt-speech-button,.kt-tool-launch){
       min-height:44px;padding:6px 8px;font-size:16px;gap:4px;}

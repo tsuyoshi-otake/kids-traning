@@ -29,6 +29,16 @@ internal static partial class LearningMarkupPatcher
   .kt-drill-stage[data-course="spell"] .kt-drill-prompt,.kt-drill-stage:is([data-course="typing"],[data-course="kana"]) .kt-drill-prompt{font-size:44px;}
   .kt-letters{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%;max-width:820px;}
   .kt-letter-line,.kt-key-row{display:flex;gap:6px;justify-content:center;max-width:100%;}
+  @media(min-width:961px) and (max-height:900px){
+    .kt-drill-screen .kt-drill-stage:has(.kt-keyboard){gap:4px;padding-block:6px}
+    .kt-drill-screen .kt-letters{gap:4px}
+    .kt-drill-stage[data-language="true"] .kt-drill-feedback:has(.is-copy):not(:has(.kt-drill-multiplication,.kt-drill-dots)){
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;justify-items:center;
+      & .kt-drill-pair{grid-area:1/1/3/2;min-width:0}
+      & .kt-drill-explain{font-size:17px}
+      & .kt-drill-note{grid-column:2}
+    }
+  }
   .kt-letter-line span{border:2px solid #d1c4ad;border-radius:10px;min-width:0;width:48px;text-align:center;font-size:30px;font-weight:900;background:#f8f5ec;color:#695941;}
   .kt-letter-line [data-slot="done"]{background:#dbf5de;color:#21683e;border-color:#6eb482;}
   .kt-letter-line [data-slot="now"]{background:#ffefd4;color:#8c4112;border-color:#ee8c3c;}

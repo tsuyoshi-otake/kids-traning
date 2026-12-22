@@ -257,6 +257,15 @@ internal static partial class LearningMarkupPatcher
   .kt-log-tab[aria-pressed="true"]{background:#ff8a3d;border-color:#e07d2a;color:#fff;}
   .kt-log-empty{background:#fff;border:3px dashed #f0e2c8;border-radius:18px;padding:18px;text-align:center;font-size:17px;color:#6b5e45;line-height:1.6;}
   .kt-log-list{display:flex;flex-direction:column;gap:10px;}
+  @media(min-width:961px){
+    .kt-drill-mode-screen:has(.kt-log-panel){height:100dvh;}
+    .kt-log-panel{max-width:1120px;min-height:0;}
+    .kt-log-list{
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+      overflow:auto;padding:6px;scrollbar-gutter:stable;
+    }
+    .kt-log-row{align-self:start}
+  }
   .kt-log-row{background:#fff;border:3px solid #f0e2c8;border-radius:18px;padding:10px 14px;display:flex;flex-direction:column;gap:4px;min-width:0;}
   .kt-log-row-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
   .kt-log-date{font-size:15px;font-weight:700;color:#8a7a5c;}

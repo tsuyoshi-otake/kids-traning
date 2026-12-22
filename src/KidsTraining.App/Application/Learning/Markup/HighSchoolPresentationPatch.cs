@@ -255,6 +255,17 @@ internal static partial class LearningMarkupPatcher
   }
   [data-study-tone=senior] :is(.kt-feedback-explanation-body,.kt-feedback-prompt,.kt-unit-review-body) {font-weight:500!important;}
   [data-study-tone=senior] :is(.kt-feedback-answer-text,.kt-feedback-explanation-label) {color:var(--work)!important;}
+  @media(min-width:901px) {
+    .kt-feedback-screen[data-study-tone=senior] {
+      & :is(.kt-feedback-answer,.kt-feedback-explanation,.kt-answer-copy) {
+        width:var(--kt-feedback-measure)!important; padding:8px 14px!important;
+      }
+      & :is(.kt-feedback-prompt,.kt-feedback-answer-text,.kt-feedback-explanation-body,
+        .kt-feedback-explanation-label,.kt-answer-copy-ask,.kt-feedback-score,.kt-answer-copy-choice) {
+        font-size:clamp(17px,2.2vh,20px)!important; line-height:1.5!important;
+      }
+    }
+  }
   [data-study-tone=senior][data-screen-label='もういちど']>div,
   [data-study-tone=senior][data-screen-label='合格・解除']>div {flex-wrap:wrap;justify-content:center;max-width:100%;text-align:center;}
   [data-study-tone=senior][data-screen-label='もういちど']>div>span,

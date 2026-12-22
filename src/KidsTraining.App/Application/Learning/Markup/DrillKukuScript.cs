@@ -142,6 +142,10 @@ internal static class DrillKukuScript
   .kt-kuku-facts button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:96px;line-height:1.4;font-size:clamp(15px,2vw,19px);}
   .kt-kuku-facts button>span:first-child{font-size:1.5em;font-weight:900;}
   .kt-kuku-facts b{color:#17694f;}
+  @media(min-width:961px) and (max-height:719px){
+    .kt-kuku{gap:6px}
+    .kt-kuku-facts button{min-height:74px;font-size:16px}
+  }
   .kt-kuku-facts [data-active="true"]{background:#fff2c5;border-color:#c76c14;box-shadow:inset 0 0 0 1px #c76c14;}
   @media(max-width:760px){
     .kt-kuku{font-size:14px;gap:6px;}

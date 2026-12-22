@@ -95,6 +95,31 @@ internal static partial class LearningMarkupPatcher
  .kt-soroban-actions button{flex:1;min-height:48px;border:2px solid #947448;border-radius:12px;background:#fff3d8;color:#3a3326;font:inherit;font-weight:800;padding:8px;cursor:pointer;}
  .kt-soroban-actions button:last-child{background:#197e88;color:#fff;border-color:#105b63;}
  .kt-soroban-actions button:disabled{opacity:.6;cursor:default;}
+ @media(min-width:901px){
+   .kt-soroban{
+     display:grid;grid-template-columns:360px minmax(0,1fr);grid-template-rows:1fr auto 1fr;
+     width:min(100%,960px);gap:10px 24px;align-items:center;padding:6px 16px;margin:4px auto;
+   }
+   .kt-soroban-board{grid-area:1/1/4/2;}
+   .kt-soroban h3{align-self:end;margin:0;}
+   .kt-soroban-help{margin:0;}
+   .kt-soroban-controls{align-self:start;}
+   .kt-soroban-controls p{margin:0 0 8px;}
+   /* Reading the beads uses the common number pad. Moving the beads
+      instead uses the controls inside the board's own section. */
+   [data-screen-label]:has(> .kt-soroban ~ .kt-numeric-layout){
+     display:grid!important;grid-template-columns:minmax(300px,36%) minmax(0,1fr);
+     column-gap:16px;align-content:safe center;
+     & > :not(.kt-soroban,.kt-numeric-layout,.kt-attempt-notice){grid-column:1/-1;}
+     & .kt-soroban:has(+ .kt-attempt-notice){grid-row:span 2;}
+     & .kt-attempt-notice{justify-self:center;}
+     & .kt-soroban{display:flex;flex-direction:column;padding:6px;gap:4px;font-size:15px;text-align:center;}
+     & .kt-numeric-layout{gap:12px!important;margin-top:6px!important;align-self:center;}
+     & .kt-numeric-layout > :first-child{min-width:0;}
+     & .kt-numeric-prompt{font-size:clamp(20px,2vw,28px)!important;padding:0!important;}
+     & .kt-keypad{width:clamp(210px,21vw,300px)!important;gap:8px!important;}
+   }
+ }
  @media(max-width:480px){div:has(> .kt-question-metadata):has(.kt-soroban){padding:16px!important;} .kt-soroban{padding:10px;font-size:16px;} .kt-soroban h3{font-size:22px;} .kt-soroban-board{gap:6px;padding:6px;}}
 </style>
 """;

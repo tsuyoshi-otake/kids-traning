@@ -120,7 +120,7 @@ internal static partial class LearningMarkupPatcher
         row(d.missed.length?button('失点した'+d.missed.length+'問を解き直す（'+clock(Math.max(90,d.missed.length*90))+'）',repeat,{className:'kt-study-main'}):null,
           button('演習を選び直す',()=>{if(current())this.setStudioData({});})));
       const sorted=d.results.map((r,i)=>({...r,number:i+1})).sort((a,b)=>Number(a.correct)-Number(b.correct));
-      return h(React.Fragment,null,summary,
+      const review=h('div',{className:'kt-exam-review'},
         h('details',{className:'kt-study-panel'},h('summary',{style:{cursor:'pointer'}},'使用した資料を見る'),this.examSourceView(grade,paper.sources)),
         ...sorted.map(r=>{
           const unit=this.curriculumUnit(r.unitId),prior=unit.grade<grade;
@@ -139,6 +139,7 @@ internal static partial class LearningMarkupPatcher
               h('div',null,h('small',null,prior?'前の学年に戻って確認':'もう一度練習'),read(unit.label),'　レベル'+r.stage),
               button('「'+r.focus+'」を練習',practice)));
         }));
+      return h(React.Fragment,null,summary,review);
     }
     const {answers,index,remaining}=d,item=paper.items[index],count=answers.filter(a=>a!=null).length;
     const go=i=>()=>this.examEvent(paper,'go',i);
@@ -160,7 +161,7 @@ internal static partial class LearningMarkupPatcher
       }),
       h('small',null,'選んだ答えをもう一度押すと、選択を解除できます。'),
       row(index?button('前の問題',go(index-1)):null,button(index+1===answers.length?'提出前に確認':'次の問題',go(index+1),{className:'kt-study-main'})));
-    return h(React.Fragment,null,status,h('div',{style:columns},this.examSourceView(grade,paper.sources),form));
+    return h(React.Fragment,null,status,h('div',{className:'kt-exam-question',style:columns},this.examSourceView(grade,paper.sources),form));
   }
 """;
 }

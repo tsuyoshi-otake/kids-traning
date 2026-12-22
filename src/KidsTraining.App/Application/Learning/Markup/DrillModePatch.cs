@@ -1401,6 +1401,10 @@ this._drillKeyHandler=e=>{
   .kt-drill-stage-option .kt-drill-bar{display:block;width:100%;margin-top:2px;}
   .kt-drill-stage-status{font-size:15px;font-weight:800;line-height:1.3;}
   .kt-drill-stage-chip{flex:none;background:#fff;border:3px solid #f0e2c8;border-radius:16px;padding:3px 12px;font-size:15px;font-weight:900;color:#3a3326;}
+  @media (min-width:901px) and (max-height:820px){
+    .kt-drill-mode-panel:has(.kt-drill-stage-options[data-many="true"]){max-width:1000px;gap:6px;}
+    .kt-drill-stage-options[data-many="true"] .kt-drill-stage-option{padding:36px 8px 10px;gap:4px;}
+  }
   .kt-drill-screen{position:relative;min-height:100vh;display:flex;flex-direction:column;gap:12px;padding:22px 44px 30px;}
   .kt-drill-head{display:flex;align-items:center;gap:14px;}
   .kt-drill-quit{flex:none;background:#fff;border:3px solid #f0e2c8;border-radius:20px;padding:6px 14px;font-size:16px;font-weight:700;color:#6b5e45;cursor:pointer;}
@@ -1459,6 +1463,35 @@ this._drillKeyHandler=e=>{
   .kt-drill-mode-back:active,.kt-drill-quit:active,.kt-drill-back:active,.kt-drill-reset:active{transform:translateY(2px);}
   .kt-drill-mode-option:focus-visible,.kt-drill-stage-option:focus-visible,.kt-drill-mode-back:focus-visible,.kt-drill-card-body:focus-visible,.kt-drill-reset:focus-visible,.kt-drill-quit:focus-visible,.kt-drill-pick-btn:focus-visible,.kt-drill-next:focus-visible,.kt-drill-back:focus-visible,.kt-drill-pad [role="button"]:focus-visible{outline:4px solid #2f7ccd;outline-offset:3px;}
 
+  @media (min-width:901px) {
+    .kt-drill-mode-panel .kt-drill-mode-question{font-size:clamp(26px,4vh,32px);}
+    .kt-drill-feedback:has(> .kt-drill-multiplication, > .kt-drill-dots){
+      display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-content:center;justify-items:center;
+      max-width:990px;
+      & > :is(.kt-drill-multiplication,.kt-drill-dots){grid-area:1/1/5/2;max-width:100%;}
+      & > :is(.kt-drill-pair,.kt-drill-note,.kt-drill-explain){grid-column:2;min-width:0;overflow-wrap:anywhere;}
+    }
+    @media (max-height:900px){
+      .kt-drill-mode-screen[data-screen-label], .kt-drill-screen[data-screen-label]{padding-block:6px 10px;gap:8px;}
+      .kt-drill-screen .kt-drill-stage{padding:10px;gap:8px;}
+      .kt-drill-screen .kt-drill-feedback{min-height:clamp(132px,23vh,200px);gap:4px;}
+      .kt-drill-screen .kt-drill-note{padding:4px 10px;font-size:17px;}
+      .kt-drill-screen .kt-drill-pair{padding:4px 12px;}
+      .kt-drill-screen .kt-drill-pair-main{font-size:clamp(24px,4vh,34px);}
+      .kt-drill-screen .kt-drill-pair-sub{font-size:clamp(18px,3vh,24px);}
+    }
+    @media (max-height:719px){
+      .kt-drill-mode-screen .kt-drill-mode-panel{gap:4px;}
+      .kt-drill-stage-options[data-many="true"]{gap:8px;margin-top:2px;}
+    }
+    .kt-drill-mode-panel .kt-drill-stage-name{font-size:20px;}
+    .kt-drill-screen .kt-drill-title{font-size:19px;}
+    .kt-drill-screen .kt-drill-count{font-size:18px;}
+    .kt-drill-screen :is(.kt-drill-prompt,.kt-drill-hissan){font-size:clamp(46px,6.6vh,62px);}
+    .kt-drill-screen .kt-drill-ans{font-size:clamp(36px,5vh,46px);}
+    .kt-drill-screen .kt-drill-pick-btn{font-size:clamp(26px,3.6vh,34px);}
+    .kt-drill-screen .kt-drill-finish-title{font-size:clamp(30px,4.2vh,38px);}
+  }
   @media (max-width: 1100px) {
     .kt-drill-screen{padding:18px 26px 24px;}
     .kt-drill-side{width:250px;}

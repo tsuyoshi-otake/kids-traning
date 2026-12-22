@@ -53,6 +53,27 @@ internal static partial class LearningMarkupPatcher
       .kt-discovery .ds-stats {margin:10px auto;text-align:left;max-width:640px}
       .kt-discovery .ds-bar {height:12px;border-radius:8px;background:#d3e1ee;overflow:hidden;margin-bottom:8px}
       .kt-discovery .ds-bar span {display:block;height:100%;background:#126475;border-radius:8px}
+      @media(min-width:961px){
+        .kt-discovery[data-discovery^="map-"] {
+          display:grid;grid-template-columns:minmax(638px,2fr) minmax(0,1fr);gap:3px 14px;align-items:center;
+          & > nav, & > small {grid-column:1/-1}
+          & .ds-surface, & .ds-surface>div {display:contents}
+          & .ds-map-scroll {grid-area:2/1/9/2;container-type:inline-size}
+          & .ds-surface>div>small {grid-area:9/1;text-align:center}
+          & .ds-stats, & .ds-row {margin-block:2px}
+          & .ds-help {padding:6px 10px}
+        }
+        .kt-discovery .ds-map button {min-height:clamp(28px,4.2vh,39px);font-size:clamp(12px,1.9cqw,16px)!important;line-height:1.25}
+        .kt-discovery .ds-row {margin:5px auto}
+        .kt-discovery .ds-question {padding:6px 12px;margin:6px auto}
+        .kt-discovery .ds-surface {padding:8px}
+        .kt-discovery[data-discovery=insect] .ds-surface>div{
+          display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:center;gap:6px 16px;
+          & > .ds-row:first-child {grid-area:1/1/4/2}
+          & > button {justify-self:center}
+        }
+        .kt-discovery[data-discovery=moon] .ds-row svg {max-height:clamp(180px,calc(100vh - 470px),340px)}
+      }
       @media(max-width:520px){.kt-discovery button {padding:6px 8px}.kt-discovery .ds-range {gap:5px}.kt-discovery .ds-row {gap:5px}}
     `;
     return h('section',{className:'kt-discovery','data-discovery':model.id},

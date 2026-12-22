@@ -54,7 +54,7 @@ const total=S.session&&Array.isArray(S.session.rolePlan)?S.session.rolePlan.leng
             "      <!-- NUMERIC -->",
             """
       <sc-if value="{{ hasAttemptNotice }}" hint-placeholder-val="{{ false }}">
-        <div role="status" style="align-self:center; margin-top:10px; background:#fff6db; text-wrap:balance; line-height:1.6; border:3px solid #ffd24a; border-radius:18px; padding:8px 18px; color:#7a5d00; font-size:18px; font-weight:900;">{{ attemptNoticeRich }}</div>
+        <div class="kt-attempt-notice" role="status" style="align-self:center; margin-top:10px; background:#fff6db; text-wrap:balance; line-height:1.6; border:3px solid #ffd24a; border-radius:18px; padding:8px 18px; color:#7a5d00; font-size:18px; font-weight:900;">{{ attemptNoticeRich }}</div>
       </sc-if>
 
       <!-- NUMERIC -->

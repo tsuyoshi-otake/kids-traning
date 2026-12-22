@@ -105,6 +105,9 @@ internal static partial class LearningMarkupPatcher
   .kt-book-passage .kt-reading-text{display:block;overflow:auto;max-height:clamp(11em,39vh,24em);scrollbar-gutter:stable;}
   .kt-book-passage .kt-reading-paragraph{display:grid;grid-template-columns:1.5em minmax(0,1fr);gap:.4em;margin-top:.5em;line-height:1.95;}
   .kt-book-number{background:#e3f2ed;color:#1b6459;border-radius:50%;text-align:center;align-self:start;font-size:.8em;line-height:1.86;}
+  @media(min-width:901px){
+    .kt-book-passage .kt-reading-text{max-height:clamp(9em,34vh,24em)}
+  }
   .kt-choice-stage .kt-question-prompt:has(.kt-book-passage){font-size:clamp(18px,1.6vw,23px)!important;}
   .kt-book-passage :is(summary,.kt-reading-text):focus-visible{outline:3px solid #1165a2;outline-offset:1px;}
 """;

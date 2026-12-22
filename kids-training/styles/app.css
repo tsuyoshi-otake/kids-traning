@@ -29,6 +29,40 @@
     gap: 18px;
   }
   .kt-parent-settings > div { width: 100%; min-width: 0; }
+  /* Keep navigation and reset controls visible while records grow. Each
+     independent report can be read without moving the settings off screen. */
+  @media (min-width: 961px) and (min-height: 600px) {
+    .kt-parent-dashboard {
+      display: grid;
+      box-sizing: border-box;
+      height: 100dvh;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 12px 18px;
+    }
+    .kt-parent-dashboard > div:first-child,
+    .kt-parent-layout + div { grid-column: 1 / -1; }
+    .kt-parent-dashboard > div:first-child > div:first-child > div:first-child { font-size: 25px !important; }
+    .kt-parent-dashboard > div:first-child > div:first-child > div + div { font-size: 15px !important; }
+    .kt-parent-layout { display: contents; }
+    .kt-parent-dashboard > section,
+    .kt-parent-layout > div {
+      overflow: auto;
+      min-width: 0;
+      margin: 0 !important;
+      scrollbar-gutter: stable;
+    }
+    .kt-parent-dashboard > section, .kt-parent-layout > div:first-child,
+    .kt-parent-layout > div + div > div { padding: 12px !important; }
+    .kt-parent-layout > div + div > div { flex: none; }
+    .kt-parent-unit { grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; margin-bottom: 10px; }
+    .kt-parent-unit > span:first-child { grid-column: 1 / -1; font-size: 16px !important; }
+    .kt-parent-settings { gap: 12px; margin-top: 14px; }
+    .kt-parent-layout + div { margin: 0 !important; padding-right: 64px; }
+    .kt-parent-layout + div > div { padding: 8px 14px !important; gap: 6px !important; }
+    .kt-parent-layout + div button { font-size: 16px !important; padding: 8px 12px !important; }
+  }
   @media (max-width: 1060px) {
     .kt-parent-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   }
