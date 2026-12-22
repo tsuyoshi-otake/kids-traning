@@ -1257,10 +1257,13 @@ internal static partial class LearningMarkupPatcher
       & .kt-question-metadata { margin-top: 4px !important; }
       & .kt-quiz-reveal { margin-top: 4px; }
       & .kt-soroban { zoom: .82; }
-      & .kt-choice-stage:has(.kt-kokugo-prompt, .kt-shape-visual, > div > svg):not(:has(.kt-reading-passage)) { zoom: .9; }
+      & .kt-choice-stage:has(.kt-kokugo-prompt, .kt-shape-visual, .kt-measure-visual, > div > svg):not(:has(.kt-reading-passage)) { zoom: .9; }
       & .kt-number-entry { height: 48px !important; }
     }
     .kt-feedback-screen > div, .kt-lesson-body { zoom: .9; }
+    .kt-feedback-screen:has(.kt-data-figure) .kt-answer-copy-choices {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
     .kt-tool .kt-reading-activity { zoom: .9; }
   }
 
