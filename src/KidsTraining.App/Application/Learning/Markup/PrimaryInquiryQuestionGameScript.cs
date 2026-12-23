@@ -131,8 +131,10 @@ internal static partial class LearningMarkupPatcher
       return compare(counts[0]+'往復を3回測ったよ。合計を何でわればいいかな？',[
         ['記録をたす',seconds.join(' + ')+' ＝ '+sum+'秒'],['3回に分ける',sum+' ÷ 3 ＝ '+sum/3+'秒']]);
     }
-    if(seconds.length===2)return compare('アとイの音が出る間かくを、1往復ずつに直そう。',
-      seconds.map((s,i)=>[['ア','イ'][i],s+'秒 ÷ '+counts[i]+'往復 ＝ '+s/counts[i]+'秒',s/counts[i]]));
+    // Read each time with its own count. The story also mentions 1往復 on its own.
+    const paired=Array.from(p.matchAll(/([アイ])は(\d+)秒で(\d+)往復/g));
+    if(paired.length===2)return compare('アとイの音が出る間かくを、1往復ずつに直そう。',
+      paired.map(([,name,s,n])=>[name,s+'秒 ÷ '+n+'往復 ＝ '+s/n+'秒',s/n]));
     const oneWay=p.includes('左のはし')||p.includes('左から');
     const n=oneWay?(counts[0]||1):Math.max(...counts);
     if(!Number.isInteger(n)||n<1||n>30||step>2*n)return null;

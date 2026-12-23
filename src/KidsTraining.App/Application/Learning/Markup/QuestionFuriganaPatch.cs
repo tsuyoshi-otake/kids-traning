@@ -108,10 +108,23 @@ internal static partial class LearningMarkupPatcher
     ['医者','いしゃ'],['運動','うんどう'],['英語','えいご'],['荷物','にもつ'],['角','かく'],['時間','じかん'],
   ].concat(this.kanjiCurriculumEntries().filter(entry=>entry.word&&entry.word!==entry.k).map(entry=>[entry.word,entry.r]),this.furiganaInflections(),this.furiganaVocabulary(),this.drillJapaneseReadings());}
   furiganaTrie(){if(this._furiganaTrie)return this._furiganaTrie;const root=Object.create(null);for(const entry of this.furiganaEntries()){let node=root;for(const ch of entry[0]){if(!node[ch])node[ch]=Object.create(null);node=node[ch];}node.$=entry;}this._furiganaTrie=root;return root;}
-  // Counters need the whole number (四時 is よじ, 一本 is いっぽん).
+  // Counters need the whole number (四時 is よじ, 一本 is いっぽん, 1.2人 is いってんににん).
   // Limit the match length and cache vocabulary once; annotation work stays linear in text length.
-  furiganaNumberAt(text,index){const match=text.slice(index,index+32).match(/^([0-9]+|[一二三四五六七八九十百千]+)(万人|万円|週間|時間|年間|年生|か月|ヶ月|人分|円玉|円札|回転|個分|本分|ひき|びき|ぴき|人|分|本|匹|冊|個|回|枚|台|店|年|月|日|時|秒|乗|面|度|円|つ)/);if(!match)return null;const raw=match[1],counter=['ひき','びき','ぴき'].includes(match[2])?'匹':({円玉:'円',円札:'円',回転:'回',個分:'個',本分:'本'}[match[2]]||match[2]),digits='一二三四五六七八九',units={十:10,百:100,千:1000};let number=0,pending=0;if(/^[0-9]+$/.test(raw))number=Number(raw);else{for(const ch of raw){if(units[ch]){number+=(pending||1)*units[ch];pending=0;}else{if(pending)return null;pending=digits.indexOf(ch)+1;}}number+=pending;}if(number<1||number>9999)return null;
-    const digit=['','いち','に','さん','よん','ご','ろく','なな','はち','きゅう'],say=n=>{let r='';const th=Math.floor(n/1000),h=Math.floor(n%1000/100),t=Math.floor(n%100/10),u=n%10;if(th)r+=th===1?'せん':th===3?'さんぜん':th===8?'はっせん':digit[th]+'せん';if(h)r+=h===1?'ひゃく':h===3?'さんびゃく':h===6?'ろっぴゃく':h===8?'はっぴゃく':digit[h]+'ひゃく';if(t)r+=(t===1?'':digit[t])+'じゅう';return r+digit[u];},after=text.slice(index+match[0].length),last=number%10;
+  furiganaNumberAt(text,index){
+    const digit=['','いち','に','さん','よん','ご','ろく','なな','はち','きゅう'],say=n=>{if(n>9999)return say(Math.floor(n/10000))+'まん'+say(n%10000);let r='';const th=Math.floor(n/1000),h=Math.floor(n%1000/100),t=Math.floor(n%100/10),u=n%10;if(th)r+=th===1?'せん':th===3?'さんぜん':th===8?'はっせん':digit[th]+'せん';if(h)r+=h===1?'ひゃく':h===3?'さんびゃく':h===6?'ろっぴゃく':h===8?'はっぴゃく':digit[h]+'ひゃく';if(t)r+=(t===1?'':digit[t])+'じゅう';return r+digit[u];};
+    const decimal=text.slice(index,index+32).match(/^([0-9]{1,8})\.([0-9]*)([0-9])(?![0-9.])/);
+    if(decimal){
+      // Say the places one by one. The last place changes its counter as the ones place
+      // after a ten does (36分, 1.6分), never as a lone 1人 or 2日. A final 0 changes nothing.
+      const [value,whole,places,last]=decimal,ones=last==='0'?'2':last;
+      const counted=this.furiganaNumberAt('3'+ones+text.slice(index+value.length),0);
+      if(!counted)return null;
+      const point=(say(Number(whole))||'れい').replace(/じゅう$/,'じゅっ').replace(/いち$/,'いっ').replace(/はち$/,'はっ')+'てん';
+      const place=Array.from(places+(last==='0'?last:''),n=>digit[n]||'れい').join('');
+      return [value+counted[0].slice(2),point+place+counted[1].slice(last==='0'?'さんじゅうに'.length:'さんじゅう'.length)];
+    }
+    const match=text.slice(index,index+32).match(/^([0-9]+|[一二三四五六七八九十百千]+)(万人|万円|週間|時間|年間|年生|か月|ヶ月|人分|円玉|円札|回転|個分|本分|ひき|びき|ぴき|人|分|本|匹|冊|個|回|枚|台|店|年|月|日|時|秒|乗|面|度|円|つ)/);if(!match)return null;const raw=match[1],counter=['ひき','びき','ぴき'].includes(match[2])?'匹':({円玉:'円',円札:'円',回転:'回',個分:'個',本分:'本'}[match[2]]||match[2]),digits='一二三四五六七八九',units={十:10,百:100,千:1000};let number=0,pending=0;if(/^[0-9]+$/.test(raw))number=Number(raw);else{for(const ch of raw){if(units[ch]){number+=(pending||1)*units[ch];pending=0;}else{if(pending)return null;pending=digits.indexOf(ch)+1;}}number+=pending;}if(number<1||number>99999999)return null;
+    const after=text.slice(index+match[0].length),last=number%10;
     // A denominator uses ぶん. Exclude time-range bins and numbered people/items.
     if(counter==='分'&&/^の(?:[0-9]+|[一二三四五六七八九十百千]+)(?=$|[\s。、！？）」』]|[をにがはのでと倍])/.test(after.slice(0,32))&&!/[〜～~－-]\s*$/.test(text.slice(Math.max(0,index-64),index)))return [match[0],say(number)+'ぶん'];
     const countedReading=reading=>{
@@ -150,6 +163,8 @@ internal static partial class LearningMarkupPatcher
     if(surface==='分'&&/時間[（(]$/.test(before))return 'ふん';
     if(surface==='時'&&/時刻[（(]$/.test(before))return 'じ';
     if(surface==='人'&&/(?:人数[（(]|□)$/.test(before))return 'にん';
+    // 0人 and 00分 have no single agreed number reading. The counter still is not ひと or ぶん.
+    if(/[0-9]$/.test(before)){const counters={人:'にん',分:'ふん',月:'がつ',日:'にち',時:'じ',年:'ねん'};if(counters[surface])return counters[surface];}
     if(interrogative){const counters={本:'ぼん',分:'ぷん',分後:'ぷんご',人:'にん',日:'にち'};if(counters[surface])return counters[surface];}
     // These readings need context beyond okurigana; the vocabulary supplies the rest.
     if(surface==='空'&&/^の\s*コップ/.test(after))return 'から';
@@ -235,6 +250,8 @@ internal static partial class LearningMarkupPatcher
       }
     };
     while(i<text.length){const protectedWord=protectedAt.get(i);if(protectedWord){flush();out.push(protectedWord);i+=protectedWord.length;continue;}
+      // Neither a counter nor a vocabulary entry may start inside a number (2点 in 72点, 5秒 in 1.5秒).
+      if(/[0-9]/.test(text[i])&&/[0-9]\.?$/.test(text.slice(Math.max(0,i-2),i))){plain+=text[i];i++;continue;}
       let node=trie,j=i,best=null;while(j<text.length&&node[text[j]]){node=node[text[j]];j++;if(node.$)best=node.$;}
       const counted=this.furiganaNumberAt(text,i);if(counted&&(!best||counted[0].length>=best[0].length))best=counted;
       const assessed=assessmentReading&&assessmentReading.surface&&text.startsWith(assessmentReading.surface,i)&&((assessmentReading.allowBare&&text===assessmentReading.surface)||(text[i-1]==='「'&&text[i+assessmentReading.surface.length]==='」')||(text[i-1]==='『'&&text[i+assessmentReading.surface.length]==='』'));if(assessed)best=[assessmentReading.surface,assessmentReading.reading];
@@ -244,7 +261,9 @@ internal static partial class LearningMarkupPatcher
       const groupSuffix=best?.[0]==='分'&&text.slice(Math.max(0,i-3),i)==='いくつ';
       if(best&&!assessed&&!groupSuffix&&best[0].length===1&&(kanji(text[i-1])||kanji(text[i+1])))best=null;
       if(best&&protectedAt.size){for(let offset=1;offset<best[0].length;offset++){if(protectedAt.has(i+offset)){best=null;break;}}}
-      if(!best){plain+=text[i];i++;continue;}flush();const surface=best[0],reading=assessed?best[1]:this.contextualFurigana(surface,best[1],text,i),key='ruby-'+i+'-'+out.length,ruby=React.createElement('ruby',{key:key,style:{rubyPosition:'over'}},surface,React.createElement('rt',{'aria-hidden':true,style:{fontSize:'.46em',fontWeight:700,lineHeight:1}},reading));out.push(ruby,React.createElement('wbr',{key:'break-'+i+'-'+out.length}));i+=surface.length;
+      if(!best){plain+=text[i];i++;continue;}flush();const surface=best[0],reading=assessed?best[1]:this.contextualFurigana(surface,best[1],text,i),key='ruby-'+i+'-'+out.length,ruby=React.createElement('ruby',{key:key,style:{rubyPosition:'over'}},surface,React.createElement('rt',{'aria-hidden':true,style:{fontSize:'.46em',fontWeight:700,lineHeight:1}},reading));i+=surface.length;out.push(ruby);
+      // A break hint overrides the browser's own rule and would start a line with 、 or 」.
+      if(!/[、。，．！？!?,.:;：；・ー〜～%％）)」』】〉》\]ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮ]/.test(text[i]))out.push(React.createElement('wbr',{key:'break-'+i+'-'+out.length}));
     }flush();return out;}
 """;
     }
