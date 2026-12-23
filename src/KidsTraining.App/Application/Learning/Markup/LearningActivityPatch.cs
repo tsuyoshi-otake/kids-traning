@@ -17,7 +17,7 @@ internal static partial class LearningMarkupPatcher
             CommuteGameScript, FestivalMarketGameScript, SurveyGameScript, QueueGameScript, ExchangeGameScript, SportsDeskGameScript,
             PolygonActivityScript, GeometryOverlayScript,
             SolidActivityScript, FractionActivityScript, AreaActivityScript, DataActivityScript, ScienceActivityScript,
-            ReadingActivityScript, PrimaryExtendedReadingScript, ReadingFitScript, ReadingSupportScript, PrimaryPromptScript, AiHintScript, PunctuationScript, RetryGuidanceScript,
+            ReadingActivityScript, PrimaryExtendedReadingScript, ReadingFitScript, ReadingSupportScript, PrimaryPromptScript, AiHintScript, StallHelpScript, StallHintScript, PunctuationScript, RetryGuidanceScript,
             TutorSessionScript, TutorViewScript, TutorArithmeticScript,
             MathCoachScript, ElementaryMathCoachScript, LanguageCoachScript, InquiryCoachScript,
             EarlyMathCoachScript, EarlyEnglishCoachScript, ScienceCoachScript, ActivityCoachScript, SocialCoachScript);

@@ -246,7 +246,7 @@ internal static class Program
             html.Contains("displayChoices=q.choices.map", StringComparison.Ordinal) &&
             html.Contains("onClick:()=>this.submit(c)", StringComparison.Ordinal) &&
             html.Contains("onSpeak:()=>this.speakEnglish(c)", StringComparison.Ordinal) &&
-            html.Contains("['choices','explanation','display','sessionRole','difficulty','practiceStep','skill']", StringComparison.Ordinal),
+            html.Contains("['choices','explanation','display','sessionRole','difficulty','half','practiceStep','skill']", StringComparison.Ordinal),
             "rich choice labels can drift from canonical grading, speech, or question identity data");
     }
 
@@ -780,7 +780,7 @@ internal static class Program
         Assert(
             html.Contains("questionIdentity(q)", StringComparison.Ordinal) &&
             html.Contains("questionFingerprint(key)", StringComparison.Ordinal) &&
-            html.Contains("for(let attempt=0;attempt<24;attempt++)", StringComparison.Ordinal) &&
+            html.Contains("for(let attempt=0;attempt<24||!found&&attempt<120;attempt++)", StringComparison.Ordinal) &&
             html.Contains("questionCounts[key]", StringComparison.Ordinal) &&
             html.Contains("recentQuestionFingerprints", StringComparison.Ordinal) &&
             html.Contains("for(const item of bankItems)", StringComparison.Ordinal) &&

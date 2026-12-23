@@ -107,6 +107,9 @@ export function auditAiHints(runtime) {
 
       window.__kidsTrainingHost.voiceQuestions=true;
       const mic=lesson(unit);
+      // This checks the microphone alone. The timed hint has its own clock,
+      // which LearningEdgeAudit covers.
+      mic.syncStall=()=>{};
       mic.syncAnswerTiming(true,false,0);
       const alarm=mic._aiAlarm;
       assert.ok(alarm);

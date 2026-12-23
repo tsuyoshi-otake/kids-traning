@@ -90,7 +90,7 @@ internal static partial class LearningMarkupPatcher
       q.writtenArithmetic?this.writtenArithmeticPlan(q)?.steps[this.state.waStep]:null;
     if(step?.prompt)return this.primarySpokenText(q,step.prompt);
     const prompt=this.primaryPromptText(q);
-    const hint=this.state.retryHint||this.state.hsHint||this.state.waHint;
+    const hint=this.state.stallHelp?.text||this.state.retryHint||this.state.hsHint||this.state.waHint;
     if(!hint||q.readingTarget||q.topic==='kokugo'||q.topic==='moji'||q.punctuation)return prompt;
     return prompt+'。ヒント。'+this.primarySpokenText(q,hint);
   }

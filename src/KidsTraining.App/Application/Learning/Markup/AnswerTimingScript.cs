@@ -9,10 +9,12 @@ internal static partial class LearningMarkupPatcher
     const sync=()=>this.syncAnswerTiming();
     const suspend=()=>this.syncAnswerTiming(false);
     const activity=()=>{if(this.state.screen==='quiz')this.syncAnswerTiming(true,true);};
+    // Moving the pointer shows that someone is there, not that they answered.
+    const present=()=>this.noteStallActivity();
     const bindings=[
       [document,'visibilitychange',sync],[window,'focus',sync],[window,'blur',suspend],
       [window,'pagehide',suspend],[window,'pageshow',sync],
-      [document,'pointerdown',activity],[document,'keydown',activity]
+      [document,'pointerdown',activity],[document,'keydown',activity],[document,'pointermove',present]
     ];
     // Capture activity inside dialogs, but only suspend on window blur.
     // Disabling the send button also blurs it while a tutor reply is pending.
@@ -20,17 +22,19 @@ internal static partial class LearningMarkupPatcher
     this._disposeAnswerTiming=()=>{
       for(const [target,event,listener] of bindings)target.removeEventListener?.(event,listener,target===document);
       this._answerClock=null;
+      this.clearStall();
     };
   }
-  syncAnswerTiming(foreground,activity=false,now=performance.now()){
+  pageInFront(){
+    return typeof document==='undefined'||(!document.hidden&&document.hasFocus?.()!==false);
+  }
+  syncAnswerTiming(foreground=this.pageInFront(),activity=false,now=performance.now()){
+    this.syncStall(foreground,activity,now);
     const s=this.state.session;
     // Unit practice still writes no timing history. Its on-screen clock is
     // needed only when the parent has enabled the optional hint button.
     const q=this.state.screen==='quiz'&&(!s?.unitPractice||this.aiHintBridge())?s?.questions?.[s.idx]:null;
     if(!q){this._answerClock=null;this.syncAiHint(null,false,now);return;}
-    if(foreground===undefined){
-      foreground=typeof document==='undefined'||(!document.hidden&&document.hasFocus?.()!==false);
-    }
     if(this._answerClock?.question!==q)this.restoreAnswerTiming(q,0);
     const clock=this._answerClock;
     if(clock.finished)return;

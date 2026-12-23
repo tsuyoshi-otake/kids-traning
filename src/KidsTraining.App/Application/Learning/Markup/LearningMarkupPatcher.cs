@@ -135,7 +135,7 @@ internal static partial class LearningMarkupPatcher
 
         markup = ReplaceRequired(markup,
             "buildSession(p,attempt){const n=this.total(),qs=[];for(let i=0;i<n;i++)qs.push(this.genFor(this.weightedPick(p)));return{questions:qs,idx:0,correct:0,attempt:attempt,startStars:p.stars};}",
-            string.Join("\n", BuildSessionScript(), PracticeReviewScript, TutorPracticeScript, TutorGuidanceScript,
+            string.Join("\n", BuildSessionScript(), LearningStepScript, PracticeReviewScript, TutorPracticeScript, TutorGuidanceScript,
                 FoundationScript, PrimaryFoundationScript, SecondaryFoundationScript),
             StringComparison.Ordinal);
 
@@ -317,12 +317,12 @@ calibAnswer(c){
     private static string BuildSessionScript()
     {
         return """
-questionIdentity(q){const omit=new Set(['choices','explanation','display','sessionRole','difficulty','practiceStep','skill']),normalize=v=>{if(Array.isArray(v))return v.map(normalize);if(v&&typeof v==='object'){const out={};for(const k of Object.keys(v).sort())if(!omit.has(k))out[k]=normalize(v[k]);return out;}return v;};return JSON.stringify(normalize(q));}
+questionIdentity(q){const omit=new Set(['choices','explanation','display','sessionRole','difficulty','half','practiceStep','skill']),normalize=v=>{if(Array.isArray(v))return v.map(normalize);if(v&&typeof v==='object'){const out={};for(const k of Object.keys(v).sort())if(!omit.has(k))out[k]=normalize(v[k]);return out;}return v;};return JSON.stringify(normalize(q));}
   questionFingerprint(key){let a=2166136261,b=2246822507;for(let i=0;i<key.length;i++){const c=key.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,3266489917);}return(a>>>0).toString(36)+(b>>>0).toString(36);}
   questionCandidateScore(s,recent,key){const count=Number(s.questionCounts[key])||0,index=recent.indexOf(this.questionFingerprint(key));return count*100+(key===s.lastQuestionKey?50:0)+(index<0?0:index+1);}
   rememberQuestion(p,q,key){const id=q.unitId||this.resolveUnitId(p,q.topic),stat=this.topicStat(p,id),fingerprint=this.questionFingerprint(key),recent=(Array.isArray(stat.recentQuestionFingerprints)?stat.recentQuestionFingerprints:[]).filter(item=>item!==fingerprint);recent.push(fingerprint);stat.recentQuestionFingerprints=recent.slice(-24);}
   refreshSessionTarget(p,s){const current=s.activeTargetTopic;if(current&&!this.topicComplete(p,current))return current;const next=this.nextCurriculumTopic(p);if(next&&next!==current)s.targetTopics.push(next);s.activeTargetTopic=next||current;return s.activeTargetTopic;}
-  sessionTopic(p,s,role){const target=this.refreshSessionTarget(p,s);if(role==='review'){const due=s.reviewTopics.filter(k=>this.practiceDue(p,k));if(due.length){const topic=this.pickDuePractice(p,due),index=s.reviewTopics.indexOf(topic);if(index>=0)s.reviewTopics.splice(index,1);return topic;}}if(role==='target'||role==='exit'||role==='review')return target;const allowed=this.allowedTopics(p),practice=allowed.filter(k=>!this.topicComplete(p,k)),mixed=practice.filter(k=>k!==target),pool=mixed.length?mixed:(practice.length?practice:allowed),remaining=s.rolePlan.slice(s.questions.length).filter(r=>r==='mixed').length,current=s.mixedClusterTopic,canContinue=pool.includes(current)&&(Number(s.mixedClusterLeft)||0)>0;if(canContinue){s.mixedClusterLeft=(Number(s.mixedClusterLeft)||0)-1;return this.weightedPick(p,[current]);}const used=Array.isArray(s.mixedClusterUsed)?s.mixedClusterUsed:[],fresh=pool.filter(k=>used.indexOf(k)<0),pickPool=fresh.length?fresh:(current?pool.filter(k=>k!==current):pool),topic=this.weightedPick(p,pickPool.length?pickPool:pool);let size=Math.min(5,Math.max(1,remaining));if(remaining-size===1&&size>3)size--;s.mixedClusterTopic=topic;s.mixedClusterLeft=size-1;s.mixedClusterUsed=fresh.length?used.concat([topic]):used;return topic;}
+  sessionTopic(p,s,role){const target=this.refreshSessionTarget(p,s);if(role==='review'){const due=s.reviewTopics.filter(k=>this.practiceDue(p,k));if(due.length){const topic=this.pickDuePractice(p,due),index=s.reviewTopics.indexOf(topic);if(index>=0)s.reviewTopics.splice(index,1);return topic;}}if(role==='target'||role==='exit'||role==='review')return target;const allowed=this.allowedTopics(p),again=this.takeFollowUp(s,allowed);if(again)return again;const practice=allowed.filter(k=>!this.topicComplete(p,k)),mixed=practice.filter(k=>k!==target),pool=mixed.length?mixed:(practice.length?practice:allowed),remaining=s.rolePlan.slice(s.questions.length).filter(r=>r==='mixed').length,current=s.mixedClusterTopic,canContinue=pool.includes(current)&&(Number(s.mixedClusterLeft)||0)>0;if(canContinue){s.mixedClusterLeft=(Number(s.mixedClusterLeft)||0)-1;return this.weightedPick(p,[current]);}const used=Array.isArray(s.mixedClusterUsed)?s.mixedClusterUsed:[],fresh=pool.filter(k=>used.indexOf(k)<0),pickPool=fresh.length?fresh:(current?pool.filter(k=>k!==current):pool),topic=this.weightedPick(p,pickPool.length?pickPool:pool);let size=Math.min(5,Math.max(1,remaining));if(remaining-size===1&&size>3)size--;s.mixedClusterTopic=topic;s.mixedClusterLeft=size-1;s.mixedClusterUsed=fresh.length?used.concat([topic]):used;return topic;}
   sessionStage(p,s,topic,role){
     const id=this.resolveUnitId(p,topic),level=this.topicStage(p,id);
     const support=Math.trunc(Math.max(0,Math.min(2,Number(s.supportTopics[id])||Number(this.topicStat(p,id).supportDepth)||0)));
@@ -350,13 +350,26 @@ questionIdentity(q){const omit=new Set(['choices','explanation','display','sessi
       const plan=this.practicePlan(stat),bankItems=unit.generatorKey==='curriculum-bank'?this.curriculumBankPool(unit,stage):null;
       const preference=this.dailyReadingPreference(p,unit.grade);
       const adapt=unit.id===this.readingUnitId(unit.grade)?this.readingPlan(stat):null;
-      let best=null,bestKey='',bestScore=Infinity,bestFit=-Infinity,step='';
-      const consider=(candidate,key,skill)=>{
+      // The reading unit adapts to length and depth instead.
+      const lateSkills=unit.lateSkills?.[stage],halves=unit.id!==this.readingUnitId(unit.grade)&&
+        (bankItems?bankItems.some(item=>item.late):!!lateSkills);
+      const wanted=halves?this.wantedHalf(stat,unit,stage,role):null;
+      let best=null,bestKey='',bestScore=Infinity,bestFit=-Infinity,step='',half,found=false;
+      const consider=(candidate,key,skill,late)=>{
         const match=this.practiceMatch(plan,s,recent,key,skill,stage);
+        // A required review comes first, then a question that is still new.
+        // Among equals, and once everything was seen, stay at the learner's step.
+        // Right after a miss, a review that needs the harder half waits. The
+        // question that completes a level outranks both; its review stays queued.
+        if(wanted&&Number(late)!==wanted.half)
+          match.score+=wanted.firm?100:match.step?late&&stat.consecutiveBlocks?41:.5:
+            recent.includes(this.questionFingerprint(key))?12:.5;
+        // One that this session already asked scores 100 or more.
+        else if(!wanted||match.score<100)found=true;
         // Recency and required review always take precedence over reading demand.
         const fit=adapt?this.readingFit(candidate,unit.grade,adapt):0;
         if(match.score<bestScore||match.score===bestScore&&fit>bestFit){
-          best=candidate;bestKey=key;bestScore=match.score;bestFit=fit;step=match.step;
+          best=candidate;bestKey=key;bestScore=match.score;bestFit=fit;step=match.step;half=Number(late);
         }
         return match.score===0&&!adapt;
       };
@@ -371,19 +384,22 @@ questionIdentity(q){const omit=new Set(['choices','explanation','display','sessi
             entry={key:this.questionIdentity(q),skill:this.practiceCode(q)};
             cache.set(item,entry);
           }
-          if(consider(item,entry.key,entry.skill))break;
+          if(consider(item,entry.key,entry.skill,item.late))break;
         }
         if(best)best=this.genFor(topic,p,stage,best);
       }else{
-        for(let attempt=0;attempt<24;attempt++){
+        // Some levels make one half in fewer than one of ten questions.
+        for(let attempt=0;attempt<24||!found&&attempt<120;attempt++){
           const q=this.genFor(topic,p,stage,null,attempt<8?plan[0]?.skill:null);
-          if(consider(q,this.questionIdentity(q),plan.length?this.practiceCode(q):''))break;
+          if(consider(q,this.questionIdentity(q),plan.length?this.practiceCode(q):'',
+            halves&&lateSkills.includes(this.practiceSkill(q))))break;
           if(adapt&&attempt>=5&&bestScore===0)break;
         }
       }
       if(!best)throw new Error('Unable to generate a learning question');
       s.readingPreference=preference;
       if(step)best.practiceStep=step;
+      if(halves)best.half=half;
       return this.registerSessionQuestion(p,s,best,bestKey,role);
     }finally{this._progressionScope=previous;}
   }
