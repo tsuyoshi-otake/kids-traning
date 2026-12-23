@@ -7,7 +7,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, "componentWillUnmount(){",
             "componentWillUnmount(){this.retireAiHint();this.stopTutor();", StringComparison.Ordinal);
         return ReplaceRequired(markup, "<style id=\"kt-data-figures\">",
-            AiHintStyles + "\n" + TutorStyles + "\n<style id=\"kt-data-figures\">", StringComparison.Ordinal);
+            AiHintStyles + "\n" + TutorStyles + "\n" + StallHelpStyles + "\n<style id=\"kt-data-figures\">", StringComparison.Ordinal);
     }
 
     private const string AiHintScript = """

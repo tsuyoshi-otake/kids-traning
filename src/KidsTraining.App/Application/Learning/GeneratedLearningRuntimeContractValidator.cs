@@ -152,7 +152,7 @@ internal static class GeneratedLearningRuntimeContractValidator
         ("session-pass-goal-text", "{{ retryGoalText }}"),
         ("session-mission-target", "{{ missionTargetText }}"),
         ("lazy-session-questions", "generateSessionQuestion(p,s,role)"),
-        ("bounded-question-deduplication", "for(let attempt=0;attempt<24;attempt++)"),
+        ("bounded-question-deduplication", "for(let attempt=0;attempt<24||!found&&attempt<120;attempt++)"),
         ("adaptive-session-support", "Number(s.supportTopics[id])"),
         ("adaptive-target-advance", "refreshSessionTarget(p,s)"),
         ("question-grade-snapshot", "q.grade=unit.grade"),

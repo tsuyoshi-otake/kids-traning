@@ -21,6 +21,7 @@ const total=S.session&&Array.isArray(S.session.rolePlan)?S.session.rolePlan.leng
     const questionMistakes=modeWrittenSteps?(S.waMistakes||0):modeNumeric?(S.numMiss||0):modeChoices?(S.choiceMiss||0):modeHissan?(S.hsMistakes||0):modeTyping?(S.typeMiss||0):0;
     const attemptNotice=questionMistakes>0?
       (modeChoices?(S.retryHint||this.upperRetryHint(q,questionMistakes)):'')+this.remainingAttemptsLabel(questionMistakes):'';
+    if(modeChoices&&S.stallHelp?.keep)choices=choices.filter((_,index)=>S.stallHelp.keep.includes(q.choices[index]));
     const prog=S.session?Math.round(S.session.idx/total*100):0;
 """,
             StringComparison.Ordinal);
@@ -28,7 +29,7 @@ const total=S.session&&Array.isArray(S.session.rolePlan)?S.session.rolePlan.leng
         markup = ReplaceRequired(
             markup,
             "total:total, passLine:this.passLine(),",
-            "total:total, passLine:sess.passLine??this.passLine(), hasAttemptNotice:questionMistakes>0, attemptNotice, attemptNoticeRich:attemptNotice?this.gradeText(q?.grade,attemptNotice):null,",
+            "total:total, passLine:sess.passLine??this.passLine(), hasAttemptNotice:questionMistakes>0||!!S.stallHelp, attemptNotice, attemptNoticeRich:this.stallNotice(q,attemptNotice),",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -98,7 +99,7 @@ scoreForMistakes(misses){const n=Math.max(0,Math.min(3,Number(misses)||0));retur
 """;
 
     private static string BuildFractionalFreshQuestionScript() => """
-freshQ(){this.clearAutoAdvance();this._terminalQuestionToken='';this._answerBusy=false;return {hsStep:0,hsOnes:'',hsTens:'',hsCarry:false,hsBorrow:false,hsMistakes:0,hsHint:'',input:'',numMiss:0,numChoices:null,hsStepMiss:0,hsStepChoices:null,waStep:0,waMistakes:0,waStepMiss:0,waStepChoices:null,waHint:'',waError:'',typed:'',typeMiss:0,choiceMiss:0,firstReason:'',attemptNotice:'',learningTool:null,retryHint:'',usedAiHint:false};}
+freshQ(){this.clearAutoAdvance();this._terminalQuestionToken='';this._answerBusy=false;return {hsStep:0,hsOnes:'',hsTens:'',hsCarry:false,hsBorrow:false,hsMistakes:0,hsHint:'',input:'',numMiss:0,numChoices:null,hsStepMiss:0,hsStepChoices:null,waStep:0,waMistakes:0,waStepMiss:0,waStepChoices:null,waHint:'',waError:'',typed:'',typeMiss:0,choiceMiss:0,firstReason:'',attemptNotice:'',learningTool:null,retryHint:'',usedAiHint:false,stallHelp:null};}
 """;
 
     private static string BuildFractionalNumericCheckScript() => """
@@ -126,10 +127,14 @@ next(){this.stopEnglishSpeech();if(this._advanceBusy)return;this._advanceBusy=tr
 
     private static string BuildFractionalHissanScript() => """
   submitHissanStep(val){if(this._answerBusy||this._terminalQuestionToken===this.currentQuestionToken())return;this._answerBusy=true;const q=this.cur(),st=q.steps[this.state.hsStep],v=val!=null?val:this.state.input;if(v!==st.expect){const totalMiss=(this.state.hsMistakes||0)+1;if(totalMiss>=3){this._answerBusy=false;this.exhaustQuestion(v);return;}this.sfx('wrong');const stepMiss=(this.state.hsStepMiss||0)+1,upd={hsHint:st.explain,input:'',combo:0,hsMistakes:totalMiss,firstReason:'calculation',hsStepMiss:stepMiss};if(stepMiss>=2)upd.hsStepChoices=this.numChoicesFor(st.expect);this.setState(upd,()=>{this._answerBusy=false;});return;}const ns={input:'',hsHint:'',hsStepMiss:0,hsStepChoices:null};if(st.place==='ones'){ns.hsOnes=st.writeOnes;if(st.carry)ns.hsCarry=true;if(st.borrow)ns.hsBorrow=true;}else ns.hsTens=st.writeTens;const last=this.state.hsStep>=q.steps.length-1;if(last){this._answerBusy=false;this.setState(ns,()=>this.finishScoredQuestion(q,this.state.hsMistakes||0,{viaSteps:true,perfectXp:14,comboXp:20,assistedXp:8}));}else{this.sfx('step');this.setState({...ns,hsStep:this.state.hsStep+1},()=>{this._answerBusy=false;});}}
-  submitWrittenStep(val){if(this._answerBusy||this._terminalQuestionToken===this.currentQuestionToken())return;this._answerBusy=true;const q=this.cur(),plan=q&&typeof this.writtenArithmeticPlan==='function'?this.writtenArithmeticPlan(q):null,index=Number(this.state.waStep)||0,st=plan&&plan.steps[index],v=String(val!=null?val:this.state.input||'');if(!plan||!st){this._answerBusy=false;this.setState({waError:'この途中式を続けられません。答えと説明を確認します。'},()=>this.revealAnswer());return;}if(!this.writtenStepAnswerMatches(st,v)){const totalMiss=(this.state.waMistakes||0)+1;if(totalMiss>=3){this._answerBusy=false;this.exhaustQuestion(v);return;}this.sfx('wrong');const stepMiss=(this.state.waStepMiss||0)+1,upd={waHint:st.explain,input:'',combo:0,waMistakes:totalMiss,firstReason:'calculation',waStepMiss:stepMiss,waError:''};if(stepMiss>=2)upd.waStepChoices=st.phase==='decimal-result'?this.pick4(st.expect,[String(Number(st.expect)*10),String(Number(st.expect)/10),String(Number(st.expect)+1)]):this.numChoicesFor(st.expect);this.setState(upd,()=>{this._answerBusy=false;});return;}const next={input:'',waHint:'',waStepMiss:0,waStepChoices:null,waError:''},last=index>=plan.steps.length-1;if(last){this.setState(next,()=>{this._answerBusy=false;this.finishScoredQuestion(q,this.state.waMistakes||0,{viaSteps:true,perfectXp:14,comboXp:20,assistedXp:8});});return;}this.sfx('step');this.setState({...next,waStep:index+1},()=>{this._answerBusy=false;});}
+  writtenStepChoices(st){
+    const n=Number(st.expect);
+    return st.phase==='decimal-result'?this.pick4(st.expect,[String(n*10),String(n/10),String(n+1)]):this.numChoicesFor(st.expect);
+  }
+  submitWrittenStep(val){if(this._answerBusy||this._terminalQuestionToken===this.currentQuestionToken())return;this._answerBusy=true;const q=this.cur(),plan=q&&typeof this.writtenArithmeticPlan==='function'?this.writtenArithmeticPlan(q):null,index=Number(this.state.waStep)||0,st=plan&&plan.steps[index],v=String(val!=null?val:this.state.input||'');if(!plan||!st){this._answerBusy=false;this.setState({waError:'この途中式を続けられません。答えと説明を確認します。'},()=>this.revealAnswer());return;}if(!this.writtenStepAnswerMatches(st,v)){const totalMiss=(this.state.waMistakes||0)+1;if(totalMiss>=3){this._answerBusy=false;this.exhaustQuestion(v);return;}this.sfx('wrong');const stepMiss=(this.state.waStepMiss||0)+1,upd={waHint:st.explain,input:'',combo:0,waMistakes:totalMiss,firstReason:'calculation',waStepMiss:stepMiss,waError:''};if(stepMiss>=2)upd.waStepChoices=this.writtenStepChoices(st);this.setState(upd,()=>{this._answerBusy=false;});return;}const next={input:'',waHint:'',waStepMiss:0,waStepChoices:null,waError:''},last=index>=plan.steps.length-1;if(last){this.setState(next,()=>{this._answerBusy=false;this.finishScoredQuestion(q,this.state.waMistakes||0,{viaSteps:true,perfectXp:14,comboXp:20,assistedXp:8});});return;}this.sfx('step');this.setState({...next,waStep:index+1},()=>{this._answerBusy=false;});}
 """;
 
     private static string BuildFractionalRevealScript() => """
-revealAnswer(){const q=this.cur();if(!q||!this.claimQuestionTerminal())return;const p=this.curP();this.recordEvidence(p,q,'revealed',0,{userAnswer:'わからない',mistakes:3});this.sfx('wrong');this.setState({screen:'feedback',combo:0,lastResult:{correct:false,revealed:true,q:q,userAns:'わからない',stars:0,combo:0,points:0,xp:0,levelUp:false},input:'',numChoices:null,hsStepChoices:null,waStepChoices:null,waHint:'',waError:'',typed:''});}
+revealAnswer(){const q=this.cur();if(!q||!this.claimQuestionTerminal())return;const p=this.curP();this.recordEvidence(p,q,'revealed',0,{userAnswer:'わからない',mistakes:3});this.sfx('guided');this.setState({screen:'feedback',combo:0,lastResult:{correct:false,revealed:true,q:q,userAns:'わからない',stars:0,combo:0,points:0,xp:0,levelUp:false},input:'',numChoices:null,hsStepChoices:null,waStepChoices:null,waHint:'',waError:'',typed:''});}
 """;
 }

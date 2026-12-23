@@ -40,6 +40,7 @@ foreach ($mode in 'full', 'drill-only') {
 | 学習計画・追加教材の読み | [StudyPlanningAudit](../tests/KidsTraining.ArchitectureTests/StudyPlanningAudit.mjs) |
 | 共通のふりがな辞書・例題 | [IntroLessonAudit](../tests/KidsTraining.ArchitectureTests/IntroLessonAudit.mjs)、[FoundationAudit](../tests/KidsTraining.ArchitectureTests/FoundationAudit.mjs) |
 | 単元別練習・短いとっくん | [UnitPracticeAudit](../tests/KidsTraining.ArchitectureTests/UnitPracticeAudit.mjs)、[DrillPracticeAudit](../tests/KidsTraining.ArchitectureTests/DrillPracticeAudit.mjs) |
+| 難易度の調整・手が止まったときの手助け | [LearningEdgeAudit](../tests/KidsTraining.ArchitectureTests/LearningEdgeAudit.mjs) |
 | 中断・再開 | [SessionRecoveryAudit](../tests/KidsTraining.ArchitectureTests/SessionRecoveryAudit.mjs) |
 
 これらは出題検査から呼び出されます。読みの未注釈が0件でも、文脈に合った読みや、読み問題の答えを隠せているかは別に確認します。
@@ -72,6 +73,8 @@ Windows 版は [Program.cs](../src/KidsTraining.App/Program.cs) で各処理を�
 | 目的 | 読み始める場所 |
 |---|---|
 | 学年・単元の順序、習熟度、復習間隔 | [CurriculumPolicy](../src/KidsTraining.App/Domain/Learning/CurriculumPolicy.cs)、[SkillEvidence](../src/KidsTraining.App/Domain/Learning/SkillEvidence.cs)、[ReviewSchedule](../src/KidsTraining.App/Domain/Learning/ReviewSchedule.cs) |
+| 固定問題の前半・後半の区分 | [CurriculumPolicy.LateHalf](../src/KidsTraining.App/Domain/Learning/CurriculumPolicy.LateHalf.cs)。後半の問題文の一部を表に書き、書かない問題は前半になる。問題文を変えて一致しなくなると、教材の生成に失敗する |
+| 次の1問の難しさ、止まったときの手助け | [LearningStepScript](../src/KidsTraining.App/Application/Learning/Markup/LearningStepScript.cs)、[StallHelpScript](../src/KidsTraining.App/Application/Learning/Markup/StallHelpScript.cs)、[StallHintScript](../src/KidsTraining.App/Application/Learning/Markup/StallHintScript.cs) |
 | 教材の HTML・表示・入力処理 | [テンプレート](../kids-training/index.template.html)、[学習画面](../kids-training/app/learning-app.dc.html)、[教材のソース](../kids-training/) |
 | 画面の生成と置換順 | [LearningPageBuilder](../src/KidsTraining.App/Application/Learning/LearningPageBuilder.cs)、[LearningMarkupPatcher](../src/KidsTraining.App/Application/Learning/Markup/LearningMarkupPatcher.cs) |
 | Windows の常駐・全画面・保護者機能 | [WinForms](../src/KidsTraining.App/Presentation/WinForms/)、[保護者画面のサーバー](../src/KidsTraining.App/Infrastructure/ParentControl/ParentControlServer.cs) |

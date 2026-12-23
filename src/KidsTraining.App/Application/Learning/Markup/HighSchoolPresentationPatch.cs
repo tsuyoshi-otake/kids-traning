@@ -23,6 +23,13 @@ internal static partial class LearningMarkupPatcher
             screens = ReplaceRequired(screens, prefix + original + suffix, prefix + caption + suffix, StringComparison.Ordinal);
         }
 
+        // A shown answer was not a mistake, so it has neither the cross nor "almost".
+        screens = ReplaceRequired(screens, "<sc-if value=\"{{ useChildCopy }}\">おしい！</sc-if>",
+            "<sc-if value=\"{{ useChildCopy }}\">{{ missHeading }}</sc-if>", StringComparison.Ordinal);
+        screens = ReplaceRequired(screens, "<svg class=\"kt-feedback-mark kt-mark-batsu\"",
+            "<sc-if value=\"{{ showMissMark }}\"><svg class=\"kt-feedback-mark kt-mark-batsu\"", StringComparison.Ordinal);
+        const string crossEnd = "d=\"M92 28 Q62.8 62.8 28 92\"/>\n          </svg>";
+        screens = ReplaceRequired(screens, crossEnd, crossEnd + "</sc-if>", StringComparison.Ordinal);
         markup = markup[..start] + screens + markup[end..];
         markup = ReplaceRequired(markup, "  renderVals(){", HighSchoolView + "\n  learningView(){", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "const quiet=this._drillSpeechActive||",
@@ -138,6 +145,11 @@ internal static partial class LearningMarkupPatcher
       view.choiceReminder=high?'問題をよく読み、答えの根拠を考えてから選びましょう。':
         'あわてなくて いいよ。もんだいを よんで、かんがえてから えらぼう。';
     }
+    if(view.isFeedback){
+      const shown=!!this.state.lastResult?.revealed;
+      view.showMissMark=!shown;
+      view.missHeading=shown?'いっしょに たしかめよう':'おしい！';
+    }
     if(!high)return view;
     const {session,lastResult,lessonVoiceStatus,muted}=this.state;
     if(view.isStart)this.highSchoolHome(view);
@@ -158,7 +170,8 @@ internal static partial class LearningMarkupPatcher
     if(view.isFeedback&&lastResult){
       view.regularCheer=null;
       view.reviewHeading=lastResult.revealed?'解答の確認':'解き方を確認';
-      view.assistedLabel=session?.unitPractice?.example===lastResult.q?'例題を参考に正解':'解き直して正解';
+      view.assistedLabel=session?.unitPractice?.example===lastResult.q?'例題を参考に正解':
+        lastResult.points===1?'ヒントを使って正解':'解き直して正解';
       view.feedbackMeasure=session?.unitPractice?view.qIndex+' / '+view.qTotal+'問 完了':'得点　'+view.fbScore+'点';
       view.feedbackAction=view.qIndex===view.qTotal?'結果を見る':'次の問題へ';
       view.answerCopy.ask=view.answerCopy.showChoices?'解説を確認し、正しい選択肢を選んでください。':'解説を確認し、正しい解答を入力してください。';

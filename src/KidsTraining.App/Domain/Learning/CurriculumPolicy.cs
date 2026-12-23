@@ -22,7 +22,8 @@ internal sealed record CurriculumQuestion(
     string? ReadingTarget = null,
     CurriculumDiagram? Diagram = null,
     string? Skill = null,
-    ReadingGuide? Reading = null);
+    ReadingGuide? Reading = null,
+    bool Late = false);
 
 internal sealed record CurriculumUnit(
     string Id,
@@ -35,7 +36,8 @@ internal sealed record CurriculumUnit(
     string GeneratorKey,
     string AssessmentMode,
     string SourceReference,
-    IReadOnlyList<CurriculumQuestion> Questions);
+    IReadOnlyList<CurriculumQuestion> Questions,
+    IReadOnlyDictionary<int, string[]>? LateSkills = null);
 
 internal static partial class CurriculumPolicy
 {
@@ -181,6 +183,7 @@ internal static partial class CurriculumPolicy
         AddHighSchool(AddBank);
         AddApplications(units);
         AddExtendedReading(units);
+        MarkLateHalves(units);
         return units;
     }
 
@@ -551,7 +554,7 @@ internal static partial class CurriculumPolicy
             Q(2, "点対称な図形で対応する点と対称の中心を結んだ長さの関係は？", "対称の中心から等しい距離にある", ["対称の中心に近い方が長い", "関係がない", "必ず2倍になる"], "対応する点は対称の中心から等距離にある。", diagram: new("rotation"), skill: "symmetry-distance"),
             Q(2, "平行四辺形は点対称な図形と言えるか？", "言える", ["言えない", "線対称のときだけ言える", "正方形のときだけ言える"], "平行四辺形は対角線の交点を中心に点対称である。", diagram: new("rotation")),
             Q(2, "点対称な図形で、対応する2点を結ぶ線分の真ん中にあるのは？", "対称の中心", ["辺のはし", "図形の外の点", "必ず頂点"], "180度回すと2点が入れかわるよ。回転の中心は2点を結ぶ線分のちょうど真ん中だよ。", diagram: new("rotation"), skill: "rotation-center"),
-            Q(2, "点対称な図形で、ある頂点から対称の中心までが4cm。対応する頂点までの2点間の長さは？", "8cm", ["2cm", "4cm", "16cm"], "中心から反対側へさらに4cm進むと、対応する頂点だよ。4+4=8cmになるね。", diagram: new("rotation", 4, 1), skill: "symmetry-distance"),
+            Q(2, "点対称な図形で、ある頂点から対称の中心までは4cmです。この頂点から、対応する頂点までの長さは何cm？", "8cm", ["2cm", "4cm", "16cm"], "中心から反対側へさらに4cm進むと、対応する頂点だよ。4+4=8cmになるね。", diagram: new("rotation", 4, 1), skill: "symmetry-distance"),
             Q(2, "平行四辺形の対称の中心はどこ？", "対角線の交点", ["1つの頂点", "1辺の真ん中", "1辺の外側"], "2本の対角線はそれぞれの真ん中で交わるよ。そこを中心に半回転すると、向かい合う頂点が重なるね。", diagram: new("rotation"), skill: "rotation-center"),
             Q(2, "点対称な図形で、対応する2点の間は12cm。1つの点から対称の中心までは何cm？", "6cm", ["3cm", "12cm", "24cm"], "対称の中心は2点を結ぶ線分の真ん中。12cmを2等分するから6cmだよ。", diagram: new("rotation", 12, 2), skill: "symmetry-distance"),
             Q(3, "半径4cmの円の面積を表す式は？", "4×4×3.14", ["4×2×3.14", "4×3.14", "8×8"], "半径は4cm。円の面積は半径×半径×円周率。4×4×3.14=50.24cm²。", diagram: new("circle", 4, 0)),
