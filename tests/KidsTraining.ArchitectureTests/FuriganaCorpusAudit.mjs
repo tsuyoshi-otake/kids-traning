@@ -42,6 +42,18 @@ export function createFuriganaCorpusAudit(app, units) {
       // Ruby creates segment boundaries, where a leading negative number can
       // acquire the typographic minus glyph. Both glyphs represent the same sign.
       if (visible(rendered) !== visible(app.withLearningNotation(text))) violated('corpus furigana preserves visible text', plain(rendered), text);
+      // 5秒 in 1.5秒 and 8000人 in 18000人 are different quantities.
+      const pieces = value => Array.isArray(value) ? value.flatMap(pieces)
+        : value && typeof value === 'object' && !['ruby', 'wbr'].includes(value.type) ? (value.children || []).flatMap(pieces)
+        : [{ type: value?.type, text: plain(value) }];
+      const flow = pieces(rendered);
+      const partial = flow.filter((part, i, all) => i && part.type === 'ruby' && /^[0-9]/.test(part.text) && /[0-9][.]?$/.test(all[i - 1].text))
+        .map(part => part.text);
+      observe('a counter reading never starts inside a longer number');
+      if (partial.length) violated('a counter reading never starts inside a longer number', partial.join(', '), text);
+      const stranded = flow.filter((part, i, all) => i && all[i - 1].type === 'wbr' && /^[、。，．！？）」』ーっゃゅょッャュョ]/.test(part.text));
+      observe('a line never breaks between a furigana word and its closing punctuation');
+      if (stranded.length) violated('a line never breaks between a furigana word and its closing punctuation', stranded[0].text.slice(0, 12), text);
       const collect = value => {
         if (Array.isArray(value)) return value.map(collect).join('');
         if (!value || typeof value !== 'object') return String(value ?? '');

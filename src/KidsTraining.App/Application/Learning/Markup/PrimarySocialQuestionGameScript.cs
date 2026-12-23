@@ -91,10 +91,11 @@ internal static partial class LearningMarkupPatcher
       return this.inquiryTrials(step,'魚を運ぼう','市場から町へもどると、その分の道のりも加わるよ。',
         trials.map(([,km,dest])=>[dest,km+'km'+(dest==='市場'?' ＋ 帰り':''),+km]));
     }
-    if(p.includes('台にまとめた')){
-      const counts=Array.from(p.matchAll(/(\d+)台/g),m=>+m[1]);
+    // The later 1台 is one trip's vehicle, not a third way to carry the load.
+    const merged=p.match(/(\d+)台で別々に.*?(\d+)台にまとめた/);
+    if(merged){
       return this.inquiryTrials(step,'荷物を積みかえよう','同じ量の荷物。道を走る車は何台変わったかな？',
-        counts.map((n,i)=>[i?'まとめる':'別々に運ぶ',n+'台',n]));
+        [['別々に運ぶ',merged[1]+'台',+merged[1]],['まとめる',merged[2]+'台',+merged[2]]]);
     }
     if(p.includes('牛乳')){
       const [train,car,limit]=Array.from(p.matchAll(/(\d+)時間/g),m=>+m[1]);

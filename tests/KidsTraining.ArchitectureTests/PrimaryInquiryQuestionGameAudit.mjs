@@ -33,6 +33,9 @@ export function auditPrimaryInquiryQuestionGame(Component,observe,violated) {
           assert.doesNotMatch(JSON.stringify(model),/NaN|undefined|Infinity/,tag);
           const actions=model.actions.filter(a=>!a.disabled&&a.step!==step);
           assert.ok(actions.length,tag);
+          // Two buttons with one name are two readings of the same condition.
+          const labels=model.actions.map(a=>a.label);
+          assert.equal(new Set(labels).size,labels.length,tag+' '+labels);
           for(const action of actions){
             assert.ok(action.label&&Number.isInteger(action.step)&&action.step>=0&&action.step<128,tag);
             seen.add(action.step);
@@ -60,6 +63,11 @@ export function auditPrimaryInquiryQuestionGame(Component,observe,violated) {
     assert.match(play('弱い 風では','弱い 風','強い 風'),/2m.*5m/);
     assert.match(play('アでは5秒','ア　5秒で20回','イ　10秒で30回'),/1秒あたり4回.*1秒あたり3回/);
     assert.match(play('20往復で30秒','右へふる','左へもどる'),/1往復.*1\.5秒/);
+    const sound=play('アは12秒で8往復','ア','イ');
+    assert.match(sound,/12秒 ÷ 8往復 ＝ 1\.5秒.*10秒 ÷ 5往復 ＝ 2秒/);
+    const vans=play('2台にまとめた','別々に運ぶ','まとめる');
+    assert.match(vans,/別々に運ぶ　3台.*まとめる　2台/);
+    assert.doesNotMatch(vans,/1台/);
     assert.match(play('右は6目もり','左にかける','右にかける'),/3 × 2 ＝ 6.*1 × 6 ＝ 6/);
     assert.match(play('あいだに 郵便局','すすむ'),/郵便局/);
     assert.match(play('上は南','矢印を置く'),/矢印は下/);
