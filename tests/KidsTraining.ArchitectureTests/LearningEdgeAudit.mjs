@@ -362,6 +362,7 @@ export function auditLearningEdge(runtime) {
           examples++;
           assert.notEqual(fold(shown),answer,'an example has another answer: '+where);
           if(number(shown))assert.notEqual(number(shown),number(answer),'an example has another number: '+where);
+          assert.ok(!fold(hint).includes('は'+answer+'。'),'an example does not state the answer: '+where);
           if(/^\d.*\D{4}/.test(answer))assert.ok(!fold(hint).includes(answer),'an example does not name the answer: '+where);
         }
         // Short answers such as a digit also occur in ordinary words. The

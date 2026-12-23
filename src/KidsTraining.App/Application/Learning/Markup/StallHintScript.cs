@@ -32,6 +32,8 @@ internal static partial class LearningMarkupPatcher
     // result belong to that question, but words must not name this answer.
     const own=fold(q.answer),number=value=>fold(value).match(/^[-−]?\d+(?:[.\/]\d+)?/)?.[0];
     if(fold(answer)===own||number(answer)&&number(answer)===number(own))return '';
+    // A rule stated in the reason can be the very fact that is asked.
+    if(fold(why).includes('は'+own+'。'))return '';
     if(!/^[-−]?\d[\d.,\/]*\D{0,3}$/.test(own)&&fold(prompt+answer+why).includes(own))return '';
     return (q.grade<=6?'にた問題「':'似た問題「')+prompt+'」→「'+answer+'」。'+why;
   }
