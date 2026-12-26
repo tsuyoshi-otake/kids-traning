@@ -24,7 +24,7 @@ internal static partial class LearningMarkupPatcher
     }
     // Run before the answer handlers so the Enter that submits a number
     // cannot also advance. A focused control keeps its own keyboard action.
-    if(e.key!=='Enter'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||
+    if(globalThis.KtAndroid||e.key!=='Enter'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||
        !this.canAdvanceCorrectFeedback()||target?.isContentEditable||
        (target&&target!==document.body&&target!==document.documentElement))return;
     const next=document.querySelector?.('.kt-feedback-next');

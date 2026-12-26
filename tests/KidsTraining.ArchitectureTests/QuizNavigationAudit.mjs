@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 // Calling next() and revealAnswer() directly would bypass the learner's buttons.
 export function auditQuizNavigation(runtime) {
   const clock = globalThis.performance;
+  const bridge = Object.getOwnPropertyDescriptor(globalThis, 'KtAndroid');
   const { setTimeout, clearTimeout } = globalThis;
   const timers = new Map();
   let now = 0;
@@ -11,7 +12,10 @@ export function auditQuizNavigation(runtime) {
     globalThis.performance = {now: () => now};
     globalThis.setTimeout = (fn, ms) => { timers.set(fn, ms); return fn; };
     globalThis.clearTimeout = fn => timers.delete(fn);
-    for (const unit of [false, true]) for (const automatic of [false, true]) {
+    for (const mode of ['daily', 'unit', 'android']) for (const automatic of [false, true]) {
+      const android = mode === 'android';
+      if (android) globalThis.KtAndroid = {};
+      else delete globalThis.KtAndroid;
       const app = new runtime.constructor();
       app.props = {};
       const p = app.ensureLearningProfile({name:'テスト', grade:2, stars:0, xp:0, mastery:{}});
@@ -22,7 +26,7 @@ export function auditQuizNavigation(runtime) {
         ...app.clockReadingQuestion(hour, 30, 'both'),
         unitId:item.id, grade:2, difficulty:2, sessionRole:'mixed',
       }));
-      if (unit) {
+      if (mode !== 'daily') {
         app.beginUnitSet(item, 2, questions);
       } else {
         const session = app.buildSession(p, 1);
@@ -34,18 +38,8 @@ export function auditQuizNavigation(runtime) {
       app.submit(app.cur().answer);
       const feedback = app.renderVals();
       const advance = app._autoAdvanceTimer;
-      assert.equal(timers.get(advance), 6000, 'show the correct answer for six seconds');
+      assert.equal(timers.get(advance), 6000, `${mode}: show the correct answer for six seconds`);
       if (automatic) {
-        const android = Object.getOwnPropertyDescriptor(globalThis, 'KtAndroid');
-        try {
-          globalThis.KtAndroid = {};
-          app.scheduleAutoAdvance();
-          assert.ok(!app._autoAdvanceTimer, 'the Android bridge keeps manual navigation');
-          app.activateLearningControl({key:'Enter',preventDefault(){assert.fail('Android shortcut');}});
-        } finally {
-          if (android) Object.defineProperty(globalThis, 'KtAndroid', android);
-          else delete globalThis.KtAndroid;
-        }
         // Restoring a checkpoint can schedule another timer for the same question.
         app.scheduleAutoAdvance();
         assert.ok(!timers.has(advance));
@@ -58,11 +52,20 @@ export function auditQuizNavigation(runtime) {
         feedback.next();
         assert.equal(app.state.screen, 'quiz');
         assert.equal(app.state.session.idx, 1, 'timer and manual Next must advance once');
+        if (android) {
+          app.submit(app.cur().answer);
+          const pending = app._autoAdvanceTimer;
+          assert.equal(timers.get(pending), 6000);
+          app.leaveUnitPractice();
+          assert.ok(!timers.has(pending), 'leaving the unit cancels the pending advance');
+          pending();
+          assert.equal(app.state.screen, 'unit-picker');
+        }
         continue;
       }
       const box = {left:160, right:300, top:560, bottom:610};
-      verifyNextShortcut(app, feedback, box);
-      assert.ok(!timers.has(advance), 'Enter cancels the pending advance');
+      verifyNextShortcut(app, feedback, box, android);
+      assert.ok(!timers.has(advance), 'manual Next cancels the pending advance');
       advance();
       feedback.next();
       assert.equal(app.state.screen, 'quiz');
@@ -92,13 +95,15 @@ export function auditQuizNavigation(runtime) {
       assert.equal(app.state.session.idx, 1);
     }
   } finally {
+    if (bridge) Object.defineProperty(globalThis, 'KtAndroid', bridge);
+    else delete globalThis.KtAndroid;
     globalThis.performance = clock;
     globalThis.setTimeout = setTimeout;
     globalThis.clearTimeout = clearTimeout;
   }
 }
 
-function verifyNextShortcut(app, feedback, box) {
+function verifyNextShortcut(app, feedback, box, android) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
   const body = {tagName:'BODY'};
   let dialog = false, clicks = 0;
@@ -130,7 +135,13 @@ function verifyNextShortcut(app, feedback, box) {
     press();
     assert.equal(clicks, 0, 'shortcut must respect focus, modifiers, IME, repeats and dialogs');
     dialog = false;
-    assert.ok(press(), 'a fresh Enter must activate Next');
+    if (android) {
+      assert.ok(!press(), 'the Enter shortcut is PC-only');
+      assert.equal(clicks, 0);
+      next.click();
+    } else {
+      assert.ok(press(), 'a fresh Enter must activate Next');
+    }
     press();
     assert.equal(clicks, 1, 'a second Enter on the next quiz must not activate the old control');
   } finally {

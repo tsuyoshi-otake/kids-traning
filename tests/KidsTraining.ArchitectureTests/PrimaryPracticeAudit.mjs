@@ -26,7 +26,10 @@ export function auditPrimaryPractice(runtime) {
     return available;
   };
   try {
-    globalThis.localStorage = {getItem:k=>store.get(k)??null, setItem:(k,v)=>store.set(k,v), removeItem:k=>store.delete(k)};
+    // Assigning through Node's storage setter changes the value behind the saved accessor.
+    Object.defineProperty(globalThis, 'localStorage', {configurable:true, writable:true, value:{
+      getItem:k=>store.get(k)??null, setItem:(k,v)=>store.set(k,v), removeItem:k=>store.delete(k),
+    }});
     globalThis.window = { addEventListener(){} };
     globalThis.document = { addEventListener(){}, removeEventListener(){} };
     globalThis.KtAndroid = {speak(){}, speakJapanese:(t,id)=>log(t,id,false), speakEnglish:(t,id)=>log(t,id,true), stopSpeaking(){}};

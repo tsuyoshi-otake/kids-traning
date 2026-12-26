@@ -112,7 +112,7 @@ this._answerCopyKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.
   answerCopyDone(){const lr=this.state.lastResult;if(!lr||lr.copied)return;this.sfx('guided');this.setState({lastResult:Object.assign({},lr,{copied:true})},()=>this.scheduleAutoAdvance());}
   answerCopyAdvanceMs(){return 700;}
   canAdvanceCorrectFeedback(){
-    return this.state.screen==='feedback'&&this.state.lastResult?.correct&&!globalThis.KtAndroid&&
+    return this.state.screen==='feedback'&&this.state.lastResult?.correct&&
       !globalThis.document?.querySelector?.('[aria-modal="true"],dialog[open]');
   }
   clearAutoAdvance(){if(this._autoAdvanceTimer){clearTimeout(this._autoAdvanceTimer);this._autoAdvanceTimer=null;}}
