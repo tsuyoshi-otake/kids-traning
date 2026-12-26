@@ -4,17 +4,20 @@ namespace KidsTraining.RuntimeExport;
 /// Narrows a fully patched learning runtime page down to the drill (とっくんモード)
 /// courses for the Android WebView wrapper. The generated markup is produced by the
 /// same LearningPageBuilder + LearningMarkupPatcher pipeline the Windows app uses;
-/// this transform only hides the non-drill start-screen elements and injects the
-/// mobile stylesheet. Every anchor is required, so a template change fails the
+/// this transform removes daily-session entry points and adds the Android controls
+/// and mobile stylesheet. Every anchor is required, so a template change fails the
 /// export instead of silently shipping a broken drill-only page.
 /// </summary>
 internal static class MobileDrillOnlyPatch
 {
     public static string Apply(string markup)
     {
-        // Start-screen mascot, greeting, mission/weakness cards, the session start button,
-        // and the level/star/parent/unlock chips are hidden with a shared class so the
-        // drill grid is the only visible content. The DC runtime renders class attributes
+        // A shared origin can hold a paused daily session. Leave it intact for
+        // the full app and start on the practice home even if that save exists.
+        markup = ReplaceRequired(markup, "this.restoreLearningCheckpoint();", "");
+
+        // Hide the daily session start button, greeting, mission/weakness cards
+        // and rewards. The DC runtime renders class attributes
         // verbatim, so a marker class is more reliable than matching onclick bindings.
         markup = AddClassAttribute(markup,
             "<div style=\"position:relative; width:200px; height:200px; flex:none; animation:floaty 2.8s ease-in-out infinite;\"");
@@ -58,7 +61,7 @@ internal static class MobileDrillOnlyPatch
             "<div role=\"button\" tabindex=\"0\" onclick=\"{{ backStart }}\"",
             "<div role=\"button\" tabindex=\"0\" onclick=\"{{ backStart }}\" class=\"kt-mobile-back\"");
 
-        // The panel that holds the greeting and the hero row keeps only the drill grid.
+        // The panel retains unit practice, study planning and drill courses.
         markup = ReplaceRequired(markup,
             "<div style=\"max-width:1000px;\">",
             "<div class=\"kt-mobile-panel\" style=\"max-width:1000px;\">");

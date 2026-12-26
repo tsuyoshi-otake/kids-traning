@@ -431,6 +431,13 @@ internal static class Program
         var (template, appDefinition) = ReadLearningSource(repositoryRoot);
         var html = new LearningPageBuilder().Build(template, appDefinition, "Drill Test", ParentPin.Default);
 
+        const string resumeDaily = "this.restoreLearningCheckpoint();";
+        var practice = KidsTraining.RuntimeExport.MobileDrillOnlyPatch.Apply(html);
+        Assert(
+            html.Contains(resumeDaily, StringComparison.Ordinal) &&
+            !practice.Contains(resumeDaily, StringComparison.Ordinal),
+            "only the full app should resume a paused daily session on startup");
+
         // The courses are offered as hero cards next to "いまの にがて", sharing that card design.
         var heroRowAt = html.IndexOf("<div class=\"kt-hero-row\">", StringComparison.Ordinal);
         var weakCardAt = html.IndexOf("いまの にがて", StringComparison.Ordinal);

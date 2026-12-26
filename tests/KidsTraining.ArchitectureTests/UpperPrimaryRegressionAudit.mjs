@@ -40,6 +40,17 @@ export function auditUpperPrimaryRegression(app) {
     }
   }
 
+  for (const q of questions('math.g6.fraction-expression', 'whole-to-fraction')) {
+    const values = q.choices.map(choice => {
+      assert.match(choice, /^\d+\/[1-9]\d*$/, q.prompt);
+      const [numerator, denominator] = choice.split('/').map(Number);
+      return numerator / denominator;
+    });
+    assert.equal(values.length, 4, q.prompt);
+    assert.equal(new Set(values).size, 4, q.choices.join(', '));
+    assert.ok(q.choices.some(choice => choice !== q.answer && choice.endsWith('/1')), q.prompt);
+  }
+
   const tree = questions('science.g4.life-seasons', 'seasonal-records')
     .find(q => q.answer === '冬に葉が残るか');
   assert.ok(tree);

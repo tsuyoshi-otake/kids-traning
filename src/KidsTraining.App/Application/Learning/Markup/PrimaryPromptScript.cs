@@ -20,6 +20,9 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, "{{ learningActivity }}", "{{ primaryReader.control }}\n        {{ learningActivity }}", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "{{ calibDifficultyLabel }}</span>",
             "{{ calibDifficultyLabel }}</span>\n        {{ primaryReader.control }}", StringComparison.Ordinal);
+        // Muted and upper-grade screens have no reader, including feedback.
+        markup = ReplaceRequiredOccurrences(markup, "{{ primaryReader.control }}",
+            """<sc-if value="{{ primaryReader }}">{{ primaryReader.control }}</sc-if>""", StringComparison.Ordinal, 3);
         markup = ReplaceRequired(markup, "componentDidMount(){",
             "componentDidMount(){this.mountPrimaryVoice();", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "componentDidUpdate(prevProps,prevState){",

@@ -256,16 +256,34 @@ export function auditLearningEdge(runtime) {
     const stat=app.topicStat(app.curP(),SUB);
     assert.ok(stat.practiceReviews?.length||stat.nextReviewAt,'it comes back later');
 
-    // The button does the same at once.
-    const b=learner(2);
-    ask(b,SUB,numeric);
-    wait(b,0);wait(b,30000);
-    const press=()=>elements(b.renderVals().attemptNoticeRich).find(n=>n?.type==='button').props.onClick();
-    assert.ok(b.renderVals().hasAttemptNotice);
-    press();
-    assert.equal(b.state.stallHelp.step,2);
-    press();
-    assert.equal(b.state.lastResult.revealed,true);
+    // A second tap on More help must not press the new Show answer button.
+    const clock=globalThis.performance;
+    let now=30000;
+    try{
+      globalThis.performance={now:()=>now};
+      for(const unit of [false,true]){
+        const b=learner(2);
+        if(unit)b.beginUnitSet(b.curriculumUnit(SUB),1,[{...numeric,unitId:SUB}]);
+        else ask(b,SUB,numeric);
+        wait(b,0);wait(b,30000);
+        const button=()=>elements(b.renderVals().attemptNoticeRich).find(n=>n?.type==='button').props;
+        assert.ok(b.renderVals().hasAttemptNotice);
+        const more=button();
+        more.onClick({currentTarget:{getBoundingClientRect:()=>({left:90,right:260,top:235,bottom:280})}});
+        assert.equal(b.state.stallHelp.step,2);
+        let stopped=false;
+        b.renderVals().guardNextTap({clientX:180,clientY:255,preventDefault(){},stopPropagation(){stopped=true;}});
+        assert.ok(stopped);
+        now+=599;
+        button().onClick();
+        assert.equal(b.state.screen,'quiz');
+        now++;
+        more.onClick();
+        assert.equal(b.state.screen,'quiz','ignore stale More help callbacks');
+        button().onClick();
+        assert.equal(b.state.lastResult.revealed,true);
+      }
+    }finally{globalThis.performance=clock;}
   }
 
   function interruptions() {
@@ -321,6 +339,94 @@ export function auditLearningEdge(runtime) {
     assert.equal(shown.length,2,'two choices on screen');
     assert.ok(app.state.stallHelp.keep.includes(q.answer));
     assert.ok(text(app.renderVals().attemptNoticeRich).includes('解答と解説を見る'));
+
+    // Sweep all answer positions and all possible distractor picks. Keep the
+    // original reading order without making the second button the usual answer.
+    const options=['0','1','2','3'],positions=[0,0];
+    for(const answer of options)for(let pick=0;pick<3;pick++){
+      app.rand=(low,high)=>{assert.deepEqual([low,high],[0,2]);return pick;};
+      const pair=app.stallSupport({...q,choices:options,answer},2).stallHelp.keep;
+      assert.equal(pair.length,2);
+      assert.deepEqual(pair,options.filter(x=>pair.includes(x)));
+      assert.ok(pair.includes(answer));
+      positions[pair.indexOf(answer)]++;
+    }
+    assert.deepEqual(positions,[6,6]);
+  }
+
+  function arithmeticSupport(){
+    const app=learner(2),add=app.hissanAdd(26,14),sub=app.hissanSub(48,15);
+    const written={...numeric,topic:'hissan',writtenArithmetic:true,prompt:'38 + 47 + 29',answer:'114'};
+    for(const [question,key,submit,expect] of [
+      [numeric,'numChoices','checkNumeric','4'],
+      [add,'hsStepChoices','submitHissanStep','10'],
+      [written,'waStepChoices','submitWrittenStep','24']
+    ]){
+      const q=ask(app,question===numeric?SUB:'math.g2.hissan',{grade:2,difficulty:1,...question});
+      wait(app,0);app.advanceStall();app.advanceStall();
+      const pair=app.state[key];
+      assert.equal(pair.length,2);
+      assert.ok(pair.includes(expect));
+      const wrong=pair.find(value=>value!==expect);
+      for(const t of [1000,2000]){
+        app[submit](wrong);wait(app,t);
+        assert.deepEqual(app.state[key],pair,q.prompt+' keeps the same two choices on retry');
+      }
+      app[submit](expect);wait(app,3000);
+      if(question===numeric){
+        assert.equal(app.state.screen,'feedback');
+        assert.equal(app.state.lastResult.points,.25);
+      }else{
+        assert.equal(app.state[key],null);
+        assert.equal(app.state.stallHelp,null);
+        assert.equal(app.state.usedAiHint,true);
+      }
+    }
+    for(const [question,word] of [[add,'たし'],[sub,'ひこう'],[app.hissanSub(42,15),'かり']]){
+      const q=ask(app,'math.g2.hissan',{grade:2,difficulty:1,...question});
+      const hint=app.stallHint(q,1);
+      assert.ok(hint.includes(word),q.prompt+' → '+hint);
+      if(question===add){
+        assert.match(hint,/そのまま/,'a sum of ten must be entered as two digits');
+        assert.doesNotMatch(hint,/すうじだけ|10より/);
+      }
+    }
+  }
+
+  function resumeHelp(){
+    const original=globalThis.localStorage,data=new Map();
+    globalThis.localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+    try{
+      const app=learner(8);
+      ask(app,BANK,authored(app,BANK,1,false));
+      wait(app,0);
+      for(const step of [1,2]){
+        const previous={...app.state};
+        app.advanceStall();
+        assert.ok(app.checkpointChangedSince(previous),'save help step '+step);
+        assert.ok(app.saveLearningCheckpoint(true));
+        const resumed=learner(8);
+        assert.ok(resumed.restoreLearningCheckpoint());
+        wait(resumed,0);wait(resumed,900000);
+        assert.deepEqual(resumed.state.stallHelp,app.state.stallHelp);
+        assert.equal(resumed.renderVals().choices.length,step===2?2:4);
+        assert.equal(resumed._stall.step,step,'idle time does not reveal the answer');
+        resumed.advanceStall();
+        if(step===1)assert.equal(resumed.state.stallHelp.step,2);
+        else assert.equal(resumed.state.lastResult.revealed,true);
+      }
+      const key=app.learningCheckpointKey(),checkpoint=JSON.parse(data.get(key));
+      for(const stallHelp of [undefined,{step:3},{step:2,keep:['bad','data']}]){
+        data.set(key,JSON.stringify({...checkpoint,stallHelp}));
+        const resumed=learner(8);
+        assert.ok(resumed.restoreLearningCheckpoint());
+        assert.equal(resumed.state.stallHelp,null);
+        assert.equal(resumed.renderVals().choices.length,4);
+        assert.equal(resumed.state.usedAiHint,true);
+      }
+    }finally{
+      if(original===undefined)delete globalThis.localStorage;else globalThis.localStorage=original;
+    }
   }
 
   // ---- After a miss ------------------------------------------------------
@@ -390,6 +496,7 @@ export function auditLearningEdge(runtime) {
     halves(shared);
     steps();sessions();selection();reviewWaits();pace();sequence();interruptions();frames();choices();followUp();storage();
     hints(shared);
+    arithmeticSupport();resumeHelp();
   }finally{
     Math.random=random;
     for(const app of apps)app.clearStall();

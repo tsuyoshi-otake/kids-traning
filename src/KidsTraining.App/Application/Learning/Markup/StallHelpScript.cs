@@ -34,7 +34,7 @@ internal static partial class LearningMarkupPatcher
     let c=this._stall;
     if(c?.question!==q){
       this.clearStall();
-      c=this._stall={question:q,step:0,tried:false,elapsed:0,since:null,timer:null,moved,missed,input};
+      c=this._stall={question:q,step:S.stallHelp?.step||0,tried:false,elapsed:0,since:null,timer:null,moved,missed,input};
     }else if(c.moved!==moved||c.missed!==missed||c.input!==input){
       // Help for a finished step is out of date. After a miss, the retry hint
       // about that answer replaces the general one.
@@ -84,28 +84,50 @@ internal static partial class LearningMarkupPatcher
     const S=this.state,stallHelp={step,text:this.stallHint(q,step)};
     if(step===1)return {stallHelp};
     const two=(list,answer)=>{
-      const other=list.find(value=>String(value)!==String(answer));
+      // Keep the order already on screen. Taking the first distractor would
+      // put the answer second in three out of four shuffled questions.
+      const others=list.filter(value=>String(value)!==String(answer));
+      const other=others[this.rand(0,others.length-1)];
       return list.filter(value=>String(value)===String(answer)||value===other);
     };
     const written=this.writtenArithmeticPlan(q)?.steps[Number(S.waStep)||0];
-    if(written)return {stallHelp,waStepChoices:two(this.writtenStepChoices(written),written.expect)};
+    if(written)return {stallHelp,waStepChoices:two(S.waStepChoices||this.writtenStepChoices(written),written.expect)};
     if(q.mode==='hissan-steps'){
       const {expect}=q.steps[S.hsStep];
-      return {stallHelp,hsStepChoices:two(this.numChoicesFor(expect),expect)};
+      return {stallHelp,hsStepChoices:two(S.hsStepChoices||this.numChoicesFor(expect),expect)};
     }
-    if(q.mode==='num')return {stallHelp,numChoices:two(this.numChoicesFor(q.answer),q.answer)};
+    if(q.mode==='num')return {stallHelp,numChoices:two(S.numChoices||this.numChoicesFor(q.answer),q.answer)};
     if(q.mode==='choices'&&q.choices.length>2)stallHelp.keep=two(q.choices,q.answer);
     return {stallHelp};
+  }
+  restoreStallHelp(saved,next){
+    if(next.screen!=='quiz'||!next.usedAiHint||![1,2].includes(saved?.step))return null;
+    const q=next.session.questions[next.session.idx],step=saved.step;
+    // Recreate the guidance from the active step. Only retain a reduced pair
+    // if it still belongs to the question and includes the correct answer.
+    const help={step,text:this.stallHint(q,step,next)};
+    if(step===2&&q.mode==='choices'&&q.choices?.length>2&&!this.writtenArithmeticPlan(q)){
+      if(!Array.isArray(saved.keep)||saved.keep.length!==2)return null;
+      const keep=q.choices.filter(value=>saved.keep.includes(value));
+      if(keep.length!==2||!keep.some(value=>String(value)===String(q.answer)))return null;
+      help.keep=keep;
+    }
+    return help;
   }
   stallNotice(q,notice){
     const base=notice?this.gradeText(q?.grade,notice):null,help=this.state.stallHelp;
     if(!q||!help)return base;
     const e=React.createElement,senior=q.grade>=7;
     const label=help.step===1?(senior?'次のヒント':'もう 1つ ヒント'):senior?'解答と解説を見る':'こたえと わけを みる';
+    const onClick=event=>{
+      if(this.stallQuestion()!==q||this.state.stallHelp!==help||this.activeQuizTap())return;
+      if(help.step===1)this.rememberQuizTap(event,this.state.session.idx);
+      this.advanceStall();
+    };
     return e('span',{className:'kt-stall-help'},
       help.text?e('span',null,'💡 ',this.gradeText(q.grade,help.text)):null,
       base?e('span',null,base):null,
-      e('button',{type:'button',onClick:()=>this.advanceStall()},label));
+      e('button',{type:'button',onClick},label));
   }
 """;
 

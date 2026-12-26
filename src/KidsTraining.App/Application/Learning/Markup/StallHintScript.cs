@@ -6,12 +6,12 @@ internal static partial class LearningMarkupPatcher
     // coaches cover most authored questions. Generated questions in the first
     // three grades need their own words, because nothing has been chosen.
     private const string StallHintScript = """
-  stallHint(q,step){
-    const S=this.state,missed=S.choiceMiss||S.numMiss,level=missed?2:step;
+  stallHint(q,step,S=this.state){
+    const missed=S.choiceMiss||S.numMiss,level=missed?2:step;
     const written=this.writtenArithmeticPlan(q)?.steps[Number(S.waStep)||0];
     if(written)return written.explain;
     if(q.mode==='hissan-steps')return this.hissanStallHint(q.steps[S.hsStep]);
-    if(q.mode==='type')return this.typingStallHint(q);
+    if(q.mode==='type')return this.typingStallHint(q,S.typed);
     // These describe a method, so a digit in them is never the answer.
     const method=(q.mode==='num'?this.numberRetryHint(q,'999999',level):'')||
       (q.grade<=3?this.earlyStallHints(q)?.[level-1]:'');
@@ -100,11 +100,12 @@ internal static partial class LearningMarkupPatcher
   }
   hissanStallHint(step){
     if(step?.place!=='ones')return 'つぎは 十のくらい。となりとの やりとりを わすれずにね。';
-    return step.borrow?'一のくらいだけで ひけるかな？ ひけない ときは、となりから かりよう。':
-      '一のくらいだけを 見よう。10より 大きく なったら、一のくらいの すうじだけ かくよ。';
+    if(step.borrow)return '一のくらいだけで ひけるかな？ ひけない ときは、となりから かりよう。';
+    if(step.borrow===false)return '一のくらいを 見よう。上の すうじから 下の すうじを ひこう。';
+    return '一のくらいを たして、こたえを そのまま 入れよう。2けたに なったら、2けたとも 入れるよ。';
   }
-  typingStallHint(q){
-    const typed=String(this.state.typed||''),answer=(q.acceptedAnswers||[q.answer]).find(value=>value.startsWith(typed))||q.answer;
+  typingStallHint(q,input){
+    const typed=String(input||''),answer=(q.acceptedAnswers||[q.answer]).find(value=>value.startsWith(typed))||q.answer;
     const key=String(answer).charAt(typed.length);
     const row='qwertyuiop'.includes(key)?'うえの':'asdfghjkl'.includes(key)?'まんなかの':'したの';
     return 'つぎは「'+key.toUpperCase()+'」。'+row+' だんを、'+

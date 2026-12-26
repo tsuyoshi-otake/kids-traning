@@ -4,6 +4,18 @@ internal static partial class LearningMarkupPatcher
 {
     private static string PatchLearningAccessibility(string markup)
     {
+        markup = ReplaceRequired(markup, "\n  renderVals(){", "\n" + """
+  // Next and More help both replace the control under the learner's finger.
+  // Ignore repeated taps in its old area without disabling the other answers.
+  rememberQuizTap(event,idx){
+    this._nextTap={idx,until:performance.now()+600,box:event?.currentTarget?.getBoundingClientRect()};
+  }
+  activeQuizTap(){
+    const tap=this._nextTap;
+    return tap&&tap.idx===this.state.session?.idx&&performance.now()<tap.until?tap:null;
+  }
+""" + "\n  renderVals(){", StringComparison.Ordinal);
+
         markup = ReplaceRequired(
             markup,
             "<div data-screen-label=\"出題\"",
@@ -20,16 +32,14 @@ internal static partial class LearningMarkupPatcher
             markup,
             "      next:()=>this.next(),",
             """
-      // On a small screen even an answer choice can replace Next under the finger.
-      // Keep its old hit area only for this transition, outside saved progress.
       next:event=>{
         if(this.state.screen!=='feedback'||this.state.lastResult!==lr||this._advanceBusy||this.answerCopyPending())return;
-        this._nextTap={idx:this.state.session.idx+1,until:performance.now()+600,box:event?.currentTarget.getBoundingClientRect()};
+        this.rememberQuizTap(event,this.state.session.idx+1);
         this.next();
       },
       guardNextTap:event=>{
-        const tap=this._nextTap,box=tap?.box;
-        if(!box||tap.idx!==this.state.session?.idx||performance.now()>=tap.until)return;
+        const box=this.activeQuizTap()?.box;
+        if(!box)return;
         const {clientX:x,clientY:y}=event;
         if(x<box.left||x>box.right||y<box.top||y>box.bottom)return;
         event.preventDefault();
@@ -37,8 +47,7 @@ internal static partial class LearningMarkupPatcher
       },
       reveal:()=>{
         if(!q||this.state.screen!=='quiz'||this.cur()!==q)return;
-        const tap=this._nextTap;
-        if(tap?.idx===this.state.session.idx&&performance.now()<tap.until)return;
+        if(this.activeQuizTap())return;
         this.revealAnswer();
       },
 """,
