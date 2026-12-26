@@ -14,6 +14,22 @@ internal static partial class LearningMarkupPatcher
     const tap=this._nextTap;
     return tap&&tap.idx===this.state.session?.idx&&performance.now()<tap.until?tap:null;
   }
+  activateLearningControl(e){
+    if(e.defaultPrevented||e.isComposing||e.keyCode===229||(e.key!=='Enter'&&e.key!==' '))return;
+    const target=e.target;
+    if(target?.getAttribute?.('role')==='button'){
+      e.preventDefault();
+      if(!e.repeat)target.click();
+      return;
+    }
+    // Run before the answer handlers so the Enter that submits a number
+    // cannot also advance. A focused control keeps its own keyboard action.
+    if(e.key!=='Enter'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||
+       !this.canAdvanceCorrectFeedback()||target?.isContentEditable||
+       (target&&target!==document.body&&target!==document.documentElement))return;
+    const next=document.querySelector?.('.kt-feedback-next');
+    if(next){e.preventDefault();next.click();}
+  }
 """ + "\n  renderVals(){", StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -87,7 +103,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "componentDidMount(){\n    let profiles=this.state.profiles;",
-            "componentDidMount(){this._keyActivate=e=>{if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.getAttribute&&e.target.getAttribute('role')==='button'){e.preventDefault();e.target.click();}};document.addEventListener('keydown',this._keyActivate);\n    let profiles=this.state.profiles;",
+            "componentDidMount(){this._keyActivate=e=>this.activateLearningControl(e);document.addEventListener('keydown',this._keyActivate);\n    let profiles=this.state.profiles;",
             StringComparison.Ordinal);
         markup = ReplaceRequired(
             markup,

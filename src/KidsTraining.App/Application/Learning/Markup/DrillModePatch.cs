@@ -135,7 +135,7 @@ internal static partial class LearningMarkupPatcher
     {
         return """
 this._drillKeyHandler=e=>{
-    if(e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(e.defaultPrevented||e.repeat||e.isComposing||e.keyCode===229||e.ctrlKey||e.altKey||e.metaKey)return;
     const sc=this.state.screen;
     if(sc==='drill-stage'){
       if(e.key==='Escape'){e.preventDefault();this.cancelDrillStage();return;}
@@ -159,7 +159,13 @@ this._drillKeyHandler=e=>{
     if(sc!=='drill'||!d||d.done||e.target?.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName))return;
     const roleButton=e.target?.getAttribute?.('role')==='button'||e.target?.tagName==='BUTTON';
     if(roleButton&&(e.key==='Enter'||e.key===' '))return;
-    if(d.echo){if(e.key==='Enter'||e.key===' '){e.preventDefault();this.drillFlushEcho();}return;}
+    if(d.echo){
+      if((e.key==='Enter'||e.key===' ')&&!e.shiftKey&&!this._drillSaveRetry&&!document.querySelector?.('[aria-modal="true"],dialog[open]')){
+        e.preventDefault();
+        this.drillFlushEcho();
+      }
+      return;
+    }
     const dq=this.drillPresentedQuestion(d,this.drillQuestionAt(d,d.idx));
     if(this.drillLetterKeys(e,dq))return;
     const choices=this.drillChoices(d,dq);

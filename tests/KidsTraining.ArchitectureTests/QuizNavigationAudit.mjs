@@ -4,13 +4,16 @@ import assert from 'node:assert/strict';
 // Calling next() and revealAnswer() directly would bypass the learner's buttons.
 export function auditQuizNavigation(runtime) {
   const clock = globalThis.performance;
+  const { setTimeout, clearTimeout } = globalThis;
+  const timers = new Map();
   let now = 0;
   try {
     globalThis.performance = {now: () => now};
-    for (const unit of [false, true]) {
+    globalThis.setTimeout = (fn, ms) => { timers.set(fn, ms); return fn; };
+    globalThis.clearTimeout = fn => timers.delete(fn);
+    for (const unit of [false, true]) for (const automatic of [false, true]) {
       const app = new runtime.constructor();
       app.props = {};
-      app.scheduleAutoAdvance = () => {};
       const p = app.ensureLearningProfile({name:'テスト', grade:2, stars:0, xp:0, mastery:{}});
       app.setState({profiles:[p], profileIdx:0, screen:'start', muted:true,
         settings:{...app.defaultSettings(), schoolGrade:2, preferSchoolGrade:true}});
@@ -30,8 +33,37 @@ export function auditQuizNavigation(runtime) {
       const first = app.renderVals();
       app.submit(app.cur().answer);
       const feedback = app.renderVals();
+      const advance = app._autoAdvanceTimer;
+      assert.equal(timers.get(advance), 6000, 'show the correct answer for six seconds');
+      if (automatic) {
+        const android = Object.getOwnPropertyDescriptor(globalThis, 'KtAndroid');
+        try {
+          globalThis.KtAndroid = {};
+          app.scheduleAutoAdvance();
+          assert.ok(!app._autoAdvanceTimer, 'the Android bridge keeps manual navigation');
+          app.activateLearningControl({key:'Enter',preventDefault(){assert.fail('Android shortcut');}});
+        } finally {
+          if (android) Object.defineProperty(globalThis, 'KtAndroid', android);
+          else delete globalThis.KtAndroid;
+        }
+        // Restoring a checkpoint can schedule another timer for the same question.
+        app.scheduleAutoAdvance();
+        assert.ok(!timers.has(advance));
+        advance();
+        assert.equal(app.state.screen, 'feedback');
+        const restored = app._autoAdvanceTimer;
+        assert.equal(timers.get(restored), 6000);
+        timers.delete(restored);
+        restored();
+        feedback.next();
+        assert.equal(app.state.screen, 'quiz');
+        assert.equal(app.state.session.idx, 1, 'timer and manual Next must advance once');
+        continue;
+      }
       const box = {left:160, right:300, top:560, bottom:610};
-      feedback.next({currentTarget:{getBoundingClientRect: () => box}});
+      verifyNextShortcut(app, feedback, box);
+      assert.ok(!timers.has(advance), 'Enter cancels the pending advance');
+      advance();
       feedback.next();
       assert.equal(app.state.screen, 'quiz');
       assert.equal(app.state.session.idx, 1, 'repeated Next must advance once');
@@ -55,9 +87,54 @@ export function auditQuizNavigation(runtime) {
       app.renderVals().reveal();
       assert.equal(app.state.screen, 'feedback');
       assert.ok(app.state.lastResult.revealed && app.answerCopyPending());
+      assert.ok(!app._autoAdvanceTimer, 'a revealed answer still requires copying');
+      app.activateLearningControl({key:'Enter',preventDefault(){assert.fail('Enter skipped the copy gate');}});
       assert.equal(app.state.session.idx, 1);
     }
   } finally {
     globalThis.performance = clock;
+    globalThis.setTimeout = setTimeout;
+    globalThis.clearTimeout = clearTimeout;
+  }
+}
+
+function verifyNextShortcut(app, feedback, box) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const body = {tagName:'BODY'};
+  let dialog = false, clicks = 0;
+  const next = {
+    getBoundingClientRect: () => box,
+    click() { clicks++; feedback.next({currentTarget:next}); },
+  };
+  globalThis.document = {
+    body,
+    querySelector(selector) {
+      if (selector === '.kt-feedback-next') return next;
+      return selector.includes('aria-modal') && dialog ? {} : null;
+    },
+  };
+  const press = options => {
+    const event = {key:'Enter', target:body, preventDefault(){this.defaultPrevented=true;}, ...options};
+    app.activateLearningControl(event);
+    return event.defaultPrevented;
+  };
+  try {
+    for (const options of [{repeat:true}, {isComposing:true}, {keyCode:229}, {defaultPrevented:true},
+      {ctrlKey:true}, {shiftKey:true}, {key:' '}, {target:{tagName:'INPUT'}}, {target:{tagName:'BUTTON'}}]) {
+      press(options);
+    }
+    let readerClicks = 0;
+    press({target:{getAttribute:()=>'button',click(){readerClicks++;}}});
+    assert.equal(readerClicks, 1, 'focused controls retain Enter');
+    dialog = true;
+    press();
+    assert.equal(clicks, 0, 'shortcut must respect focus, modifiers, IME, repeats and dialogs');
+    dialog = false;
+    assert.ok(press(), 'a fresh Enter must activate Next');
+    press();
+    assert.equal(clicks, 1, 'a second Enter on the next quiz must not activate the old control');
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'document', previous);
+    else delete globalThis.document;
   }
 }

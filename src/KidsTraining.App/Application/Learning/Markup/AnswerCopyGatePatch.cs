@@ -111,12 +111,23 @@ this._answerCopyKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.
   }
   answerCopyDone(){const lr=this.state.lastResult;if(!lr||lr.copied)return;this.sfx('guided');this.setState({lastResult:Object.assign({},lr,{copied:true})},()=>this.scheduleAutoAdvance());}
   answerCopyAdvanceMs(){return 700;}
+  canAdvanceCorrectFeedback(){
+    return this.state.screen==='feedback'&&this.state.lastResult?.correct&&!globalThis.KtAndroid&&
+      !globalThis.document?.querySelector?.('[aria-modal="true"],dialog[open]');
+  }
   clearAutoAdvance(){if(this._autoAdvanceTimer){clearTimeout(this._autoAdvanceTimer);this._autoAdvanceTimer=null;}}
   scheduleAutoAdvance(){
-    // Only a copied answer moves on by itself; a miss waits on the feedback screen for the copy.
-    this.clearAutoAdvance();const lr=this.state.lastResult;if(this.state.screen!=='feedback'||!lr||!lr.copied)return;
+    this.clearAutoAdvance();
+    const lr=this.state.lastResult;
+    if(this.state.screen!=='feedback'||!lr||(!lr.copied&&!this.canAdvanceCorrectFeedback()))return;
     const token=this.currentQuestionToken();
-    this._autoAdvanceTimer=setTimeout(()=>{this._autoAdvanceTimer=null;const now=this.state.lastResult;if(this.state.screen==='feedback'&&this.currentQuestionToken()===token&&now&&now.copied)this.next();},this.answerCopyAdvanceMs());
+    const timer=setTimeout(()=>{
+      if(this._autoAdvanceTimer!==timer||this.currentQuestionToken()!==token)return;
+      this._autoAdvanceTimer=null;
+      if(this.state.screen!=='feedback'||this.state.lastResult!==lr)return;
+      if(lr.copied||this.canAdvanceCorrectFeedback())this.next();
+    },lr.copied?this.answerCopyAdvanceMs():6000);
+    this._autoAdvanceTimer=timer;
   }
 """.TrimEnd('\r', '\n');
     }

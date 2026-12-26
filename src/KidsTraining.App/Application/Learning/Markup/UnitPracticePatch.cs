@@ -238,7 +238,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     this.setState({screen:'feedback',input:'',typed:'',lastResult:{
       correct:correct,perfect:first,helped:correct&&!first,exhausted:outcome==='incorrect',revealed:outcome==='revealed',
       viaSteps:!!options?.viaSteps,q:q,userAns:String(answer??''),points:correct?this.scoreForMistakes(misses):0
-    }});
+    }},()=>this.scheduleAutoAdvance());
   }
   nextUnitItem(){
     const s=this.state.session;
