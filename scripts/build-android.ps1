@@ -160,7 +160,7 @@ New-Item -ItemType Directory -Force $classesDir | Out-Null
 New-Item -ItemType Directory -Force $dexDir | Out-Null
 $javaSources = (Get-ChildItem (Join-Path $mainDir "java") -Recurse -Filter *.java | ForEach-Object FullName) +
     (Get-ChildItem $genDir -Recurse -Filter *.java | ForEach-Object FullName)
-& $javac --release 8 -encoding UTF-8 -classpath $androidJar -d $classesDir $javaSources
+& $javac --release 8 -encoding UTF-8 -Xlint:all -Werror -classpath $androidJar -d $classesDir $javaSources
 if ($LASTEXITCODE -ne 0) { Fail "javac failed" }
 
 # The Windows commit limit can be nearly exhausted even with free RAM, which kills

@@ -14,6 +14,42 @@ function Assert-LoginStartup([xml]$Document) {
     }
 }
 
+function Assert-UserInstallPath([string]$Path, [System.Xml.XmlElement]$Package) {
+    foreach ($sequence in 'InstallUISequence', 'InstallExecuteSequence') {
+        if (!$Package.SelectSingleNode("*[local-name()='$sequence']/*[local-name()='Custom' and @Action='SetINSTALLFOLDER' and @Before='CostFinalize']")) {
+            throw "$sequence must resolve the installation path before costing"
+        }
+    }
+    $launch = $Package.SelectSingleNode("*[local-name()='Launch' and contains(@Condition, 'ALLUSERS')]")
+    # Open an isolated session and cost the files without installing anything.
+    $installer = New-Object -ComObject WindowsInstaller.Installer
+    $session = $null
+    try {
+        $installer.UILevel = 2
+        $session = $installer.OpenPackage($Path, 1)
+        if (!$launch -or $session.EvaluateCondition($launch.Condition) -ne 1) {
+            throw "MSI launch condition must allow the current user"
+        }
+        foreach ($action in 'CostInitialize', 'FileCost', 'SetINSTALLFOLDER', 'CostFinalize') {
+            if ($session.DoAction($action) -ne 1) {
+                throw "MSI costing failed at $action"
+            }
+        }
+        $expected = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'KidsTraining'
+        if ($session.TargetPath('INSTALLFOLDER').TrimEnd('\') -ne $expected) {
+            throw "MSI must preserve the existing update path $expected"
+        }
+        $session.Property('ALLUSERS') = '1'
+        if ($session.EvaluateCondition($launch.Condition) -ne 0) {
+            throw "MSI must reject machine-wide installation"
+        }
+    }
+    finally {
+        if ($null -ne $session) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($session) }
+        [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer)
+    }
+}
+
 function Get-FileSha256([string]$Path) {
     $sha256 = [System.Security.Cryptography.SHA256]::Create()
     $stream = [System.IO.File]::OpenRead($Path)
@@ -276,9 +312,6 @@ $generatedText = Get-Content -Raw -Encoding UTF8 $generatedWxs
 if ($generatedText -match "ProgramFilesFolder") {
     throw "Generated MSI source must not reference ProgramFilesFolder"
 }
-if ($generatedText -notmatch "LocalAppDataFolder") {
-    throw "Generated MSI source must reference LocalAppDataFolder"
-}
 if ($generatedText -notmatch "--training") {
     throw "Generated MSI source must include a learning-mode shortcut"
 }
@@ -297,7 +330,7 @@ if ($null -eq $generatedIcon -or
     throw "Generated MSI source must reuse the tracked application icon"
 }
 
-& wix msi validate $msiPath
+& wix msi validate $msiPath -wx
 if ($LASTEXITCODE -ne 0) {
     throw "wix msi validate failed with exit code $LASTEXITCODE"
 }
@@ -320,5 +353,6 @@ $decompiledPackage = $decompiledDocument.SelectSingleNode("/*[local-name()='Wix'
 if ($null -eq $decompiledPackage -or $decompiledPackage.Version -ne $version -or $decompiledPackage.Scope -ne "perUser") {
     throw "Packaged MSI must match version $version and use per-user installation"
 }
+Assert-UserInstallPath $msiPath $decompiledPackage
 
 Write-Host "Verification passed."

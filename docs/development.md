@@ -55,7 +55,11 @@ foreach ($mode in 'full', 'drill-only') {
 
 [verify.ps1](../scripts/verify.ps1) は [build-msi.ps1](../scripts/build-msi.ps1) を呼び出し、発行後の実行ファイルと自動起動の登録も検査します。MSI 作成時に `artifacts\publish\win-x64` を作り直します。
 
+WiX のビルドと MSI 検証は警告が出ると失敗します（`-wx`）。自動更新後も同じ場所から起動できるように、通常・サイレント両方の処理順と、インストール先が現在のユーザーの `%LOCALAPPDATA%\KidsTraining` になることを、実際にインストールせずに検査します。
+
 [build-android.ps1](../scripts/build-android.ps1) は Android SDK を `ANDROID_HOME`、`ANDROID_SDK_ROOT`、`%LOCALAPPDATA%\Android\Sdk` の順に探します。JDK のツールは PATH または `JAVA_HOME` から取得します。端末への上書きには `adb install -r artifacts\KidsTrainingDrill.apk` を使えます。
+
+Java のコンパイルは `-Xlint:all -Werror` で警告を検出します。[MainActivity](../android/app/src/main/java/com/kidstraining/drill/MainActivity.java) の全画面表示は API 30、戻る操作は API 33 で実装を切り替えます。非推奨警告の例外は旧端末の互換処理と、音声合成で実装が必須の `onError(String)` に限定しています。
 
 **Android の署名鍵**　`android/debug.keystore` がないと新しい鍵を生成します。既存版の更新用 APK には前回の鍵を使い、`apksigner verify --print-certs` で前版と証明書を照合します。鍵や生成済みの `android/app/src/main/assets/` は Git 管理外です。
 

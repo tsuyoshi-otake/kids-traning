@@ -150,7 +150,8 @@ foreach ($file in $files) {
     $fileComponents.Add("    <DirectoryRef Id=`"$dirId`">")
     $fileComponents.Add("      <Component Id=`"$componentId`" Guid=`"$guid`">")
     $fileComponents.Add("        <File Id=`"$fileId`" Name=`"$name`" Source=`"$source`" />")
-    $fileComponents.Add("        <RegistryValue Root=`"HKCU`" Key=`"Software\KidsTraining\InstalledFiles`" Name=`"$componentId`" Type=`"integer`" Value=`"1`" KeyPath=`"yes`" />")
+    # HKMU follows the enforced per-user context, preserving each HKCU key path.
+    $fileComponents.Add("        <RegistryValue Root=`"HKMU`" Key=`"Software\KidsTraining\InstalledFiles`" Name=`"$componentId`" Type=`"integer`" Value=`"1`" KeyPath=`"yes`" />")
     $fileComponents.Add("      </Component>")
     $fileComponents.Add("    </DirectoryRef>")
     $componentRefs.Add("      <ComponentRef Id=`"$componentId`" />")
@@ -171,9 +172,13 @@ $wxsLines.Add("    <MajorUpgrade Schedule=`"afterInstallInitialize`" DowngradeEr
 $wxsLines.Add("    <MediaTemplate EmbedCab=`"yes`" />")
 $wxsLines.Add("    <Icon Id=`"AppIcon.ico`" SourceFile=`"$(ConvertTo-WixText $iconPath)`" />")
 $wxsLines.Add("    <Property Id=`"ARPPRODUCTICON`" Value=`"AppIcon.ico`" />")
-$wxsLines.Add("    <StandardDirectory Id=`"LocalAppDataFolder`">")
+# ICE91 flags static user directories even for a per-user package. Enforce the
+# context and resolve the existing update path before costing in both sequences.
+$wxsLines.Add('    <Launch Condition="NOT ALLUSERS AND LocalAppDataFolder" Message="Kids Training must be installed for the current user." />')
+$wxsLines.Add("    <StandardDirectory Id=`"TARGETDIR`">")
 $wxsLines.Add("      <Directory Id=`"INSTALLFOLDER`" Name=`"KidsTraining`" />")
 $wxsLines.Add("    </StandardDirectory>")
+$wxsLines.Add('    <SetProperty Id="INSTALLFOLDER" Value="[LocalAppDataFolder]KidsTraining" Before="CostFinalize" Sequence="both" />')
 $wxsLines.Add("    <StandardDirectory Id=`"ProgramMenuFolder`">")
 $wxsLines.Add("      <Directory Id=`"ApplicationProgramsFolder`" Name=`"Kids Training`" />")
 $wxsLines.Add("    </StandardDirectory>")
@@ -204,7 +209,7 @@ $wxsLines.Add("</Wix>")
 
 [System.IO.File]::WriteAllLines($wxsPath, $wxsLines, [System.Text.UTF8Encoding]::new($false))
 
-& wix build $wxsPath -arch x64 -out $msiPath
+& wix build $wxsPath -arch x64 -out $msiPath -wx
 if ($LASTEXITCODE -ne 0) {
     throw "wix build failed with exit code $LASTEXITCODE"
 }

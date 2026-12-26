@@ -17,6 +17,8 @@ import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.util.Log;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -24,6 +26,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import java.util.Locale;
 import java.util.Set;
@@ -47,6 +51,8 @@ public class MainActivity extends Activity {
         + "return false;})()";
 
     private WebView webView;
+    private Runnable unregisterSystemBack;
+    private int backRequest;
     private SharedPreferences prefs;
     // Choose the rate on every request, including the next normal reading.
     // Both clients share one active reading.
@@ -62,7 +68,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        applyImmersiveMode();
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
@@ -88,6 +93,10 @@ public class MainActivity extends Activity {
         });
         webView.addJavascriptInterface(new AndroidBridge(), "KtAndroid");
         setContentView(webView);
+        if (Build.VERSION.SDK_INT >= 30 && Build.VERSION.SDK_INT < 35) {
+            enableLegacyEdgeToEdge();
+        }
+        applyImmersiveMode();
         japanese.start();
         english.start();
 
@@ -177,6 +186,8 @@ public class MainActivity extends Activity {
     private final UtteranceProgressListener speechListener = new UtteranceProgressListener() {
         @Override public void onStart(String id) { }
         @Override public void onDone(String id) { finishSpeech(id, true); }
+        // The platform still requires the deprecated abstract overload.
+        @SuppressWarnings("deprecation")
         @Override public void onError(String id) { finishSpeech(id, false); }
         @Override public void onError(String id, int code) { finishSpeech(id, false); }
         @Override public void onStop(String id, boolean interrupted) { finishSpeech(id, false); }
@@ -425,10 +436,18 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         webView.onResume();
+        if (Build.VERSION.SDK_INT >= 33) {
+            unregisterSystemBack = SystemBack.register(this, () -> stepBack(this::performSystemBack));
+        }
     }
 
     @Override
     protected void onPause() {
+        if (unregisterSystemBack != null) {
+            unregisterSystemBack.run();
+            unregisterSystemBack = null;
+        }
+        ++backRequest; // Ignore late WebView replies after leaving the activity.
         webView.evaluateJavascript("window.dispatchEvent(new Event('ktEnglishPause'))", null);
         webView.onPause();
         super.onPause();
@@ -454,20 +473,66 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    // Android 8-12 deliver Back through this callback.
+    @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
-        if (webView == null) {
-            super.onBackPressed();
+        stepBack(super::onBackPressed);
+    }
+
+    private void stepBack(Runnable fallback) {
+        if (isFinishing() || isDestroyed()) return;
+        int request = ++backRequest;
+        if (webView == null || !LEARNING_PAGE_URL.equals(webView.getUrl())) {
+            fallback.run();
             return;
         }
         webView.evaluateJavascript(BACK_STEP_SCRIPT, handled -> {
-            if (!"true".equals(handled)) {
-                MainActivity.super.onBackPressed();
+            if (request == backRequest && !isFinishing() && !isDestroyed() && !"true".equals(handled)) {
+                fallback.run();
             }
         });
     }
 
+    private void performSystemBack() {
+        // This is the app's MAIN/LAUNCHER activity. Android 12+ backgrounds
+        // the launcher task at its root and finishes a non-root activity.
+        if (!isTaskRoot() || !moveTaskToBack(false)) {
+            finishAfterTransition();
+        }
+    }
+
+    // Keep the API 33-only callback types off the legacy activity's load path.
+    @android.annotation.TargetApi(33)
+    private static final class SystemBack {
+        static Runnable register(Activity activity, Runnable onBack) {
+            OnBackInvokedDispatcher dispatcher = activity.getOnBackInvokedDispatcher();
+            OnBackInvokedCallback callback = onBack::run;
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+            return () -> dispatcher.unregisterOnBackInvokedCallback(callback);
+        }
+    }
+
     private void applyImmersiveMode() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+            }
+        } else {
+            applyLegacyImmersiveMode();
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void enableLegacyEdgeToEdge() {
+        // Android 15+ supplies edge-to-edge for the app's target SDK.
+        getWindow().setDecorFitsSystemWindows(false);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyLegacyImmersiveMode() {
         getWindow().getDecorView().setSystemUiVisibility(
             View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 | View.SYSTEM_UI_FLAG_FULLSCREEN
