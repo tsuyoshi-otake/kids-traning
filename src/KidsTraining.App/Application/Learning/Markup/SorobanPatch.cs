@@ -9,9 +9,6 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, "      {{ dataFigure }}", "      {{ sorobanView }}\n      {{ dataFigure }}", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "this._answerBusy=false;return {hsStep:0", "this._answerBusy=false;return {sbBoard:null,sbStep:0,sbMiss:0,sbMoved:false,sbHint:'',hsStep:0", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "const questionMistakes=modeWrittenSteps?", "const questionMistakes=S.screen==='quiz'&&S.session&&this.cur()?.mode==='soroban'?(S.sbMiss||0):modeWrittenSteps?", StringComparison.Ordinal);
-        markup = ReplaceRequired(markup, "previous.waStep!==current.waStep", "previous.sbBoard!==current.sbBoard||previous.sbStep!==current.sbStep||previous.sbMiss!==current.sbMiss||previous.sbMoved!==current.sbMoved||previous.sbHint!==current.sbHint||previous.waStep!==current.waStep", StringComparison.Ordinal);
-        markup = ReplaceRequired(markup, "waStep:Number(S.waStep)||0", "sbBoard:S.sbBoard||null,sbStep:Number(S.sbStep)||0,sbMiss:Number(S.sbMiss)||0,sbMoved:!!S.sbMoved,sbHint:S.sbHint||'',waStep:Number(S.waStep)||0", StringComparison.Ordinal);
-        markup = ReplaceRequired(markup, "waStep:Number(checkpoint.waStep)||0", "sbBoard:checkpoint.sbBoard||null,sbStep:Number(checkpoint.sbStep)||0,sbMiss:Number(checkpoint.sbMiss)||0,sbMoved:!!checkpoint.sbMoved,sbHint:checkpoint.sbHint||'',waStep:Number(checkpoint.waStep)||0", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "if(!plan)return waStep===0;", "if(q.mode==='soroban'&&!this.validSorobanCheckpoint(q,value))return false;if(!plan)return waStep===0;", StringComparison.Ordinal);
         return ReplaceRequired(markup, "</head>", BuildSorobanStyles() + "\n</head>", StringComparison.Ordinal);
     }

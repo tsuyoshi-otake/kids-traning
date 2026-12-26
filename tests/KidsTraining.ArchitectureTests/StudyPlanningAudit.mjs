@@ -128,10 +128,10 @@ export function auditStudyPlanning(runtime) {
       assert.equal(app.curP().unitStats[u.id].attempts,0);
       for(let i=0;i<16;i++)app.recordStudyResult(g,u.id,stage,true);
       assert.equal(app.studyPlan().results[u.id].length,12);
-      app.resetStudyPlanning(false);
+      assert.ok(app.applyLearningReset('history'));
       assert.ok(app.studyPlan().targets[u.id]);
       assert.deepEqual(app.studyPlan().results,{});
-      app.resetStudyPlanning(true);
+      assert.ok(app.applyLearningReset('full'));
       assert.deepEqual(create(Component,g).studyPlan().targets,{});
       app.state.settings.topics={...app.state.settings.topics,[u.topicId]:false};
       assert.ok(!app.studyRecommendations(g).some(r=>r.id===u.id));
@@ -168,7 +168,8 @@ export function auditStudyPlanning(runtime) {
     storage.setItem=()=>{throw Error('quota');};
     assert.equal(other.changeStudyTarget(u.id,{stage:3,goal:85}),false);
     assert.equal(other._studyStorageError,true);
-    assert.equal(senior.resetStudyPlanning(true,now),false);
+    assert.equal(senior.applyLearningReset('full'),false);
+    assert.equal(Object.keys(create(Component,12).studyPlan().targets).length,2);
     const reset=create(Component,12);
     reset.curP().progressResetAt=now;
     assert.deepEqual(reset.studyPlan().targets,{});

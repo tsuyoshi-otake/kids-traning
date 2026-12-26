@@ -84,7 +84,7 @@ export function auditParentAnalysis(app) {
     assert.equal(probe.renderVals().parentAnalysis, null);
     for (const digit of values.get('kt_parent_pin_v1')) probe.pinPress(digit);
     assert.deepEqual(probe.renderVals().parentAnalysis, probe.parentAnalysis(probe.historySnapshot().history));
-    probe.clearLearningHistory();
+    assert.ok(probe.applyLearningReset('history'));
     assert.equal(probe.renderVals().parentAnalysis.rows.length, 0);
     assert.equal(probe.renderVals().parentAnalysis.weekly.choicePace, '');
   } finally {

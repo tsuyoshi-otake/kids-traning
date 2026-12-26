@@ -22,7 +22,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "    muted:false, speakingEnglish:'', setupName:''",
-            "    drill:null, drillAsk:'', drillCourseChoice:'', drillStageChoice:0, drillPracticeChoice:false, drillSound:'', drillFilter:'all',\n    muted:false, speakingEnglish:'', setupName:''",
+            "    drill:null, drillAsk:'', drillCourseChoice:'', drillStageChoice:0, drillPracticeChoice:false, drillSound:'', drillFilter:'suggested',\n    muted:false, speakingEnglish:'', setupName:''",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -39,14 +39,6 @@ internal static partial class LearningMarkupPatcher
             "this.cancelKukuAudio();this.clearDrillEcho();this.stopLearningCues(true);",
             StringComparison.Ordinal);
 
-        // The confirmation belongs to this visit to the start screen, including when the
-        // destination is outside the drill (records, settings or a learning session).
-        markup = ReplaceRequired(
-            markup,
-            "componentDidUpdate(prevProps,prevState){",
-            "componentDidUpdate(prevProps,prevState){if(this.state.drillAsk&&this.state.screen!=='start')this.setState({drillAsk:''});",
-            StringComparison.Ordinal);
-
         markup = ReplaceRequired(
             markup,
             "toggleMute(){const m=!this.state.muted;if(m)this.stopEnglishSpeech();this.setState({muted:m});",
@@ -58,7 +50,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "\n  renderVals(){",
-            "\n" + BuildDrillMethodsScript() + "\n" + BuildDrillPracticeScript() + "\n" +
+            "\n" + DrillHomeScript + "\n" + BuildDrillMethodsScript() + "\n" + BuildDrillPracticeScript() + "\n" +
             DrillKukuScript.Methods + "\n" + DrillJourneyScript + "\n" + BuildDrillReflectionScript() + "\n" + BuildDrillEnglishCoachScript() + "\n" +
             BuildDrillPersistenceScript() + "\n" + BuildDrillEvidenceScript() + "\n" +
             BuildDrillMathCoachScript() + "\n" + BuildDrillKanjiCoachScript() + "\n" +
@@ -81,7 +73,7 @@ internal static partial class LearningMarkupPatcher
             "      drillSaveError:S.drillSaveError||'', retryDrillSave:()=>this.retryDrillSave(), discardDrillSave:()=>this.discardDrillSave(), drillDiscardLabel:S.drillDiscard?'ほぞんせずに もどる':'やめる',\n" +
             "      isDrillStage:sc==='drill-stage', drillStageView:drillStageView,\n" +
             "      isDrillMode:sc==='drill-mode', drillModeView:drillModeView,\n" +
-            "      isDrill:sc==='drill', drillCards:drillCards, drillFilters:drillFilters, drillView:drillView,",
+            "      isDrill:sc==='drill', drillHome:drillHome, drillCards:drillCards, drillFilters:drillHome?.filters||[], drillView:drillView,",
             StringComparison.Ordinal);
 
         // The course list shares the home card style. Its own group can sit
@@ -921,7 +913,7 @@ this._drillKeyHandler=e=>{
     private static string BuildDrillViewScript()
     {
         return """
-    let drillCards=[],drillFilters=[],drillStageView=null,drillModeView=null,drillView=null;
+    let drillCards=[],drillHome=null,drillStageView=null,drillModeView=null,drillView=null;
     // One stage as the next run of it would ask: retired questions (issue #104) leave its count.
     const drillStageState=(c,record,s)=>{
       const st=record.stages[s],range=this.drillStageRange(c,s),skip=this.drillRetiredIndexes(record.opts,st.runs,range.from,range.to);
@@ -930,12 +922,8 @@ this._drillKeyHandler=e=>{
     };
     if(sc==='start'){
       const drillProgress=this.readDrillProgress(),drillAsk=String(S.drillAsk||'');
-      const filter=S.drillFilter||'all',group=c=>c.format==='typing'?'typing':c.format==='japanese'||c.id==='k1'||c.id==='k2'?'kanji':c.format?'english':'math';
-      drillFilters=[['all','すべて'],['math','さんすう'],['kanji','こくご'],['english','えいご'],['typing','キー']].map(([id,label])=>({
-        label:label,aria:id==='typing'?'キーボード':label,pressed:filter===id?'true':'false',
-        onClick:()=>{this.sfx('tap');this.setState({drillAsk:'',drillFilter:id});}
-      }));
-      drillCards=this.drillCourses().filter(c=>filter==='all'||group(c)===filter).map(c=>{
+      drillHome=this.drillHome(drillProgress,this.readDrillLog().runs);
+      drillCards=drillHome.visible.map(c=>{
         const record=drillProgress[c.id],stages=record.stages.map((st,s)=>drillStageState(c,record,s)),count=stages.length;
         const active=stages.reduce((sum,x)=>sum+x.active,0),retired=stages.reduce((sum,x)=>sum+x.retired,0),cleared=stages.filter(x=>x.cleared).length,moved=stages.some(x=>x.cleared||x.started);
         const fill=stages.reduce((sum,x)=>sum+(x.cleared||!x.active?1:this.clamp(x.done/x.active,0,1)),0);
@@ -1087,8 +1075,16 @@ this._drillKeyHandler=e=>{
     private static string BuildDrillEntryTemplate()
     {
         return """
+            <sc-if value="{{ drillHome.hasRecent }}">
+              <div class="kt-home-recent">
+                <sc-for list="{{ drillHome.recent }}" as="r" hint-placeholder-count="2">
+                  <button type="button" onclick="{{ r.onClick }}"><span>{{ r.label }}</span><strong>{{ r.title }}</strong><span aria-hidden="true">›</span></button>
+                </sc-for>
+              </div>
+            </sc-if>
+            <h2 class="kt-drill-heading" data-featured="{{ drillHome.featured }}">{{ drillHome.title }}</h2>
             <div class="kt-drill-filters" role="group" aria-label="とっくんの しゅるい">
-              <sc-for list="{{ drillFilters }}" as="filter" hint-placeholder-count="5">
+              <sc-for list="{{ drillFilters }}" as="filter" hint-placeholder-count="6">
                 <button type="button" aria-pressed="{{ filter.pressed }}" aria-label="{{ filter.aria }}" onclick="{{ filter.onClick }}">{{ filter.label }}</button>
               </sc-for>
             </div>

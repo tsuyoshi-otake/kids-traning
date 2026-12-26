@@ -23,7 +23,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly System.Windows.Forms.Timer autoTrainingTimer = new();
     private readonly SessionTrainingLaunch sessionLaunch = new();
     private readonly CancellationTokenSource lifetimeCancellation = new();
-    private readonly UpdateService updateService;
+    private readonly TrayUpdateLifecycle updates;
     private readonly ILearningPagePreparer learningPagePreparer;
     private readonly ILegacyLearningStorageMigrationStateStore legacyLearningStorageMigrationStateStore;
     private readonly IParentPinProvider parentPinProvider;
@@ -37,7 +37,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ParentControlServer? parentControlServer;
     private TrainingForm? trainingForm;
     private Task<UpdateCheckResult>? activeUpdateCheck;
-    private bool checkInProgress;
     private bool exitingForUpdate;
     private int trainingState = (int)TrainingSessionState.Inactive;
     private int exitStarted;
@@ -62,7 +61,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         this.parentPasswordService = parentPasswordService;
         this.parentLearningSettingsService = parentLearningSettingsService;
         this.parentLearningResetService = parentLearningResetService;
-        this.updateService = updateService;
+        updates = new TrayUpdateLifecycle(updateService, lifetimeCancellation.Token);
         AppPaths.EnsureRuntimeDirectories();
         uiDispatcher.CreateControl();
         _ = uiDispatcher.Handle;
@@ -262,6 +261,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private bool TryStartTraining()
     {
+        if (!updates.TryBeginTraining())
+        {
+            return false;
+        }
+
         if (trainingForm is { IsDisposed: false } existing)
         {
             try
@@ -676,7 +680,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private async Task CheckForUpdatesAsync(bool showNoUpdate)
     {
-        if (checkInProgress)
+        if (activeUpdateCheck is not null || updates.IsUpdating)
         {
             if (showNoUpdate)
             {
@@ -686,7 +690,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
-        if (trainingForm is { IsDisposed: false })
+        if (IsTrainingActive())
         {
             UpdateLogger.Info("Update check skipped because learning mode is active.");
             if (showNoUpdate)
@@ -697,10 +701,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
-        checkInProgress = true;
         try
         {
-            var updateCheck = updateService.CheckAndInstallLatestAsync(lifetimeCancellation.Token);
+            var updateCheck = updates.CheckAsync();
             activeUpdateCheck = updateCheck;
             var result = await updateCheck.ConfigureAwait(true);
             UpdateLogger.Info($"Update check result: {result.Status} {result.Message}");
@@ -725,7 +728,6 @@ internal sealed class TrayApplicationContext : ApplicationContext
         finally
         {
             activeUpdateCheck = null;
-            checkInProgress = false;
         }
     }
 

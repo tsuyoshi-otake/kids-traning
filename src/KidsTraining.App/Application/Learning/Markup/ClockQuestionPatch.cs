@@ -525,14 +525,14 @@ internal static partial class LearningMarkupPatcher
   }const buckets=[
     [unit],
     [visual],
-    [()=>({topic:'frac',mode:'choices',prompt:'1を 10こに 分けた 1こ分を 小数で あらわすと？',answer:'0.1',choices:this.pick4('0.1',['0.01','1.0','10']),explanation:'1の 1/10 は 0.1。'}),()=>{const k=this.rand(2,9);return{topic:'frac',mode:'choices',prompt:'0.1を '+k+'こ あつめた 数は？',answer:'0.'+k,choices:this.pick4('0.'+k,[''+k,'0.'+(k-1),k===9?'1.0':'0.'+(k+1)]),explanation:'0.1が '+k+'こで 0.'+k+'。'};}],
+    [()=>({topic:'frac',mode:'choices',prompt:'1を 同じ 大きさの 10こに 分けた 1こ分を 小数で あらわすと？',answer:'0.1',choices:this.pick4('0.1',['0.01','1.0','10']),explanation:'1の 1/10 は 0.1。'}),()=>{const k=this.rand(2,9);return{topic:'frac',mode:'choices',prompt:'0.1を '+k+'こ あつめた 数は？',answer:'0.'+k,choices:this.pick4('0.'+k,[''+k,'0.'+(k-1),k===9?'1.0':'0.'+(k+1)]),explanation:'0.1が '+k+'こで 0.'+k+'。'};}],
     [()=>{const d=this.rand(4,9),a=this.rand(1,d-2),b=this.rand(1,d-1-a);return{topic:'frac',mode:'choices',diagram:{kind:'sum',values:[a,d,b,d,d]},prompt:a+'/'+d+' + '+b+'/'+d+' は？',answer:(a+b)+'/'+d,choices:this.pick4((a+b)+'/'+d,[(a+b-1)+'/'+d,(a+b+1)+'/'+d,(a+b)+'/'+(d+1)]),explanation:'1/'+d+' が '+(a+b)+'こ分で '+(a+b)+'/'+d+'。'};}],
     [()=>{const d=this.rand(5,9),a=this.rand(3,d-1);let b=this.rand(1,a-1);if(a===2*b)b-=1;return{topic:'frac',mode:'choices',diagram:{kind:'difference',values:[a,d,b,d,d]},prompt:a+'/'+d+' − '+b+'/'+d+' は？',answer:(a-b)+'/'+d,choices:this.pick4((a-b)+'/'+d,[(a+b)+'/'+d,Math.max(1,a-b-1)+'/'+d,(a-b)+'/'+(d+1),(a-b+1)+'/'+d]),explanation:'1/'+d+' が '+(a-b)+'こ分 のこるので '+(a-b)+'/'+d+'。'};},()=>{const a=this.rand(1,7),b=this.rand(1,9-a);return{topic:'frac',mode:'choices',prompt:'0.'+a+' + 0.'+b+' は？',answer:'0.'+(a+b),choices:this.pick4('0.'+(a+b),['0.'+Math.max(1,a+b-1),(a+b)+'','0.'+Math.min(9,a+b+1),'1.0']),explanation:'0.1が '+(a+b)+'こ分で 0.'+(a+b)+'。'};},()=>{const a=this.rand(5,9);let b=this.rand(1,a-1);if(a===2*b)b-=1;return{topic:'frac',mode:'choices',prompt:'0.'+a+' − 0.'+b+' は？',answer:'0.'+(a-b),choices:this.pick4('0.'+(a-b),['0.'+(a-b+1),(a-b)+'','0.'+Math.min(9,a-b+2),'0.'+Math.max(1,a-b-1)]),explanation:'0.1が '+(a-b)+'こ分で 0.'+(a-b)+'。'};}]
   ];return this.pickStage(stage,buckets,0);}
   pickChart(p){
     const g=this.effectiveGrade(p),stage=this.topicStage(p,'chart');
     const items=this.shuffle([['りんご','#e05a4e','#b8443a'],['みかん','#f2a03d','#d18426'],['ばなな','#d4c22f','#b0a020'],['ぶどう','#9a4fd6','#7a3aad']]);
-    const counts=this.shuffle([2,3,4,5,6,7,8,9]).slice(0,4),scale=g>=3&&stage>=4?5:g>=3&&stage>=3?2:1,unit=scale>1?'人':'こ';
+    const counts=this.shuffle([2,3,4,5,6,7,8,9]).slice(0,4),scale=g>=3&&stage>=4?5:g>=3&&stage>=3?2:1,unit='こ';
     const rows=items.map((it,i)=>({label:it[0],color:it[1],border:it[2],count:counts[i]})),maxI=counts.indexOf(Math.max(...counts)),minI=counts.indexOf(Math.min(...counts));
     const mission=stage>=3?'活動：身の回りのものを4つの種類に分け、正の字で数えて表やグラフにしよう。':'';
     const chart=(prompt,answer,pool,explanation,extra={})=>({topic:'chart',mode:'choices',isChart:true,rows:rows,chartScale:scale,chartUnit:unit,prompt:'1ますは '+scale+unit+'。'+prompt,answer:String(answer),choices:this.pick4(String(answer),pool.map(String)),explanation:explanation,...extra});

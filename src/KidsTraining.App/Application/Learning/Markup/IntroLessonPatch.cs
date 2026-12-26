@@ -24,8 +24,6 @@ internal static partial class LearningMarkupPatcher
             var start = "this." + handler + "=e=>{";
             markup = ReplaceRequired(markup, start, start + "if(this.introLessonOpen())return;", StringComparison.Ordinal);
         }
-        markup = ReplaceRequired(markup, "componentDidUpdate(prevProps,prevState){",
-            "componentDidUpdate(prevProps,prevState){if(this._lessonVoice&&!this.introLessonOpen())this.stopLessonVoice();", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "componentWillUnmount(){",
             "componentWillUnmount(){this.stopLessonVoice();", StringComparison.Ordinal);
         return ReplaceRequired(markup, "</helmet>", IntroLessonStyle + "\n</helmet>", StringComparison.Ordinal);

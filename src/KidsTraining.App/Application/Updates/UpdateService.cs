@@ -21,11 +21,15 @@ internal sealed class UpdateService
 
     public Version CurrentVersion { get; }
 
-    public async Task<UpdateCheckResult> CheckAndInstallLatestAsync(CancellationToken cancellationToken)
+    public async Task<UpdateCheckResult> CheckAndInstallLatestAsync(
+        Func<bool> tryBeginInstallationHandoff,
+        CancellationToken cancellationToken)
     {
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var release = await releaseClient.GetLatestAsync(cancellationToken).ConfigureAwait(true);
+            cancellationToken.ThrowIfCancellationRequested();
             if (release is null)
             {
                 return UpdateCheckResult.Failed("Could not fetch the latest release.");
@@ -53,7 +57,14 @@ internal sealed class UpdateService
                 return UpdateCheckResult.Failed($"Release {release.TagName} has no usable {InstallerAssetName} asset.");
             }
 
-            await updateInstaller.StartAsync(asset, releaseVersion, cancellationToken).ConfigureAwait(true);
+            var startInstaller = await updateInstaller.PrepareAsync(asset, releaseVersion, cancellationToken).ConfigureAwait(true);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!tryBeginInstallationHandoff())
+            {
+                return UpdateCheckResult.Cancelled("Update installation was deferred.");
+            }
+
+            startInstaller();
             return UpdateCheckResult.UpdateStarted($"Started installing release {release.TagName}.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

@@ -43,10 +43,12 @@ public class MainActivity extends Activity {
 
     // The drill flow is a single-page app: Android back should step out of the
     // current drill screen the same way the on-screen やめる/もどる buttons do.
+    // The results keep the persistent quit button in the header.
     private static final String BACK_STEP_SCRIPT =
-        "(function(){if(document.querySelector('.kt-save-error'))return true;var b=document.querySelector('.kt-drill-quit');if(b){b.click();return true;}"
+        "(function(){if(document.querySelector('.kt-save-error'))return true;"
+        + "var b=document.querySelector('.kt-drill-back');if(b){b.click();return true;}"
+        + "b=document.querySelector('.kt-drill-quit');if(b){b.click();return true;}"
         + "b=document.querySelector('.kt-drill-mode-back');if(b){b.click();return true;}"
-        + "b=document.querySelector('.kt-drill-back');if(b){b.click();return true;}"
         + "b=document.querySelector('.kt-mobile-back');if(b){b.click();return true;}"
         + "return false;})()";
 
@@ -103,9 +105,7 @@ public class MainActivity extends Activity {
         if (prefs.getBoolean(PREF_AUTO_LAUNCH, false)) {
             startAutoLaunchService();
         }
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState);
-        } else {
+        if (savedInstanceState == null || webView.restoreState(savedInstanceState) == null) {
             webView.loadUrl(LEARNING_PAGE_URL);
         }
     }

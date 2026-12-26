@@ -25,8 +25,6 @@ internal static partial class LearningMarkupPatcher
   </sc-if>
   <!-- ============ QUIZ ============ -->
 """, StringComparison.Ordinal);
-        markup = ReplaceRequired(markup, "componentDidUpdate(prevProps,prevState){",
-            "componentDidUpdate(prevProps,prevState){this.syncStudyStudio(prevState);", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "componentWillUnmount(){",
             "componentWillUnmount(){this.stopStudyMedia();", StringComparison.Ordinal);
         return ReplaceRequired(markup, "</head>", StudyStudioStyle + "\n</head>", StringComparison.Ordinal);
@@ -173,6 +171,14 @@ internal static partial class LearningMarkupPatcher
     & :is(.kt-drill-filters button,.kt-log-entry){font-size:16px}
     & .kt-drill-card-title{font-size:17px!important}
     & .kt-drill-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,1.1vh,13px)}
+    & .kt-drill-heading[data-featured=yes] ~ .kt-drill-grid{
+      grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1.5vh,16px);
+      & .kt-drill-card{padding:clamp(8px,1.4vh,18px) 16px;gap:6px}
+      & .kt-drill-card-title{font-size:clamp(18px,1.55vw,24px)!important}
+      & .kt-drill-card-foot{gap:10px}
+      & :is(.kt-drill-card-go,.kt-drill-card-sub,.kt-drill-card-tag){font-size:15px!important}
+      & .kt-drill-card-kicker{font-size:15px}
+    }
     & .kt-drill-card{padding:clamp(5px,calc(4vh - 27px),12px) 10px}
     @media (max-width:1359px), (max-height:820px) {
       padding:10px 16px!important;
@@ -181,6 +187,12 @@ internal static partial class LearningMarkupPatcher
       & .kt-home-body > :nth-child(2){column-gap:16px}
       & .kt-home-body > :nth-child(2)>:first-child{font-size:clamp(21px,2vw,25px)!important}
       & .kt-home-courses{gap:8px}
+      & .kt-home-courses:has(.kt-drill-heading[data-featured=no]){
+        gap:5px;
+        & .kt-drill-grid{row-gap:4px}
+        & .kt-drill-heading{font-size:18px;line-height:1.2}
+        & .kt-home-recent button{min-height:44px;padding-block:3px}
+      }
       & :is(.kt-study-entry,.kt-unit-entry){font-size:16px;padding:6px 12px}
       & .kt-drill-grid{gap:7px}
       & .kt-drill-card{padding:4px 7px;gap:0;word-break:normal}
@@ -201,6 +213,11 @@ internal static partial class LearningMarkupPatcher
   width:100%;box-sizing:border-box;cursor:pointer;text-align:left;background:#155954;color:white;
   padding:14px 20px;border:0;border-radius:15px;font:inherit;font-size:19px;line-height:1.5}
 .kt-study-entry span{font-size:16px;font-weight:600}
+@media(max-width:520px){
+  .kt-home-actions :is(.kt-study-entry,.kt-unit-entry){font-size:17px;line-height:1.4;padding:11px 12px;text-wrap:balance}
+  .kt-home-actions .kt-study-entry strong{word-break:keep-all;overflow-wrap:anywhere}
+  .kt-home-actions .kt-unit-entry>span+span{font-size:15px}
+}
 .kt-study-entry .kt-study-start{flex-basis:100%;font-size:15px}
 .kt-study-shell{min-height:100dvh;box-sizing:border-box;padding:clamp(10px,3vw,32px);padding-bottom:82px;background:#f2f7fb;color:#193b54;
   line-height:1.65;font-size:clamp(16px,1.6vw,19px);overflow-wrap:anywhere;text-align:left;user-select:text}

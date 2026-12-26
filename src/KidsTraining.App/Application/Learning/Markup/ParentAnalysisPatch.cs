@@ -11,12 +11,12 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, history, ParentLearningAnalysis.Method + "\n" + history, StringComparison.Ordinal);
         markup = ReplaceRequired(markup,
             "masteryRows:masteryRows,",
-            "masteryRows:masteryRows, parentAnalysis:sc==='parent'?this.parentAnalysis(this.readLearningHistory()):null,",
+            "masteryRows:masteryRows, parentAnalysis:parentSection==='results'?this.parentAnalysis(this.readLearningHistory()):null,",
             StringComparison.Ordinal);
 
-        const string panels = "      <div class=\"kt-parent-layout\">";
+        const string analysisSlot = "<!-- kt-parent-analysis -->";
         const string section = """
-      <section aria-label="自力正解と復習の手がかり" style="margin-top:22px; background:#fff; border:4px solid #f0e2c8; border-radius:24px; padding:18px 24px; line-height:1.6; overflow-wrap:anywhere;">
+      <section aria-label="自力正解と復習の手がかり" style="background:#fff; border:4px solid #f0e2c8; border-radius:24px; padding:18px 24px; line-height:1.6; overflow-wrap:anywhere;">
         <div style="font-weight:900; font-size:21px; color:#2d578c;">週ごとの学習レポート</div>
         <div style="display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr)); margin:10px 0;">
           <sc-for list="{{ parentAnalysis.weekly.weeks }}" as="week" hint-placeholder-count="2">
@@ -53,7 +53,7 @@ internal static partial class LearningMarkupPatcher
         </div>
       </section>
 """;
-        return ReplaceRequired(markup, panels, section + "\n" + panels, StringComparison.Ordinal);
+        return ReplaceRequired(markup, analysisSlot, section, StringComparison.Ordinal);
     }
 
     // A topic (e.g. English) can span several years and even several units in
@@ -64,9 +64,9 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup,
             "const masteryRows=Object.keys(T).map(k=>{const m=Number(p.mastery[k])||0.05;const pct=Math.round(m*100);const masteryLevel=this.topicLearningStage(p,k);const weak=masteryLevel<=2;",
             """
-const introducedUnits=sc==='parent'?new Set(progression.allowedTopics):null;
+const introducedUnits=parentSection==='results'?new Set(progression.allowedTopics):null;
     const parentReviewTime=Date.now();
-    const masteryRows=(sc==='parent'?this.curriculumCatalog().filter(u=>u.grade===progression.activeGrade):[]).map(unit=>{
+    const masteryRows=(parentSection==='results'?this.curriculumCatalog().filter(u=>u.grade===progression.activeGrade):[]).map(unit=>{
       const id=unit.id,k=unit.topicId,stat=this.topicStat(p,id);
       const measured=stat.attempts>0||!!stat.retentionStartedAt||!!stat.masteredAt;
       const pct=measured?Math.round(this.clamp(Number(stat.confidence)||0,0,1)*100):0;

@@ -37,6 +37,10 @@ import { auditEarlyLanguageRegression } from './EarlyLanguageRegressionAudit.mjs
 import { auditUpperPrimaryRegression } from './UpperPrimaryRegressionAudit.mjs';
 import { auditJuniorRegression } from './JuniorRegressionAudit.mjs';
 import { auditSessionRecovery } from './SessionRecoveryAudit.mjs';
+import { auditLearningReset } from './LearningResetAudit.mjs';
+import { auditLearningSave } from './LearningSaveAudit.mjs';
+import { auditDrillHome } from './DrillHomeAudit.mjs';
+import { auditParentDashboard } from './ParentDashboardAudit.mjs';
 import { auditEarlyMathApplications } from './EarlyMathApplicationsAudit.mjs';
 import { auditEarlyReadingApplications } from './EarlyReadingApplicationsAudit.mjs';
 import { auditHighSchoolPresentation } from './HighSchoolPresentationAudit.mjs';
@@ -2063,6 +2067,22 @@ if (!bankUnit) {
   }
 }
 
+{
+  const check = 'grade-3 tenths explicitly divide one into equal parts';
+  const probe = Object.create(app);
+  probe.rand = min => min;
+  const randomStateBefore = randomState;
+  const question = probe.genFor('math.g3.frac', profileFor(3), 3);
+  randomState = randomStateBefore;
+  const hint = probe.earlyMathCoachHint(question, '0.01', 2);
+  observe(check);
+  if (!question.prompt.includes('同じ 大きさの 10こに') || question.answer !== '0.1' ||
+      question.choices.length !== 4 || question.choices.filter(choice => Number(choice) === 0.1).length !== 1 ||
+      !hint.includes('おなじ おおきさの 10こに')) {
+    violated(check, 'the prompt or retry cue omits equal parts, or 0.1 is not the only correct choice', JSON.stringify({ question, hint }));
+  }
+}
+
 // The drills that ask the child to produce a kanji are rendered further down, so keep one
 // real generated sample of each instead of hand-writing a question the app never emits.
 const kanjiTargetSamples = new Map();
@@ -2259,10 +2279,21 @@ for (const unit of UNITS) {
           if (question.isChart) {
             observe('pictographs disclose scale before the learner answers');
             const expectedScale = grade >= 3 && stage >= 4 ? 5 : grade >= 3 && stage >= 3 ? 2 : 1;
-            const expectedUnit = expectedScale > 1 ? '人' : 'こ';
+            const expectedUnit = 'こ';
             if (question.chartScale !== expectedScale || question.chartUnit !== expectedUnit ||
                 !prompt.includes(`1ますは ${expectedScale}${expectedUnit}。`)) {
               violated('pictographs disclose scale before the learner answers', 'scale or unit is absent or inconsistent', context);
+            }
+            observe('fruit pictographs keep the item unit across the question');
+            if (/\d+人/.test(explanation) || question.tableRows?.some(row => row.value !== '□' && !/^\d+こ$/.test(row.value))) {
+              violated('fruit pictographs keep the item unit across the question', 'the table or feedback does not count items', context);
+            }
+            if (expectedScale > 1 && (prompt.includes('より いくつ 多い？') || prompt.endsWith('は いくつ？'))) {
+              const wrong = question.choices.find(choice => choice !== answer);
+              const hint = app.earlyMathCoachHint(question, wrong, 2);
+              if (!hint.includes('1ますぶんの かず')) {
+                violated('fruit pictographs keep the item unit across the question', 'the retry cue does not explain the number of items per square', context);
+              }
             }
             if (prompt.includes('より いくつ 多い？')) {
               const counts = question.rows.map(row => row.count);
@@ -3529,6 +3560,7 @@ for (const [opts, expected] of [[{ '1': { c: 6, t: 3, r: 4 } }, 'クリア 4 / 4
   writeDrillRecord('p2', { runs: 5, opts });
   hissanViewApp.state.screen = 'start';
   try {
+    hissanViewApp.renderVals().drillFilters.find(row => row.label === 'すべて').onClick();
     const card = hissanViewApp.renderVals().drillCards.find((row) => row.id === 'p2');
     if (!card || card.progressText !== expected) {
       violated(DRILL_RETIRE_CHECK, `the start card read ${card && card.progressText}`, expected);
@@ -3741,9 +3773,9 @@ auditDrillPractice(app.constructor, drillStorage, observe, violated);
 auditDrillLanguages(app.constructor, drillStorage, observe, violated);
 for (const check of [
   auditDrillEvidence, auditKanaDrill, auditExtraEnglish, auditExtraJapanese, auditIntroLesson,
-  auditGeometryExtension, auditSpacedPractice, auditParentAnalysis, auditUnitPractice,
+  auditGeometryExtension, auditSpacedPractice, auditParentAnalysis, auditParentDashboard, auditDrillHome, auditUnitPractice,
   auditDrillReflection, auditDrillKuku, auditEnglishCoach, auditNumberCoach, auditLearningSound, auditRegularEncouragement, auditHighMathIllustration, auditHighSchool,
-  auditEarlyMathRegression, auditEarlyLanguageRegression, auditUpperPrimaryRegression, auditJuniorRegression, auditSessionRecovery,
+  auditEarlyMathRegression, auditEarlyLanguageRegression, auditUpperPrimaryRegression, auditJuniorRegression, auditSessionRecovery, auditLearningReset, auditLearningSave,
   auditEarlyMathApplications, auditEarlyReadingApplications, auditHighSchoolPresentation, auditFoundation, auditApplications,
   auditStudyPlanning, auditPrimaryPractice, auditQuizNavigation, auditAiHints, auditLearningEdge, auditTutorArithmetic, auditTutorPractice, auditTutorSession, auditTutorGuidance,
   auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach,

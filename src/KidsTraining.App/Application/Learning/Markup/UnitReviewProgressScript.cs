@@ -98,15 +98,12 @@ internal static partial class LearningMarkupPatcher
     }
     this._unitReviewDraft={owner:profile.owner,resetAt:profile.resetAt,pending:pending.slice(-50)};
   }
-  resetUnitReviews(p){
-    const page=this.unitReviewPage(p);
-    this._unitReviewDraft=null;
-    if(page.blocked)return;
-    const profiles=page.profiles.filter(row=>row.owner!==page.profile.owner);
-    try{
-      if(profiles.length)localStorage.setItem(this.unitReviewKey(),JSON.stringify({profiles}));
-      else localStorage.removeItem(this.unitReviewKey());
-    }catch(e){ /* progressResetAt also invalidates the old revision on load. */ }
+  unitReviewsAfterReset(raw,p){
+    if(!raw)return null;
+    const data=JSON.parse(raw),owner=this.unitReviewOwner(p);
+    // Do not normalize or truncate another learner's records during a reset.
+    const profiles=data.profiles.filter(row=>row?.owner!==owner);
+    return profiles.length?JSON.stringify({...data,profiles}):null;
   }
   recordUnitAttempt(run,q,first){
     const page=this.unitReviewPage(this.curP()),stage=run.stage,skill=this.practiceCode(q);

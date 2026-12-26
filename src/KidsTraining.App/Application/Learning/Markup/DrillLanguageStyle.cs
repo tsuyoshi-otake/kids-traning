@@ -8,6 +8,23 @@ internal static partial class LearningMarkupPatcher
   .kt-drill-filters button{flex:1;white-space:nowrap;cursor:pointer;border-radius:14px;border:2px solid #e3ccaa;color:#694f30;background:white;min-height:44px;font:inherit;font-weight:800;font-size:17px;padding:4px 8px;}
   .kt-drill-filters button[aria-pressed="true"]{border-color:#245f94;background:#286fae;color:white;}
   .kt-drill-filters button:focus-visible{outline:3px solid #276696;outline-offset:2px;}
+  .kt-drill-heading{flex:1 0 100%;margin:0;font:inherit;font-weight:900;font-size:22px;line-height:1.4;text-align:left}
+  .kt-home-recent{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+  .kt-home-recent button{flex:1 1 270px;min-width:0;display:flex;align-items:center;gap:9px;cursor:pointer;font:inherit;
+    text-align:left;min-height:52px;padding:7px 12px;border:2px solid #6b9ec9;border-radius:16px;color:#1c4e78;background:#edf7ff}
+  .kt-home-recent button>span:first-child{font-size:14px;font-weight:800;white-space:nowrap}
+  .kt-home-recent button strong{min-width:0;font-size:16px;line-height:1.4;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+  .kt-home-recent button>span:last-child{font-size:24px;margin-left:auto}
+  .kt-home-recent button:is(:focus-visible,:hover){background:#d6edff;outline:3px solid #276696}
+  .kt-drill-heading[data-featured=yes] ~ .kt-drill-grid .kt-drill-card{border-width:3px}
+  .kt-drill-heading[data-featured=yes] ~ .kt-drill-grid .kt-drill-card-body{min-height:56px;gap:6px}
+  .kt-drill-card-body:focus-visible{outline:3px solid #235994;outline-offset:3px;border-radius:8px}
+  .kt-drill-card-body:hover .kt-drill-card-title{text-decoration:underline;text-underline-offset:3px}
+  .kt-drill-card :is(.kt-drill-card-body,.kt-drill-card-kicker){color:color-mix(in srgb,currentColor 70%,#241b10)}
+  @media(max-width:630px){
+    .kt-home-courses .kt-drill-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+    .kt-drill-heading{font-size:19px}
+  }
   .kt-drill-option{display:flex;align-items:stretch;gap:6px;min-width:0;}
   .kt-drill-option .kt-drill-pick-btn{flex:1;min-width:0;}
   .kt-voice{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:100%;}

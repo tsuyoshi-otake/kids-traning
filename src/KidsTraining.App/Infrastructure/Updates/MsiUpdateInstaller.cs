@@ -6,7 +6,7 @@ namespace KidsTraining.App.Infrastructure.Updates;
 
 internal sealed class MsiUpdateInstaller : IUpdateInstaller
 {
-    public async Task StartAsync(
+    public async Task<Action> PrepareAsync(
         ReleaseAsset asset,
         Version releaseVersion,
         CancellationToken cancellationToken)
@@ -23,7 +23,7 @@ internal sealed class MsiUpdateInstaller : IUpdateInstaller
             throw new InvalidOperationException("Downloaded MSI is empty.");
         }
 
-        StartCopiedUpdateRunner(installerPath);
+        return () => StartCopiedUpdateRunner(installerPath);
     }
 
     private static async Task DownloadInstallerAsync(
@@ -31,32 +31,37 @@ internal sealed class MsiUpdateInstaller : IUpdateInstaller
         string installerPath,
         CancellationToken cancellationToken)
     {
-        var tempPath = installerPath + ".download";
-        if (File.Exists(tempPath))
+        var tempPath = $"{installerPath}.{Guid.NewGuid():N}.download";
+        try
         {
-            File.Delete(tempPath);
+            using var httpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+            using var response = await httpClient.GetAsync(
+                url,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken).ConfigureAwait(true);
+            response.EnsureSuccessStatusCode();
+
+            await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(true))
+            await using (var target = File.Create(tempPath))
+            {
+                await source.CopyToAsync(target, cancellationToken).ConfigureAwait(true);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(tempPath, installerPath, overwrite: true);
+            UpdateLogger.Info($"Downloaded installer to {installerPath}");
         }
-
-        using var httpClient = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-        using var response = await httpClient.GetAsync(
-            url,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken).ConfigureAwait(true);
-        response.EnsureSuccessStatusCode();
-
-        await using (var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(true))
-        await using (var target = File.Create(tempPath))
+        finally
         {
-            await source.CopyToAsync(target, cancellationToken).ConfigureAwait(true);
+            try
+            {
+                File.Delete(tempPath);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                UpdateLogger.Error("Could not remove the temporary update download", exception);
+            }
         }
-
-        if (File.Exists(installerPath))
-        {
-            File.Delete(installerPath);
-        }
-
-        File.Move(tempPath, installerPath);
-        UpdateLogger.Info($"Downloaded installer to {installerPath}");
     }
 
     private static void StartCopiedUpdateRunner(string installerPath)
@@ -66,7 +71,7 @@ internal sealed class MsiUpdateInstaller : IUpdateInstaller
 
         var arguments =
             $"--apply-update {QuoteArgument(installerPath)} --parent-pid {Environment.ProcessId} --restart {QuoteArgument(currentExecutable)}";
-        var runner = Process.Start(new ProcessStartInfo
+        using var runner = Process.Start(new ProcessStartInfo
         {
             FileName = AppPaths.UpdateRunnerPath,
             Arguments = arguments,

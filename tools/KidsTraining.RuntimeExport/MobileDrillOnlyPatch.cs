@@ -89,11 +89,10 @@ internal static class MobileDrillOnlyPatch
             + "ktOpenNotifSettings:()=>this.ktOpenNotifSettings(), "
             + "ktOpenBatterySettings:()=>this.ktOpenBatterySettings(),");
 
-        // Android settings card at the top of the dashboard's bottom grid.
+        // Android's automatic launch controls belong with the learning settings.
         markup = ReplaceRequired(markup,
-            "<div style=\"margin-top:20px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:16px;\">",
-            "<div style=\"margin-top:20px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:16px;\">\n"
-            + "        <div style=\"background:#eef4ff; border:4px solid #a8c3f0; border-radius:24px; padding:18px 22px; display:flex; flex-direction:column; gap:12px;\">\n"
+            "<!-- kt-parent-android-settings -->",
+            "<div style=\"background:#eef4ff; border:4px solid #a8c3f0; border-radius:24px; padding:18px 22px; display:flex; flex-direction:column; gap:12px;\">\n"
             + "          <div style=\"font-size:20px; font-weight:900; color:#294d8f;\">Android せってい</div>\n"
             + "          <div style=\"font-size:15px; color:#4a5b7a; line-height:1.6;\">まいにち はじめて ロックを かいじょした ときに、このアプリを ひらきます。</div>\n"
             + "          <div style=\"display:flex; align-items:center; justify-content:space-between; gap:10px;\">\n"

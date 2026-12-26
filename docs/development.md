@@ -41,9 +41,14 @@ foreach ($mode in 'full', 'drill-only') {
 | 共通のふりがな辞書・例題 | [IntroLessonAudit](../tests/KidsTraining.ArchitectureTests/IntroLessonAudit.mjs)、[FoundationAudit](../tests/KidsTraining.ArchitectureTests/FoundationAudit.mjs) |
 | 単元別練習・短いとっくん | [UnitPracticeAudit](../tests/KidsTraining.ArchitectureTests/UnitPracticeAudit.mjs)、[DrillPracticeAudit](../tests/KidsTraining.ArchitectureTests/DrillPracticeAudit.mjs) |
 | 難易度の調整・手が止まったときの手助け | [LearningEdgeAudit](../tests/KidsTraining.ArchitectureTests/LearningEdgeAudit.mjs) |
-| 中断・再開 | [SessionRecoveryAudit](../tests/KidsTraining.ArchitectureTests/SessionRecoveryAudit.mjs) |
+| ホームのおすすめ・再開、保護者画面の切り替え | [DrillHomeAudit](../tests/KidsTraining.ArchitectureTests/DrillHomeAudit.mjs)、[ParentDashboardAudit](../tests/KidsTraining.ArchitectureTests/ParentDashboardAudit.mjs) |
+| 中断・再開、保存とリセットの失敗時の復旧 | [SessionRecoveryAudit](../tests/KidsTraining.ArchitectureTests/SessionRecoveryAudit.mjs)、[LearningSaveAudit](../tests/KidsTraining.ArchitectureTests/LearningSaveAudit.mjs)、[LearningResetAudit](../tests/KidsTraining.ArchitectureTests/LearningResetAudit.mjs) |
 
 これらは出題検査から呼び出されます。読みの未注釈が0件でも、文脈に合った読みや、読み問題の答えを隠せているかは別に確認します。
+
+[学習画面の更新処理](../kids-training/app/learning-app.dc.html)で保存や音声の同期順を決めます。描画側は更新ごとに状態オブジェクトを置き換え、`componentDidUpdate` に前回のプロパティだけを渡します。前回の状態は学習画面側で保持します。プロフィールの値を直接書き換える箇所では、画面遷移の前後で保存と再起動を検査してください。
+
+Windows の学習開始と更新の競合は、基本テストの [WindowsUpdateLifecycleTests](../tests/KidsTraining.ArchitectureTests/WindowsUpdateLifecycleTests.cs) で検査します。インストーラー起動前の中止と、起動を決定した後の二重起動防止を分けて確認できます。
 
 ## ビルド
 

@@ -13,7 +13,10 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "const globalPass=(Number(s.correct)||0)>=this.passLine(),targetPass=s.targetAsked>=4&&s.targetIndependent/s.targetAsked>=.7,pass=globalPass&&targetPass;",
-            "const pass=this.sessionPassOutcome(this.curP(),s).pass;",
+            // The grace counter changes in place, after the final answer may
+            // already have been saved. Commit it before dropping the checkpoint.
+            "const pass=this.sessionPassOutcome(this.curP(),s).pass;" +
+            "if(!this.flushProfilesSave(true))this.scheduleProfilesSave();",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(

@@ -70,10 +70,10 @@ export function auditTutorGuidance(runtime) {
     reply(strong,'わからない');
     assert.equal(strong.guidance[1],'concrete','Respond to today’s difficulty');
     app.stopTutor();
-    app.clearLearningHistory();
+    store.removeItem(app.learningHistoryKey());
     for(const n of [13,14,15])remember(n+' - 4 - 3','independent',String(n-7),0,{difficulty:1});
     assert.deepEqual(assess(),[null,null],'success on easier exercises does not shorten harder ones');
-    app.clearLearningHistory();
+    store.removeItem(app.learningHistoryKey());
     remember('14 - 8','revealed','わからない',3);
     remember('13 - 7','assisted','6',2);
     assert.deepEqual(assess(),['concrete',null]);
@@ -95,7 +95,7 @@ export function auditTutorGuidance(runtime) {
     assert.deepEqual(assess(),[null,null]);
     store.setItem(app.learningHistoryKey(),'{bad-json');
     assert.deepEqual(assess(),[null,null]);
-    app.clearLearningHistory();
+    store.removeItem(app.learningHistoryKey());
     remember('18 - 3 - 2','assisted','13',0);
     remember('19 - 3 - 2','assisted','14',0);
     assert.deepEqual(assess(),[null,null],'asking for a hint alone is not a wrong answer');
@@ -107,7 +107,7 @@ export function auditTutorGuidance(runtime) {
     for(const s of ['やま','うみ'])app.recordLearningHistory({...reading,prompt:reading.prompt.replace('えき',s)},
       'revealed',0,{userAnswer:'わからない',mistakes:3});
     assert.deepEqual(app.tutorGuidance(reading,lesson),['clue','clue']);
-    app.clearLearningHistory();
+    store.removeItem(app.learningHistoryKey());
     const unit={id:reading.unitId,stage:1,prior:new Map()};
     app.recordUnitAttempt(unit,reading,true);
     assert.deepEqual(app.tutorGuidance(reading,lesson),[null,null]);
@@ -116,7 +116,7 @@ export function auditTutorGuidance(runtime) {
     check.step=2;
     store.setItem(app.unitReviewKey(),JSON.stringify({profiles:[page.profile]}));
     assert.deepEqual(app.tutorGuidance(reading,lesson),['brief','brief']);
-    app.resetUnitReviews(p);
+    assert.ok(app.applyLearningReset('history'));
     assert.deepEqual(app.tutorGuidance(reading,lesson),[null,null]);
   }finally{
     app.stopTutor();

@@ -152,7 +152,7 @@ internal static partial class LearningMarkupPatcher
     {
         return """
     let drillLogView=null,drillLogEntryText='';
-    if(sc==='start'){const n=this.readDrillLog().runs.length;drillLogEntryText=n?'とっくん '+n+'かい':'まだ ないよ';}
+    if(sc==='start'){const n=drillHome.runCount;drillLogEntryText=n?'とっくん '+n+'かい':'まだ ないよ';}
     if(sc==='drill-log'){
       const learningDays=this.learningLogDays(),tab=learningDays.length&&S.drillLogTab==='learning'?'learning':'drill';
       // The short practice routine prioritises misses from the last completed

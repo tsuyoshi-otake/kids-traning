@@ -136,7 +136,7 @@
           <div style="display:flex; gap:16px; margin-top:22px;">
             <div class="kt-home-actions">
               <div style="flex:1; background:#fff; border:4px solid #f0e2c8; border-radius:22px; padding:16px 18px;">
-                <div style="font-size:15px; color:#9a8662;">きょうの ミッション</div>
+                <div style="font-size:16px; color:#795631;">きょうの べんきょう</div>
                 <div style="font-size:30px; font-weight:900;">ぜんぶで {{ total }}もん</div>
                 <div style="font-size:16px; color:#9a8662; margin-top:2px;">{{ passLine }}もん せいかいで ごうかく</div>
               </div>
@@ -417,17 +417,25 @@
   <!-- ============ PARENT ============ -->
   <sc-if value="{{ isParent }}" hint-placeholder-val="{{ false }}">
     <div data-screen-label="保護者ダッシュボード" class="kt-parent-dashboard">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="kt-parent-header">
         <div>
-          <div style="font-size:clamp(22px,5vw,34px); font-weight:900;">保護者ダッシュボード</div>
-          <div style="font-size:18px; color:#9a8662;">{{ profileName }} ・ 登録学年：{{ profileGrade }} ・ 学習中：{{ currentLearningGrade }} ・ {{ level }}</div>
+          <div class="kt-parent-title">保護者ダッシュボード</div>
+          <div class="kt-parent-learner">{{ profileName }} ・ 登録学年：{{ profileGrade }} ・ 学習中：{{ currentLearningGrade }} ・ {{ level }}</div>
         </div>
-        <div style="display:flex; flex-wrap:wrap; gap:10px;">
-          <span style="font-size:15px; color:#9a8662; border:2px dashed #d8c4a0; border-radius:10px; padding:6px 12px; display:flex; align-items:center;">🔑 PINで保護</span>
+        <div class="kt-parent-actions">
+          <span class="kt-parent-protected">🔑 PINで保護</span>
           <span onclick="{{ backStart }}" style="background:#fff; border:3px solid #f0e2c8; border-radius:22px; padding:9px 22px; font-size:18px; font-weight:700; cursor:pointer;">← もどる</span>
         </div>
       </div>
-      <div class="kt-parent-layout">
+      <div class="kt-parent-switcher" role="group" aria-label="保護者画面の項目">
+        <sc-for list="{{ parentSections }}" as="item" hint-placeholder-count="3">
+          <button type="button" id="{{ item.id }}" aria-pressed="{{ item.selected }}" onclick="{{ item.onSelect }}">{{ item.label }}</button>
+        </sc-for>
+      </div>
+      <div class="kt-parent-panels" role="region" aria-label="選択した項目の内容" sc-camel-tab-index="0">
+        <sc-if value="{{ parentShowsResults }}" hint-placeholder-val="{{ true }}">
+          <section class="kt-parent-layout" aria-labelledby="kt-parent-switch-results">
+        <!-- kt-parent-analysis -->
         <div style="background:#fff; border:4px solid #f0e2c8; border-radius:24px; padding:clamp(12px,2vw,24px);">
           <div style="font-size:17px; color:#9a8662; margin-bottom:14px;">領域べつ 習熟度（自動判定 ・ 出題に反映）</div>
           <sc-for list="{{ masteryRows }}" as="r" hint-placeholder-count="6">
@@ -439,11 +447,10 @@
             </div>
           </sc-for>
         </div>
-        <div style="flex:1; display:flex; flex-direction:column; gap:16px;">
-          <div style="background:#fff; border:4px solid #f0e2c8; border-radius:24px; padding:20px;">
-            <div style="font-size:17px; color:#9a8662; margin-bottom:10px;">出題のしくみ</div>
-            <div style="font-size:17px; line-height:1.7;">習熟度＝<b>正答率 × 回答時間 × 直近傾向</b>でスコア化。<br>にがてな領域の出題確率を上げ、得意な領域は間引きます（得意も少し混ぜて離脱防止）。<br>同じ種類の問題はまとめて出し、途中で形式をこまかく切り替えません。</div>
-          </div>
+          </section>
+        </sc-if>
+        <sc-if value="{{ parentShowsSettings }}" hint-placeholder-val="{{ false }}">
+          <section class="kt-parent-panel-list" aria-labelledby="kt-parent-switch-settings">
           <div style="background:#fff; border:4px solid #f0e2c8; border-radius:24px; padding:20px;">
             <div style="font-size:17px; color:#9a8662; margin-bottom:12px;">せってい <span style="font-size:14px; color:#b3a98a;">（問題数と合格点は次の学習から反映）</span></div>
             <div style="font-size:15px; color:#9a8662; margin-bottom:8px;">しゅつだいする 教科</div>
@@ -487,8 +494,20 @@
               </div>
             </div>
           </div>
-        </div>
+          <!-- kt-parent-android-settings -->
+          <div style="background:#fff; border:4px solid #f0e2c8; border-radius:24px; padding:20px;">
+            <div style="font-size:17px; color:#9a8662; margin-bottom:10px;">出題のしくみ</div>
+            <div style="font-size:17px; line-height:1.7;">習熟度＝<b>正答率 × 回答時間 × 直近傾向</b>でスコア化。<br>にがてな領域の出題確率を上げ、得意な領域は間引きます（得意も少し混ぜて離脱防止）。<br>同じ種類の問題はまとめて出し、途中で形式をこまかく切り替えません。</div>
+          </div>
+          </section>
+        </sc-if>
+        <sc-if value="{{ parentShowsData }}" hint-placeholder-val="{{ false }}">
+          <section class="kt-parent-reset-options" aria-labelledby="kt-parent-switch-data">
+            <!-- kt-parent-data -->
+          </section>
+        </sc-if>
       </div>
+      <!-- kt-parent-reset-dialog -->
     </div>
   </sc-if>
 

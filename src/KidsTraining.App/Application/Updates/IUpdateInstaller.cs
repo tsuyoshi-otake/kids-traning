@@ -4,5 +4,6 @@ namespace KidsTraining.App.Application.Updates;
 
 internal interface IUpdateInstaller
 {
-    Task StartAsync(ReleaseAsset asset, Version releaseVersion, CancellationToken cancellationToken);
+    // Preparation may be canceled. The returned action synchronously starts the installer.
+    Task<Action> PrepareAsync(ReleaseAsset asset, Version releaseVersion, CancellationToken cancellationToken);
 }

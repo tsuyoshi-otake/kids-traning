@@ -89,6 +89,67 @@ function checkTopics(Component, grade) {
   }
 }
 
+function checkChoiceRetryHint(Component) {
+  const start = learner(Component, 2, 10, 8);
+  const profile = start.curP(), session = start.buildSession(profile, 1);
+  // Select the real question regardless of the generator's shuffled choices.
+  start.practiceVariant = (_profile, variants) => {
+    for (const make of variants) {
+      const q = make();
+      if (q.figureKind === 'rightTriangle' && q.answer === '直角三角形') return q;
+    }
+    assert.fail('the grade 2 right triangle choice is missing');
+  };
+  const question = start.genFor('math.g2.shape', profile, 2);
+  delete start.practiceVariant;
+  session.questions[0] = {...question, sessionRole:session.rolePlan[0]};
+  start.setState({...start.freshQ(), session, screen:'quiz'});
+  start.setIntroLesson(start.cur(), false);
+  const wrong = question.choices.indexOf('まる');
+  assert.notEqual(wrong, -1);
+  start.renderVals().choices[wrong].onClick();
+  assert.equal(start.state.choiceMiss, 1);
+  const notice = start.renderVals().attemptNotice;
+  assert.match(notice, /三角じょうぎの 直角を かさねてみよう/);
+  assert.equal(start.readLearningHistory().length, 0);
+
+  assert.ok(start.pauseLearning(false));
+  const key = start.learningCheckpointKey();
+  const checkpoint = JSON.parse(localStorage.getItem(key));
+  assert.equal(checkpoint.retryHint, start.state.retryHint);
+  const resumed = learner(Component, 2, 10, 8);
+  resumed.scheduleAutoAdvance = () => {};
+  assert.ok(resumed.restoreLearningCheckpoint());
+  assert.equal(resumed.state.choiceMiss, 1);
+  assert.equal(resumed.cur().prompt, question.prompt);
+  assert.equal(resumed.renderVals().attemptNotice, notice);
+  resumed.renderVals().choices[resumed.cur().choices.indexOf(question.answer)].onClick();
+  assert.equal(resumed.state.screen, 'feedback');
+  assert.equal(resumed.state.lastResult.points, .5);
+  assert.equal(resumed.state.session.correct, .5);
+  assert.equal(resumed.readLearningHistory().length, 1);
+  assert.equal(resumed.readLearningHistory()[0].userAnswer, question.answer);
+
+  const feedback = resumed.checkpointState();
+  assert.equal(feedback.retryHint, '');
+  for (const [label, candidate] of [
+    ['legacy', {...checkpoint, retryHint:undefined}],
+    ['wrong type', {...checkpoint, retryHint:{text:notice}}],
+    ['oversized', {...checkpoint, retryHint:'長'.repeat(257)}],
+    ['before a miss', {...checkpoint, choiceMiss:0}],
+    ['another answer mode', {...checkpoint, session:{...checkpoint.session, questions:[{...question, mode:'num'}]}}],
+    ['feedback', {...feedback, retryHint:checkpoint.retryHint}],
+  ]) {
+    localStorage.setItem(key, JSON.stringify(candidate));
+    const restored = learner(Component, 2, 10, 8);
+    restored.scheduleAutoAdvance = () => {};
+    assert.ok(restored.restoreLearningCheckpoint(), label);
+    assert.equal(restored.state.retryHint, '', label);
+    assert.equal(restored.state.screen, candidate.screen, label);
+    assert.equal(restored.state.choiceMiss, candidate.choiceMiss, label);
+  }
+}
+
 function checkParentChanges(Component) {
   const app = learner(Component, 6, 10, 8);
   const topics = Object.fromEntries(Object.keys(app.state.settings.topics).map(t => [t, false]));
@@ -135,6 +196,8 @@ export function auditSessionRecovery(app) {
     }
     data.clear();
     checkParentChanges(app.constructor);
+    data.clear();
+    checkChoiceRetryHint(app.constructor);
   } finally {
     for (const name of Object.keys(mocks)) {
       if (saved.get(name)) Object.defineProperty(globalThis, name, saved.get(name));

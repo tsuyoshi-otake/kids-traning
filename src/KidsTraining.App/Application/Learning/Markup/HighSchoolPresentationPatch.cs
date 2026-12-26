@@ -42,7 +42,7 @@ internal static partial class LearningMarkupPatcher
         ("♪ こうかおん {{ cueLabel }}", "効果音 {{ cueLabel }}"),
         ("おかえり、{{ profileName }}！", "学習ホーム"),
         ("きょうの れんしゅうを はじめよう", "今日の学習と単元別練習"),
-        ("きょうの ミッション", "今回の目標"),
+        ("きょうの べんきょう", "今回の目標"),
         ("ぜんぶで {{ total }}もん", "全{{ total }}問"),
         ("{{ passLine }}てん いじょうで ごうかく", "合格ライン　{{ passLine }}点以上"),
         ("いまの にがて", "復習候補"),

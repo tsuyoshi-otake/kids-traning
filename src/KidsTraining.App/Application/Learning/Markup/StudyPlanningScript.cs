@@ -54,12 +54,13 @@ internal static partial class LearningMarkupPatcher
       this._studyStorageError=false;return true;
     }catch(e){this._studyStorageError=true;return false;}
   }
-  resetStudyPlanning(full,resetAt=Number(this.curP()?.progressResetAt)||0){
-    const plan=this.studyPlan();
-    plan.resetAt=resetAt;
-    plan.results={};
-    if(full)plan.targets={};
-    return this.saveStudyPlan(plan);
+  studyPlanAfterReset(raw,full,resetAt){
+    // Always read the persisted goals. A cached empty plan can be the
+    // result of a previous storage error and must never replace them.
+    const old=raw&&!full?JSON.parse(raw):null;
+    const current=Number(this.curP()?.progressResetAt)||0;
+    const targets=old&&(old.resetAt??0)===current?old.targets:{};
+    return JSON.stringify({resetAt,targets:targets||{},results:{}});
   }
   changeStudyTarget(id,value){
     const unit=this.curriculumUnit(id),plan=this.studyPlan();

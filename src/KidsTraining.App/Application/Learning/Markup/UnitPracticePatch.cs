@@ -37,10 +37,6 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, "quitQuiz(){this.stopEnglishSpeech();",
             "quitQuiz(){if(this.state.session?.unitPractice)return this.leaveUnitPractice();this.stopEnglishSpeech();",
             StringComparison.Ordinal);
-        markup = ReplaceRequired(markup, "checkpointState(){const S=this.state,s=S.session;",
-            "checkpointState(){const S=this.state,s=S.session;if(s?.unitPractice)return null;", StringComparison.Ordinal);
-        markup = ReplaceRequired(markup, "const s=value.session,p=this.curP();",
-            "const s=value.session,p=this.curP();if(s?.unitPractice)return false;", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "activeSession:s?{attempt:",
             "activeSession:s&&!s.unitPractice?{attempt:", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "questionRoleLabel(q,s){",

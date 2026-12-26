@@ -56,6 +56,7 @@ internal static class Program
         Run("Parent learning settings reach explicit terminal states", TestLearningSettingsServiceTerminals);
         Run("Parent learning resets reach explicit terminal states", TestLearningResetServiceTerminals);
         Run("Update checks reach explicit terminal states", TestUpdateServiceTerminals);
+        Run("Windows updates yield to training before installation handoff", WindowsUpdateLifecycleTests.Run);
         Run("Parent control server awaits actions and shuts down cleanly", TestParentControlServerLifecycle);
         Run("High-school grades survive host settings and history", HighSchoolHostTests.Run);
         Run("Learning history snapshots round-trip and clear", LearningHistoryStoreTests.RoundTripAndClear);
@@ -973,7 +974,7 @@ internal static class Program
         Assert(html.Contains("stars:mode==='full'?0:(Number(current.stars)||0)", StringComparison.Ordinal) && html.Contains("xp:mode==='full'?0:(Number(current.xp)||0)", StringComparison.Ordinal), "history-only and full reset reward semantics are not separated");
         Assert(html.Contains("level:1,stageAttempts:0,stageIndependent:0", StringComparison.Ordinal) && html.Contains("unitStats:unitStats", StringComparison.Ordinal) && html.Contains("cleared:{}", StringComparison.Ordinal), "learning reset does not clear all progress evidence");
         Assert(html.Contains("const reset={...current", StringComparison.Ordinal) && html.Contains("progressResetAt:Date.now()", StringComparison.Ordinal), "learning reset does not preserve profile identity and grade");
-        Assert(html.Contains("localStorage.setItem('kt_profiles_v1',persisted)", StringComparison.Ordinal) && !html.Contains("localStorage.clear()", StringComparison.Ordinal), "learning reset is not scoped to profile progress");
+        Assert(html.Contains("write('kt_profiles_v1',persisted)", StringComparison.Ordinal) && !html.Contains("localStorage.clear()", StringComparison.Ordinal), "learning reset is not scoped to profile progress");
         Assert(html.Contains("aria-modal=", StringComparison.Ordinal) && html.Contains("cancelLearningReset", StringComparison.Ordinal), "learning reset confirmation is inaccessible or cannot be cancelled");
         Assert(html.Contains("kt_session_checkpoint_v1", StringComparison.Ordinal) && html.Contains("restoreLearningCheckpoint()", StringComparison.Ordinal), "in-progress learning cannot be resumed");
         Assert(
@@ -1353,7 +1354,8 @@ internal static class Program
             html.Contains("finally{this._progressionScope=previous;}", StringComparison.Ordinal),
             "question generation does not reuse one progression scope or enumerate authored duplicates with bounded work");
         Assert(
-            html.Contains("componentDidUpdate(prevProps,prevState)", StringComparison.Ordinal) &&
+            html.Contains("prevState=this._committedLearningState", StringComparison.Ordinal) &&
+            html.Contains("this._committedLearningState=this.state", StringComparison.Ordinal) &&
             html.Contains("this.scheduleProfilesSave(prevState)", StringComparison.Ordinal) &&
             html.Contains("this.scheduleLearningCheckpoint(prevState)", StringComparison.Ordinal) &&
             html.Contains("_profilesSaveTimer=setTimeout", StringComparison.Ordinal) &&
@@ -1998,7 +2000,7 @@ internal static class Program
     private static UpdateCheckResult Check(
         UpdateService service,
         CancellationToken cancellationToken = default) =>
-        service.CheckAndInstallLatestAsync(cancellationToken).GetAwaiter().GetResult();
+        service.CheckAndInstallLatestAsync(static () => true, cancellationToken).GetAwaiter().GetResult();
 
     private static (string Template, string AppDefinition) ReadLearningSource(string repositoryRoot)
     {
@@ -2145,14 +2147,16 @@ internal static class Program
 
         public ReleaseAsset? LastAsset { get; private set; }
 
-        public Task StartAsync(
+        public Task<Action> PrepareAsync(
             ReleaseAsset asset,
             Version releaseVersion,
             CancellationToken cancellationToken)
         {
-            StartCount++;
-            LastAsset = asset;
-            return Task.CompletedTask;
+            return Task.FromResult<Action>(() =>
+            {
+                StartCount++;
+                LastAsset = asset;
+            });
         }
     }
 }

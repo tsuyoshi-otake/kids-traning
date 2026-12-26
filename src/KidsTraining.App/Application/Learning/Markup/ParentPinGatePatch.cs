@@ -16,8 +16,8 @@ internal static partial class LearningMarkupPatcher
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(markup,
-            "goParent(){this.sfx('select');this.setState({screen:'parent'});}",
-            "goParent(){this.sfx('select');this.setState({screen:'emergency',pin:'',emergencyDone:false,pinIntent:'parent',pinError:false});}",
+            "goParent(){this.sfx('select');this.setState({screen:'parent',parentSection:'results'});}",
+            "goParent(){this.sfx('select');this.setState({screen:'emergency',pin:'',emergencyDone:false,pinIntent:'parent',pinError:false,parentSection:'results'});}",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(markup,
@@ -56,8 +56,8 @@ internal static partial class LearningMarkupPatcher
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(markup,
-            "<span style=\"font-size:15px; color:#9a8662; border:2px dashed #d8c4a0; border-radius:10px; padding:6px 12px; display:flex; align-items:center;\">🔑 PINで保護</span>",
-            "<span style=\"font-size:15px; color:#2f7d44; background:#eafbe8; border:2px solid #a8d8ae; border-radius:10px; padding:6px 12px; display:flex; align-items:center;\">🔑 PIN認証ずみ</span>",
+            "<span class=\"kt-parent-protected\">🔑 PINで保護</span>",
+            "<span class=\"kt-parent-protected kt-parent-protected-ok\">🔑 PIN認証ずみ</span>",
             StringComparison.Ordinal);
 
         // The retry screen button opens the PIN unlock flow, not a "contact your parent" message.

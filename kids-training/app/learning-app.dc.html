@@ -1,7 +1,7 @@
 <script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1600,&quot;height&quot;:900},&quot;questionCount&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:10,&quot;min&quot;:4,&quot;max&quot;:15,&quot;tsType&quot;:&quot;number&quot;},&quot;passLine&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:8,&quot;min&quot;:1,&quot;max&quot;:15,&quot;tsType&quot;:&quot;number&quot;},&quot;soundCue&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;}}">
 class Component extends DCLogic {
   state = {
-    screen:'profile', profileIdx:0,
+    screen:'profile', profileIdx:0, parentSection:'results',
     profiles:[
       {name:'はな',grade:2,color:'#ff8a3d',streak:5,stars:21,mastery:{add:.86,sub:.42,mul:.55,clock:.62,kokugo:.78,hissan:.46}},
       {name:'そら',grade:1,color:'#3b82f6',streak:2,stars:8,mastery:{add:.52,sub:.44,mul:.22,clock:.36,kokugo:.5,hissan:.3}},
@@ -46,7 +46,19 @@ class Component extends DCLogic {
   passDelta(d){this.sfx('tap');const s=this.state.settings;this.setSettings({pass:this.clamp(s.pass+d,1,s.count)});}
   schoolGradeDelta(d){this.sfx('tap');const grade=this.normalizeSchoolGrade(this.effectiveGrade(this.curP())+d);if(typeof window.__kidsTrainingApplySchoolGrade==='function'&&!window.__kidsTrainingApplySchoolGrade(grade))return;this.setSettings({schoolGrade:grade});}
   togglePreferSchoolGrade(){this.sfx('tap');const enabled=!(this.state.settings&&this.state.settings.preferSchoolGrade===true);this.setSettings({preferSchoolGrade:enabled});}
-  componentDidUpdate(){try{const s=JSON.stringify(this.state.profiles);if(s!==this._lastSaved){localStorage.setItem('kt_profiles_v1',s);this._lastSaved=s;}}catch(e){}}
+  // The DC host replaces logic.state on each update but passes only prevProps.
+  // Keep the last committed reference across a batch, before any effect can update it.
+  componentDidUpdate(_prevProps,prevState=this._committedLearningState){
+    this._committedLearningState=this.state;
+    this.syncStudyStudio(prevState);
+    if(this._lessonVoice&&!this.introLessonOpen())this.stopLessonVoice();
+    this.syncPrimaryVoice();
+    // A drill reset confirmation belongs to one visit to the home screen.
+    if(this.state.drillAsk&&this.state.screen!=='start')this.setState({drillAsk:''});
+    this.syncAnswerTiming();
+    this.scheduleProfilesSave(prevState);
+    this.scheduleLearningCheckpoint(prevState);
+  }
   toggleMute(){const m=!this.state.muted;this.setState({muted:m});try{localStorage.setItem('kt_muted_v1',m?'1':'0');}catch(e){}if(!m)setTimeout(()=>this.sfx('select'),0);}
   quitQuiz(){this.sfx('select');this.setState({screen:'start',session:null,combo:0});}
   onSetupName(e){this.setState({setupName:e.target.value});}
@@ -99,7 +111,15 @@ class Component extends DCLogic {
   retry(){this.sfx('select');const p=this.curP();this.setState({session:this.buildSession(p,this.state.session.attempt+1),screen:'quiz',combo:0,...this.freshQ()});}
   submitHissanStep(val){const q=this.cur(),st=q.steps[this.state.hsStep];const v=val!=null?val:this.state.input;if(v!==st.expect){this.sfx('wrong');const sm=(this.state.hsStepMiss||0)+1;const upd={hsHint:st.explain,input:'',hsMistakes:(this.state.hsMistakes||0)+1,hsStepMiss:sm};if(sm>=2)upd.hsStepChoices=this.numChoicesFor(st.expect);this.setState(upd);return;}const ns={input:'',hsHint:'',hsStepMiss:0,hsStepChoices:null};if(st.place==='ones'){ns.hsOnes=st.writeOnes;if(st.carry)ns.hsCarry=true;if(st.borrow)ns.hsBorrow=true;}else ns.hsTens=st.writeTens;const last=this.state.hsStep>=q.steps.length-1;if(last){const p=this.curP();const perfect=(this.state.hsMistakes||0)===0;p.mastery[q.topic]=this.clamp(p.mastery[q.topic]+(perfect?0.12:-0.05),0.05,0.99);const combo=perfect?this.state.combo+1:0;const stars=perfect?(combo>=3?2:1):1;p.stars+=stars;this.state.session.correct++;this.sfx(perfect&&combo>=3?'combo':'correct');this.setState({...ns,screen:'feedback',combo:combo,lastResult:{correct:true,q:q,userAns:q.answer,stars:stars,combo:combo,viaSteps:true,perfect:perfect}});}else{this.sfx('step');this.setState({...ns,hsStep:this.state.hsStep+1});}}
   unlockPC(){this.sfx('unlock');this.setState({screen:'profile',session:null,combo:0,pin:'',emergencyDone:false});}
-  goParent(){this.sfx('select');this.setState({screen:'parent'});}
+  goParent(){this.sfx('select');this.setState({screen:'parent',parentSection:'results'});}
+  selectParentSection(section){
+    if(this.state.screen!=='parent'||this.state.resetConfirming||section===this.state.parentSection)return;
+    this.sfx('select');
+    this.setState({parentSection:section},()=>{
+      const panels=document.querySelector('.kt-parent-panels');
+      if(panels)panels.scrollTop=0;
+    });
+  }
   goEmergency(){this.sfx('select');this.setState({screen:'emergency',pin:'',emergencyDone:false});}
   backStart(){this.sfx('select');this.setState({screen:'start'});}
   pinPress(d){if(this.state.emergencyDone||this.state.pin.length>=4)return;this.sfx('tap');const np=this.state.pin+d;if(np.length===4){const ok=np==='1234';this.sfx(ok?'unlock':'wrong');this.setState({pin:np,emergencyDone:ok});if(!ok)setTimeout(()=>this.setState({pin:''}),450);}else this.setState({pin:np});}
@@ -118,6 +138,7 @@ class Component extends DCLogic {
   }
   renderVals(){
     const S=this.state, sc=S.screen, p=this.curP(), T=this.topics;
+    const parentSection=sc==='parent'?(S.parentSection||'results'):null;
     const avatar=(c,sz,fs)=>'width:'+sz+'px;height:'+sz+'px;border-radius:50%;background:'+c+';color:#fff;display:flex;align-items:center;justify-content:center;font-size:'+fs+'px;font-weight:900;border:4px solid #3a3326;flex:none;';
     const keyTile='display:flex;align-items:center;justify-content:center;height:74px;border-radius:18px;font-weight:900;cursor:pointer;border:3px solid #ecd9b9;background:#fff;color:#3a3326;font-size:32px;box-shadow:0 5px 0 #ecd9b9;user-select:none;';
     const keyClear='display:flex;align-items:center;justify-content:center;height:74px;border-radius:18px;font-weight:700;cursor:pointer;border:3px solid #ecd9b9;background:#f3e8d4;color:#9a8662;font-size:22px;box-shadow:0 5px 0 #ecd9b9;user-select:none;';
@@ -193,6 +214,9 @@ class Component extends DCLogic {
 
     const stepBtn='display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:14px;font-size:26px;font-weight:900;cursor:pointer;background:#fff;color:#7a6db5;border:3px solid #ecd9b9;box-shadow:0 4px 0 #ecd9b9;user-select:none;';
     const topicToggles=Object.keys(T).map(k=>{const on=S.settings?!!S.settings.topics[k]:true;return{label:T[k].label,onClick:()=>this.toggleTopic(k),style:'display:flex;align-items:center;justify-content:center;padding:8px 16px;border-radius:20px;font-size:16px;font-weight:900;cursor:pointer;user-select:none;'+(on?'background:'+T[k].color+';color:#fff;border:3px solid rgba(0,0,0,.10);':'background:#f3e8d4;color:#9a8662;border:3px solid #ecd9b9;')};});
+    const parentSections=parentSection?[
+      ['results','成績'],['settings','学習設定'],['data','データ管理'],
+    ].map(([key,label])=>({id:'kt-parent-switch-'+key,label,selected:parentSection===key,onSelect:()=>this.selectParentSection(key)})):[];
     const parentSchoolGrade=this.effectiveGrade(p);
     const parentSchoolGradeText=this.schoolGradeName(parentSchoolGrade);
     const currentLearningUnit=this.curriculumUnit(this.nextCurriculumTopic(p));
@@ -241,6 +265,7 @@ class Component extends DCLogic {
       clearCorrect:sess.correct||0, earnedStars:earned, totalStars:p.stars, weakNextLabel:weakLabels||'なし', unlockPC:()=>this.unlockPC(),
       retryRemaining:Math.max(0,this.passLine()-(sess.correct||0)), retryAttempt:sess.attempt||1, retry:()=>this.retry(),
       masteryRows:masteryRows,
+      parentSections,parentShowsResults:parentSection==='results',parentShowsSettings:parentSection==='settings',parentShowsData:parentSection==='data',
       pinDots:[0,1,2,3].map(i=>({char:i<S.pin.length?'●':''})),
       pinKeys:['1','2','3','4','5','6','7','8','9'].map(n=>({label:n,onClick:()=>this.pinPress(n),style:keyTile})).concat([{label:'けす',onClick:()=>this.pinDel(),style:keyClear},{label:'0',onClick:()=>this.pinPress('0'),style:keyTile},{label:'OK',onClick:()=>{},style:keyOk}]),
       emergencyDone:S.emergencyDone, emergencyNotDone:!S.emergencyDone,

@@ -25,8 +25,6 @@ internal static partial class LearningMarkupPatcher
             """<sc-if value="{{ primaryReader }}">{{ primaryReader.control }}</sc-if>""", StringComparison.Ordinal, 3);
         markup = ReplaceRequired(markup, "componentDidMount(){",
             "componentDidMount(){this.mountPrimaryVoice();", StringComparison.Ordinal);
-        markup = ReplaceRequired(markup, "componentDidUpdate(prevProps,prevState){",
-            "componentDidUpdate(prevProps,prevState){this.syncPrimaryVoice();", StringComparison.Ordinal);
         return ReplaceRequired(markup, "componentWillUnmount(){",
             "componentWillUnmount(){this._disposePrimaryVoice?.();this.stopPrimaryVoice();", StringComparison.Ordinal);
     }
