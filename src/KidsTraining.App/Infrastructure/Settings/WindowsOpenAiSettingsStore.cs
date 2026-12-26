@@ -32,9 +32,9 @@ internal sealed class WindowsOpenAiSettingsStore : IOpenAiSettingsStore
             try
             {
                 var settings = JsonSerializer.Deserialize<OpenAiSettings>(bytes, JsonOptions);
-                if (settings is null || !IsValid(settings.ApiKey))
-                    throw new IOException("Invalid protected OpenAI settings.");
-                return settings;
+                return IsValid(settings?.ApiKey)
+                    ? settings
+                    : throw new IOException("Invalid protected OpenAI settings.");
             }
             finally
             {
