@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using KidsTraining.App.Application.Learning;
@@ -22,16 +21,31 @@ internal sealed class JsonLegacyLearningStorageMigrationStateStore : ILegacyLear
     {
     }
 
-    internal JsonLegacyLearningStorageMigrationStateStore(string statePath)
-    {
-        this.statePath = statePath;
-    }
+    internal JsonLegacyLearningStorageMigrationStateStore(string statePath) => this.statePath = statePath;
 
     public LegacyLearningStorageMigrationState Read()
     {
         lock (gate)
         {
-            return ReadCore();
+            try
+            {
+                if (File.Exists(statePath) &&
+                    JsonSerializer.Deserialize<StoredMigrationState>(File.ReadAllText(statePath), JsonOptions)
+                        is { SchemaVersion: CurrentSchemaVersion } stored)
+                {
+                    return new LegacyLearningStorageMigrationState(
+                        stored.FileOriginToVirtualHostCompleted,
+                        stored.CompletedAtUtc,
+                        Math.Max(0, stored.FailedAttempts),
+                        stored.RetryAfterUtc);
+                }
+            }
+            catch (Exception exception)
+            {
+                UpdateLogger.Error("Could not read the legacy learning-storage migration marker", exception);
+            }
+
+            return LegacyLearningStorageMigrationState.Pending;
         }
     }
 
@@ -39,12 +53,7 @@ internal sealed class JsonLegacyLearningStorageMigrationStateStore : ILegacyLear
     {
         lock (gate)
         {
-            if (ReadCore().IsCompleted)
-            {
-                return true;
-            }
-
-            return TryWrite(new StoredMigrationState(
+            return Read().IsCompleted || TryWrite(new StoredMigrationState(
                 CurrentSchemaVersion,
                 FileOriginToVirtualHostCompleted: true,
                 DateTimeOffset.UtcNow,
@@ -57,13 +66,13 @@ internal sealed class JsonLegacyLearningStorageMigrationStateStore : ILegacyLear
     {
         lock (gate)
         {
-            var current = ReadCore();
+            var current = Read();
             if (current.IsCompleted)
             {
                 return true;
             }
 
-            var attempts = Math.Max(0, current.FailedAttempts) + 1;
+            var attempts = current.FailedAttempts + 1;
             var delay = attempts switch
             {
                 1 => TimeSpan.FromHours(1),
@@ -79,36 +88,6 @@ internal sealed class JsonLegacyLearningStorageMigrationStateStore : ILegacyLear
         }
     }
 
-    private LegacyLearningStorageMigrationState ReadCore()
-    {
-        if (!File.Exists(statePath))
-        {
-            return LegacyLearningStorageMigrationState.Pending;
-        }
-
-        try
-        {
-            var stored = JsonSerializer.Deserialize<StoredMigrationState>(
-                File.ReadAllText(statePath),
-                JsonOptions);
-            if (stored is not { SchemaVersion: CurrentSchemaVersion })
-            {
-                return LegacyLearningStorageMigrationState.Pending;
-            }
-
-            return new LegacyLearningStorageMigrationState(
-                stored.FileOriginToVirtualHostCompleted,
-                stored.CompletedAtUtc,
-                Math.Max(0, stored.FailedAttempts),
-                stored.RetryAfterUtc);
-        }
-        catch (Exception exception)
-        {
-            UpdateLogger.Error("Could not read the legacy learning-storage migration marker", exception);
-            return LegacyLearningStorageMigrationState.Pending;
-        }
-    }
-
     private bool TryWrite(StoredMigrationState stored)
     {
         var tempPath = $"{statePath}.{Guid.NewGuid():N}.tmp";
@@ -117,8 +96,7 @@ internal sealed class JsonLegacyLearningStorageMigrationStateStore : ILegacyLear
             var directory = Path.GetDirectoryName(statePath)
                 ?? throw new InvalidOperationException("The migration-state directory could not be resolved.");
             Directory.CreateDirectory(directory);
-            var json = JsonSerializer.Serialize(stored, JsonOptions);
-            File.WriteAllText(tempPath, json, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            File.WriteAllText(tempPath, JsonSerializer.Serialize(stored, JsonOptions));
             File.Move(tempPath, statePath, overwrite: true);
             return true;
         }

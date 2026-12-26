@@ -11,10 +11,9 @@ internal sealed class JsonLearningHistoryStore
     // Bound synchronization memory while sharing exclusion across instances for a path.
     // Windows replacements can conflict even when staging filenames are unique.
     private static readonly object[] StorageGates = Enumerable.Range(0, 16).Select(_ => new object()).ToArray();
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-    {
-        WriteIndented = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private static readonly HashSet<string> SecretPropertyNames =
+        new(StringComparer.OrdinalIgnoreCase) { "parentPin", "parentPassword", "password" };
     private readonly object gate;
     private readonly string storagePath;
 
@@ -30,30 +29,30 @@ internal sealed class JsonLearningHistoryStore
     {
         lock (gate)
         {
-            if (!File.Exists(storagePath))
-            {
-                return EmptySnapshot();
-            }
-
             try
             {
-                // Readers keep the opened snapshot while another store atomically replaces it.
-                // Disallow in-place writers so the length bound also holds during the read.
-                using var stream = new FileStream(storagePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-                if (stream.Length > MaximumPayloadBytes)
+                if (File.Exists(storagePath))
                 {
-                    return EmptySnapshot();
+                    // Readers keep the opened snapshot while another store atomically replaces it.
+                    // Disallow in-place writers so the length bound also holds during the read.
+                    using var stream = new FileStream(storagePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+                    if (stream.Length <= MaximumPayloadBytes)
+                    {
+                        using var reader = new StreamReader(stream);
+                        var payload = reader.ReadToEnd();
+                        if (IsValidSnapshot(payload))
+                        {
+                            return payload;
+                        }
+                    }
                 }
-
-                using var reader = new StreamReader(stream, Encoding.UTF8);
-                var payload = reader.ReadToEnd();
-                return IsValidSnapshot(payload) ? payload : EmptySnapshot();
             }
             catch (Exception exception)
             {
                 UpdateLogger.Error("Could not read the learning-history snapshot", exception);
-                return EmptySnapshot();
             }
+
+            return EmptySnapshot();
         }
     }
 
@@ -66,41 +65,37 @@ internal sealed class JsonLearningHistoryStore
                 throw new InvalidDataException("The learning-history snapshot is invalid or too large.");
             }
 
-            var directory = Path.GetDirectoryName(storagePath);
-            if (!string.IsNullOrWhiteSpace(directory))
+            if (Path.GetDirectoryName(storagePath) is { } directory)
             {
                 Directory.CreateDirectory(directory);
             }
 
             // Training and tray adapters can own separate store instances for the same path.
             // Each writer owns its staging file; the final rename publishes one whole snapshot.
-            var temporaryPath = storagePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            var ownsTemporaryFile = false;
+            var temporaryPath = $"{storagePath}.{Guid.NewGuid():N}.tmp";
             try
             {
                 using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (var writer = new StreamWriter(stream))
                 {
-                    ownsTemporaryFile = true;
-                    using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
                     writer.Write(payload);
                 }
 
                 File.Move(temporaryPath, storagePath, overwrite: true);
-                ownsTemporaryFile = false;
             }
             finally
             {
-                if (ownsTemporaryFile)
+                try
                 {
-                    try
+                    if (File.Exists(temporaryPath))
                     {
                         File.Delete(temporaryPath);
                     }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                    {
-                        // Preserve the original write failure if cleanup also fails.
-                        UpdateLogger.Error("Could not remove a temporary learning-history snapshot", exception);
-                    }
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Preserve the original write failure if cleanup also fails.
+                    UpdateLogger.Error("Could not remove a temporary learning-history snapshot", exception);
                 }
             }
         }
@@ -136,23 +131,15 @@ internal sealed class JsonLearningHistoryStore
         {
             using var document = JsonDocument.Parse(payload);
             var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object ||
-                !root.TryGetProperty("schemaVersion", out var schemaVersion) ||
-                schemaVersion.ValueKind != JsonValueKind.Number ||
-                !schemaVersion.TryGetInt32(out var version) || version != SchemaVersion ||
-                !HasSafeProperties(root))
-            {
-                return false;
-            }
-
-            return !root.TryGetProperty("history", out var history) ||
-                history.ValueKind == JsonValueKind.Array && history.GetArrayLength() <= MaximumHistoryRecords;
+            return root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("schemaVersion", out var schemaVersion) &&
+                schemaVersion.ValueKind == JsonValueKind.Number &&
+                schemaVersion.TryGetInt32(out var version) && version == SchemaVersion &&
+                HasSafeProperties(root) &&
+                (!root.TryGetProperty("history", out var history) ||
+                    history.ValueKind == JsonValueKind.Array && history.GetArrayLength() <= MaximumHistoryRecords);
         }
-        catch (JsonException)
-        {
-            return false;
-        }
-        catch (InvalidOperationException)
+        catch (Exception exception) when (exception is JsonException or InvalidOperationException)
         {
             return false;
         }
@@ -160,33 +147,16 @@ internal sealed class JsonLearningHistoryStore
 
     private static bool HasSafeProperties(JsonElement element)
     {
-        if (element.ValueKind == JsonValueKind.Object)
+        if (element.ValueKind != JsonValueKind.Object)
         {
-            var names = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var property in element.EnumerateObject())
-            {
-                if (!names.Add(property.Name) ||
-                    property.Name.Equals("parentPin", StringComparison.OrdinalIgnoreCase) ||
-                    property.Name.Equals("parentPassword", StringComparison.OrdinalIgnoreCase) ||
-                    property.Name.Equals("password", StringComparison.OrdinalIgnoreCase) ||
-                    !HasSafeProperties(property.Value))
-                {
-                    return false;
-                }
-            }
-        }
-        else if (element.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var item in element.EnumerateArray())
-            {
-                if (!HasSafeProperties(item))
-                {
-                    return false;
-                }
-            }
+            return element.ValueKind != JsonValueKind.Array || element.EnumerateArray().All(HasSafeProperties);
         }
 
-        return true;
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        return element.EnumerateObject().All(property =>
+            names.Add(property.Name) &&
+            !SecretPropertyNames.Contains(property.Name) &&
+            HasSafeProperties(property.Value));
     }
 
     private static string EmptySnapshot() => JsonSerializer.Serialize(
