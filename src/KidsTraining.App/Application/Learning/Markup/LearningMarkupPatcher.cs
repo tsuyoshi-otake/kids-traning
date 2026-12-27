@@ -115,13 +115,25 @@ internal static partial class LearningMarkupPatcher
             markup,
             "clockExplain(h,m,ask,a){",
             "\n  pickKokugo(){",
-            BuildPickClockScript());
+            BuildClockQuestionScript() + "\n" +
+            BuildMeasureQuestionScript() + "\n" +
+            BuildNumberQuestionScript() + "\n" +
+            BuildShapeQuestionScript() + "\n" +
+            BuildDivisionQuestionScript() + "\n" +
+            BuildFractionQuestionScript() + "\n" +
+            BuildChartQuestionScript() + "\n" +
+            BuildStoryQuestionScript() +
+            EarlyMathApplicationsScript + BuildSupplementalMathScript());
 
         markup = ReplaceBlock(
             markup,
             "pickKokugo(){",
             "\n  genFor(k){",
-            BuildKanjiCurriculumScript() + "\n  " + BuildPickKokugoScript() + "\n  " + BuildCrossCurriculumScript());
+            BuildKanjiCurriculumScript() + "\n  " +
+            BuildJapaneseQuestionScript() + "\n" +
+            BuildReadingQuestionScript() + "\n" +
+            BuildEnglishQuestionScript() + "\n  " +
+            BuildCrossCurriculumScript());
 
         markup = ReplaceRequired(markup,
             "genFor(k){return k==='add'?this.genAdd():k==='sub'?this.genSub():k==='hissan'?this.genHissan():k==='mul'?this.pickMul():k==='clock'?this.pickClock():this.pickKokugo();}",
@@ -250,227 +262,6 @@ internal static partial class LearningMarkupPatcher
         markup = PatchStudyStudio(markup);
 
         return markup;
-    }
-
-    private static string BuildPlacementQuestionsScript() => """
-buildCalib(){
-    const grade=this.state.setupGrade,p={grade:grade,mastery:{}};
-    const upper=grade>=4&&grade<=6;
-    const core=upper?[grade===6?'frac':'kazu','shape','chart','kokugo','bun','rika']:
-      grade>=2?['add','sub','hissan','mul','kokugo','moji']:['add','sub','clock','kokugo','moji','kazu'];
-    // Placement tests the selected grade independently of the ordinary progression gate.
-    // Upper elementary banks combine the early arithmetic topics into one unit.
-    // Secondary courses share topic IDs, so select one real unit per
-    // assessed subject and record the evidence against its stable ID.
-    const units=grade>=7?['math','japanese','english','science','social','technology'].map(subject=>
-      this.curriculumCatalog().find(u=>u.grade===grade&&u.subjectId===subject).id):
-      core.map(t=>this.curriculumUnitsForTopic(t).find(u=>u.grade===grade)?.id||t);
-    const banks=new Map();
-    if(grade>=4)for(const id of units){
-      const unit=this.curriculumUnit(id);
-      if(unit.generatorKey==='curriculum-bank')banks.set(id,this.shuffle(this.curriculumBankPool(unit,1)));
-    }
-    const items=[],seen=new Set();
-    for(let round=0;round<3;round++)for(const id of units){
-      let q=this.genFor(id,p,undefined,banks.get(id)?.[round]),key=this.questionIdentity(q);
-      for(let attempt=0;seen.has(key)&&attempt<24;attempt++){
-        q=this.genFor(id,p);key=this.questionIdentity(q);
-      }
-      seen.add(key);
-      items.push({q:q,choices:this.calibChoicesFor(q)});
-    }
-    return items;
-  }
-""";
-
-    private static string BuildCalibrationAnswerScript()
-    {
-        return """
-calibAnswer(c){
-    const cb=this.state.calib;
-    if(!cb||!cb.items[cb.idx])return;
-    const q=cb.items[cb.idx].q,ok=String(c)===String(q.answer);
-    this.sfx(ok?'correct':'wrong');
-    const results={...cb.results},prior=results[q.topic]||{attempts:0,correct:0};
-    results[q.topic]={unitId:q.unitId,attempts:prior.attempts+1,correct:prior.correct+(ok?1:0)};
-    const idx=cb.idx+1;
-    if(idx<cb.items.length){this.setState({calib:{...cb,idx:idx,results:results}});return;}
-
-    // Initialize a new learner before adding observations. Legacy migration treats
-    // topic-only attempts as evidence that earlier units have already been passed.
-    const ps=this.state.profiles.slice(),colors=['#4ad991','#f0883e','#6aa0ff','#d96ad9','#23b5a8'],now=Date.now();
-    const profile=this.ensureLearningProfile({name:this.state.setupName.trim(),grade:this.state.setupGrade,
-      color:colors[ps.length%colors.length],streak:0,stars:0,xp:0,mastery:{},skillStats:{},cleared:{}});
-    for(const t of Object.keys(this.topics)){
-      const r=results[t],score=(!r||!r.attempts)?0.05:(r.correct===3?0.55:r.correct===2?0.35:0.12);
-      const stat=r?this.normalizeUnitStat({attempts:r.attempts,independent:r.correct,errors:r.attempts-r.correct,lastAttemptAt:now},score):this.blankUnitStat();
-      profile.mastery[t]=score;
-      profile.skillStats[t]=stat;
-      if(r){profile.unitStats[r.unitId]=stat;profile.mastery[r.unitId]=score;}
-    }
-    ps.push(profile);
-    this.setState({profiles:ps,profileIdx:ps.length-1,screen:'start',calib:null});
-  }
-""";
-    }
-
-    private static string BuildSessionScript()
-    {
-        return """
-questionIdentity(q){const omit=new Set(['choices','explanation','display','sessionRole','difficulty','half','practiceStep','skill']),normalize=v=>{if(Array.isArray(v))return v.map(normalize);if(v&&typeof v==='object'){const out={};for(const k of Object.keys(v).sort())if(!omit.has(k))out[k]=normalize(v[k]);return out;}return v;};return JSON.stringify(normalize(q));}
-  questionFingerprint(key){let a=2166136261,b=2246822507;for(let i=0;i<key.length;i++){const c=key.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,3266489917);}return(a>>>0).toString(36)+(b>>>0).toString(36);}
-  questionCandidateScore(s,recent,key){const count=Number(s.questionCounts[key])||0,index=recent.indexOf(this.questionFingerprint(key));return count*100+(key===s.lastQuestionKey?50:0)+(index<0?0:index+1);}
-  rememberQuestion(p,q,key){const id=q.unitId||this.resolveUnitId(p,q.topic),stat=this.topicStat(p,id),fingerprint=this.questionFingerprint(key),recent=(Array.isArray(stat.recentQuestionFingerprints)?stat.recentQuestionFingerprints:[]).filter(item=>item!==fingerprint);recent.push(fingerprint);stat.recentQuestionFingerprints=recent.slice(-24);}
-  refreshSessionTarget(p,s){const current=s.activeTargetTopic;if(current&&!this.topicComplete(p,current))return current;const next=this.nextCurriculumTopic(p);if(next&&next!==current)s.targetTopics.push(next);s.activeTargetTopic=next||current;return s.activeTargetTopic;}
-  sessionTopic(p,s,role){const target=this.refreshSessionTarget(p,s);if(role==='review'){const due=s.reviewTopics.filter(k=>this.practiceDue(p,k));if(due.length){const topic=this.pickDuePractice(p,due),index=s.reviewTopics.indexOf(topic);if(index>=0)s.reviewTopics.splice(index,1);return topic;}}if(role==='target'||role==='exit'||role==='review')return target;const allowed=this.allowedTopics(p),again=this.takeFollowUp(s,allowed);if(again)return again;const practice=allowed.filter(k=>!this.topicComplete(p,k)),mixed=practice.filter(k=>k!==target),pool=mixed.length?mixed:(practice.length?practice:allowed),remaining=s.rolePlan.slice(s.questions.length).filter(r=>r==='mixed').length,current=s.mixedClusterTopic,canContinue=pool.includes(current)&&(Number(s.mixedClusterLeft)||0)>0;if(canContinue){s.mixedClusterLeft=(Number(s.mixedClusterLeft)||0)-1;return this.weightedPick(p,[current]);}const used=Array.isArray(s.mixedClusterUsed)?s.mixedClusterUsed:[],fresh=pool.filter(k=>used.indexOf(k)<0),pickPool=fresh.length?fresh:(current?pool.filter(k=>k!==current):pool),topic=this.weightedPick(p,pickPool.length?pickPool:pool);let size=Math.min(5,Math.max(1,remaining));if(remaining-size===1&&size>3)size--;s.mixedClusterTopic=topic;s.mixedClusterLeft=size-1;s.mixedClusterUsed=fresh.length?used.concat([topic]):used;return topic;}
-  sessionStage(p,s,topic,role){
-    const id=this.resolveUnitId(p,topic),level=this.topicStage(p,id);
-    const support=Math.trunc(Math.max(0,Math.min(2,Number(s.supportTopics[id])||Number(this.topicStat(p,id).supportDepth)||0)));
-    // Both adjustments start at the earned level. A recent miss also makes review due.
-    const steps=this.unitStages(id),supported=steps[Math.max(0,steps.indexOf(level)-support)];
-    // A due retention review always stays at the terminal stage. Other
-    // spaced checks can revisit earlier skills without touching the star.
-    if(role==='review'&&!support&&!(this.topicStat(p,id).retentionStartedAt&&this.topicDue(p,id))){
-      const focus=this.practicePlan(this.topicStat(p,id))[0];
-      if(focus&&focus.stage<=level)return this.canonicalUnitStage(id,focus.stage);
-    }
-    return role==='review'?Math.min(this.reviewStage(p,id),supported):supported;
-  }
-  registerSessionQuestion(p,s,q,key,role){q.sessionRole=role;s.questionCounts[key]=(s.questionCounts[key]||0)+1;s.lastQuestionKey=key;this.rememberQuestion(p,q,key);return q;}
-  dailyReadingPreference(p,grade){
-    return this.readingPreference(p.unitStats?.[this.readingUnitId(grade)]);
-  }
-  generateSessionQuestion(p,s,role){
-    const previous=this._progressionScope;
-    this._progressionScope={profile:p,values:new Map()};
-    try{
-      const topic=this.sessionTopic(p,s,role),unit=this.curriculumUnit(this.resolveUnitId(p,topic));
-      const stat=this.topicStat(p,unit.id),stage=this.sessionStage(p,s,topic,role);
-      const recent=Array.isArray(stat.recentQuestionFingerprints)?stat.recentQuestionFingerprints:[];
-      const plan=this.practicePlan(stat),bankItems=unit.generatorKey==='curriculum-bank'?this.curriculumBankPool(unit,stage):null;
-      const preference=this.dailyReadingPreference(p,unit.grade);
-      const adapt=unit.id===this.readingUnitId(unit.grade)?this.readingPlan(stat):null;
-      // The reading unit adapts to length and depth instead.
-      const lateSkills=unit.lateSkills?.[stage],halves=unit.id!==this.readingUnitId(unit.grade)&&
-        (bankItems?bankItems.some(item=>item.late):!!lateSkills);
-      const wanted=halves?this.wantedHalf(stat,unit,stage,role):null;
-      let best=null,bestKey='',bestScore=Infinity,bestFit=-Infinity,step='',half,found=false;
-      const consider=(candidate,key,skill,late)=>{
-        const match=this.practiceMatch(plan,s,recent,key,skill,stage);
-        // A required review comes first, then a question that is still new.
-        // Among equals, and once everything was seen, stay at the learner's step.
-        // Right after a miss, a review that needs the harder half waits. The
-        // question that completes a level outranks both; its review stays queued.
-        if(wanted&&Number(late)!==wanted.half)
-          match.score+=wanted.firm?100:match.step?late&&stat.consecutiveBlocks?41:.5:
-            recent.includes(this.questionFingerprint(key))?12:.5;
-        // One that this session already asked scores 100 or more.
-        else if(!wanted||match.score<100)found=true;
-        // Recency and required review always take precedence over reading demand.
-        const fit=adapt?this.readingFit(candidate,unit.grade,adapt):0;
-        if(match.score<bestScore||match.score===bestScore&&fit>bestFit){
-          best=candidate;bestKey=key;bestScore=match.score;bestFit=fit;step=match.step;half=Number(late);
-        }
-        return match.score===0&&!adapt;
-      };
-      if(bankItems){
-        // Authored prompts have stable identities. Cache only their metadata,
-        // never a rendered choice order, profile, attempt or recommendation.
-        const cache=this._practiceBankKeys||(this._practiceBankKeys=new WeakMap());
-        for(const item of bankItems){
-          let entry=cache.get(item);
-          if(!entry){
-            const q=this.genFor(topic,p,stage,item);
-            entry={key:this.questionIdentity(q),skill:this.practiceCode(q)};
-            cache.set(item,entry);
-          }
-          if(consider(item,entry.key,entry.skill,item.late))break;
-        }
-        if(best)best=this.genFor(topic,p,stage,best);
-      }else{
-        // Some levels make one half in fewer than one of ten questions.
-        for(let attempt=0;attempt<24||!found&&attempt<120;attempt++){
-          const q=this.genFor(topic,p,stage,null,attempt<8?plan[0]?.skill:null);
-          if(consider(q,this.questionIdentity(q),plan.length?this.practiceCode(q):'',
-            halves&&lateSkills.includes(this.practiceSkill(q))))break;
-          if(adapt&&attempt>=5&&bestScore===0)break;
-        }
-      }
-      if(!best)throw new Error('Unable to generate a learning question');
-      s.readingPreference=preference;
-      if(step)best.practiceStep=step;
-      if(halves)best.half=half;
-      return this.registerSessionQuestion(p,s,best,bestKey,role);
-    }finally{this._progressionScope=previous;}
-  }
-  buildSession(p,attempt){this.ensureLearningProfile(p);const n=this.total(),due=this.dueTopics(p),target=this.nextCurriculumTopic(p),reviewCount=due.length?Math.min(due.length,Math.max(1,Math.floor(n*.2))):0,targetTotal=this.plannedTargetQuota(),targetCount=targetTotal-1,mixedCount=n-reviewCount-targetCount-1,rolePlan=[];for(let i=0;i<reviewCount;i++)rolePlan.push('review');for(let i=0;i<mixedCount;i++)rolePlan.push('mixed');for(let i=0;i<targetCount;i++)rolePlan.push('target');rolePlan.push('exit');const session={questions:[],rolePlan:rolePlan,passLine:this.passLine(),idx:0,correct:0,activeTargetTopic:target,targetTopics:[target],targetAsked:0,targetIndependent:0,reviewTopics:due.slice(),supportTopics:{},questionCounts:{},lastQuestionKey:'',mixedClusterTopic:'',mixedClusterLeft:0,mixedClusterUsed:[],attempt:attempt,startStars:p.stars,startXp:Number(p.xp)||0};
-    this.prepareChoiceReminder(session);
-    session.questions.push(this.generateSessionQuestion(p,session,rolePlan[0]));return session;}
-""";
-    }
-
-    private static string PatchEducationalPersistence(string markup)
-    {
-        return ReplaceBlock(
-            markup,
-            "componentDidMount(){",
-            "\n  setSettings(",
-            BuildEducationalPersistenceScript());
-    }
-
-    private static string BuildEducationalPersistenceScript()
-    {
-        return $$$"""
-componentDidMount(){
-    let profiles=this.state.profiles;
-    const host=window.__kidsTrainingHost&&typeof window.__kidsTrainingHost==='object'?window.__kidsTrainingHost:{};
-    const bundled=Array.isArray(profiles)&&profiles.length?profiles[0]:{};
-    const profileName=typeof host.profileName==='string'&&host.profileName.length?host.profileName:String(bundled.name||'');
-    const parentPin=typeof host.parentPin==='string'&&/^\d{4}$/.test(host.parentPin)?host.parentPin:this.parentPin();
-    const beginnerMastery={{{BeginnerMasteryObjectMarkup}}},masteryKeys=Object.keys(beginnerMastery);
-    const numberOrDefault=(value,fallback)=>{const number=Number(value);return Number.isFinite(number)?number:fallback;};
-    let storedSettings=null;
-    try{const raw=localStorage.getItem('kt_settings_v1');if(raw)storedSettings=JSON.parse(raw);}catch(e){}
-    const def=this.defaultSettings(),sourceSettings=storedSettings&&typeof storedSettings==='object'?storedSettings:{};
-    const schoolGrade=this.normalizeSchoolGrade(numberOrDefault(host.schoolGrade,numberOrDefault(sourceSettings.schoolGrade,1)));
-    const preferSchoolGrade=typeof host.preferSchoolGrade==='boolean'?host.preferSchoolGrade:sourceSettings.preferSchoolGrade===true;
-    const isDefaultishMastery=mastery=>masteryKeys.every(key=>{const value=Number(mastery&&mastery[key]);return !Number.isFinite(value)||Math.abs(value-.5)<.001||Math.abs(value-beginnerMastery[key])<.001;});
-    const hasMeaningfulProgress=profile=>numberOrDefault(profile.stars,0)>0||numberOrDefault(profile.streak,0)>0||numberOrDefault(profile.xp,0)>0||!isDefaultishMastery(profile.mastery);
-    const defaultProfile={...bundled,name:profileName,grade:schoolGrade,color:bundled.color||'#4ad991',streak:0,stars:0,xp:0,mastery:{...beginnerMastery}};
-    const normalizeProfile=source=>{const profile=source&&typeof source==='object'?source:{},mastery=profile.mastery&&typeof profile.mastery==='object'?profile.mastery:{},resetToBeginner=!hasMeaningfulProgress(profile)&&!profile.progressResetAt;return{...defaultProfile,...profile,name:profileName,grade:schoolGrade,streak:numberOrDefault(profile.streak,defaultProfile.streak),stars:numberOrDefault(profile.stars,defaultProfile.stars),xp:numberOrDefault(profile.xp,defaultProfile.xp),color:profile.color||defaultProfile.color,mastery:resetToBeginner?{...beginnerMastery}:{...defaultProfile.mastery,...mastery}};};
-    let savedProfile=bundled;
-    try{const raw=localStorage.getItem('kt_profiles_v1');if(raw){const parsed=JSON.parse(raw);savedProfile=Array.isArray(parsed)?(parsed[0]||bundled):(parsed&&typeof parsed==='object'?parsed:bundled);}}catch(e){}
-    profiles=this.migrateProfiles([normalizeProfile(savedProfile)]);
-    const migrated=JSON.stringify(profiles);this._lastSaved=migrated;
-    try{localStorage.setItem('kt_profiles_v1',migrated);localStorage.setItem('kt_parent_pin_v1',parentPin);}catch(e){}
-    const storedTopics=sourceSettings.topics&&typeof sourceSettings.topics==='object'?sourceSettings.topics:{};
-    const count=this.clamp(Math.round(numberOrDefault(host.questionCount,numberOrDefault(sourceSettings.count,def.count))),{{{LearningSessionSettings.MinimumQuestionCount}}},{{{LearningSessionSettings.MaximumQuestionCount}}});
-    const pass=this.clamp(Math.round(numberOrDefault(host.passLine,numberOrDefault(sourceSettings.pass,def.pass))),1,count);
-    const settings={...def,...sourceSettings,topics:Object.fromEntries(Object.keys(def.topics).map(key=>[key,storedTopics[key]!==false])),count:count,pass:pass,schoolGrade:schoolGrade,preferSchoolGrade:preferSchoolGrade};
-    if(!this.curriculumData().topicIds.some(key=>settings.topics[key]!==false))settings.topics={...def.topics};
-    try{localStorage.setItem('kt_settings_v1',JSON.stringify(settings));}catch(e){}
-    window.__kidsTrainingApplySchoolGrade=(value,hostSettings)=>{
-      const grade=Number(value);
-      if(grade!==this.normalizeSchoolGrade(grade))return false;
-      const nextSettings={...this.state.settings,schoolGrade:grade};
-      if(hostSettings){
-        const {count,pass,preferSchoolGrade}=hostSettings;
-        if(!Number.isInteger(count)||count<{{{LearningSessionSettings.MinimumQuestionCount}}}||count>{{{LearningSessionSettings.MaximumQuestionCount}}}||
-           !Number.isInteger(pass)||pass<1||pass>count||typeof preferSchoolGrade!=='boolean')return false;
-        Object.assign(nextSettings,{count,pass,preferSchoolGrade});
-      }
-      const nextProfiles=this.state.profiles.map((profile,index)=>index===0?{...profile,grade:grade}:profile);
-      try{
-        localStorage.setItem('kt_profiles_v1',JSON.stringify(nextProfiles));
-        localStorage.setItem('kt_settings_v1',JSON.stringify(nextSettings));
-      }catch(e){return false;}
-      this.setState({profiles:nextProfiles,settings:nextSettings});
-      return true;
-    };
-    let muted=this.state.muted;try{const value=localStorage.getItem('kt_muted_v1');if(value!=null)muted=value==='1';}catch(e){}
-    this.setState({profiles:profiles,settings:settings,muted:muted});
-}
-""";
     }
 
     private static string BuildBeginnerMasteryObjectMarkup()

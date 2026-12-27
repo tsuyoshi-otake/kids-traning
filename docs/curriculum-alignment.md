@@ -373,7 +373,7 @@ Issue #95 では、[小学2年 算数の単元一覧](https://study.jitenon.jp/l
 
 ## 自動検査
 
-`LearningActivityPatch.cs` が問題と操作の段階を各教材に渡し、教材から返る図・案内・次の操作を表示する。低学年の平面図形は `ClockQuestionPatch.cs` の `pickShape` が問題を作り、`LearningDiagramScript.cs` が出題・解説の図を、`ShapeActivityScript.cs` が操作中の図を描く。`tests/KidsTraining.ArchitectureTests/LearningActivityAudit.mjs` は実際の出題から操作をたどり、回転後の直角や辺の印、紙の位置、誤答ごとのヒント、採点や入力との独立性を検査する。
+`LearningActivityPatch.cs` が問題と操作の段階を各教材に渡し、教材から返る図・案内・次の操作を表示する。低学年の平面図形は `ShapeQuestionPatch.cs` の `pickShape` が問題を作り、`LearningDiagramScript.cs` が出題・解説の図を、`ShapeActivityScript.cs` が操作中の図を描く。`tests/KidsTraining.ArchitectureTests/LearningActivityAudit.mjs` は実際の出題から操作をたどり、回転後の直角や辺の印、紙の位置、誤答ごとのヒント、採点や入力との独立性を検査する。
 
 `tests/KidsTraining.ArchitectureTests/ElementaryLearningAudit.mjs` は、生成済み画面で小1～6の初回判定を正答・誤答と学年優先設定の組合せで検査する。小4～6では、単元の実際の段階ごとに異なる問題が3問以上あること、配当漢字、筆算の途中式、出題と解答後の図、誤答後の支援、英語の音声ボタン用データを確認する。算数の図を追加するときは `CurriculumPolicy.cs` の `CurriculumQuestion.Diagram` に種類と数値を指定し、`UpperMathDiagramScript.cs` で出題時と解説時の両方を描く。グラフと表には引き続き `CurriculumQuestion.Figure` を使う。
 
