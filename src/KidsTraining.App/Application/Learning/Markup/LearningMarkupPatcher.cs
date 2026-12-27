@@ -115,7 +115,15 @@ internal static partial class LearningMarkupPatcher
             markup,
             "clockExplain(h,m,ask,a){",
             "\n  pickKokugo(){",
-            BuildPickClockScript());
+            BuildClockQuestionScript() + "\n" +
+            BuildMeasureQuestionScript() + "\n" +
+            BuildNumberQuestionScript() + "\n" +
+            BuildShapeQuestionScript() + "\n" +
+            BuildDivisionQuestionScript() + "\n" +
+            BuildFractionQuestionScript() + "\n" +
+            BuildChartQuestionScript() + "\n" +
+            BuildStoryQuestionScript() +
+            EarlyMathApplicationsScript + BuildSupplementalMathScript());
 
         markup = ReplaceBlock(
             markup,
