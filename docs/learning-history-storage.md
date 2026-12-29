@@ -1,6 +1,7 @@
 # Learning-history storage contract
 
-Tracking: [Issue #55](https://github.com/tsuyoshi-otake/kids-traning/issues/55).
+Tracking: [Issue #55](https://github.com/tsuyoshi-otake/kids-traning/issues/55) (snapshot),
+[Issue #164](https://github.com/tsuyoshi-otake/kids-traning/issues/164) (long-term answer log).
 
 `JsonLearningHistoryStore` owns validation and publication of the host-side learning-history
 snapshot. The WebView training adapter supplies snapshots; the tray adapter reads them for
@@ -23,6 +24,32 @@ Invalid writes throw `InvalidDataException` before touching the committed file. 
 missing, invalid, oversized, or inaccessible data return a schema-v1 empty snapshot without
 modifying the file. A read checks the opened file's length before allocating its contents and
 does not permit concurrent in-place modification while that handle is open.
+
+## Long-term answer log
+
+The snapshot holds the recent 500 answers and is rewritten on every answer, so it cannot simply
+grow. `LearningAnswerLog` keeps the older ones beside it, in `learning-history-log/yyyy-MM.jsonl`
+(one answer per line, UTC month of the save). `JsonLearningHistoryStore` calls it under the same
+lock and is its only user.
+
+- **Append**: after a snapshot is committed, the answers after the last logged `eventId` are
+  appended. The first save after an update therefore logs the answers that were already there.
+  Entries without an `eventId` stay in the snapshot only.
+- **Repeats**: if the last logged answer is not in the snapshot, the whole snapshot is appended.
+  Readers drop repeated identifiers, unreadable lines, and entries with credential properties.
+- **Retention**: the current month and the twelve before it. Older files are deleted when a new
+  month starts. Measured size: 0.65 to 0.89 KB per answer, or about 35 MB for a year of 120 a day.
+- **Export**: `ReadExport` returns the snapshot with the logged answers in front of `history`, so
+  an exported `history` can exceed 500 entries. `/api/export` returns this by default and the
+  plain snapshot for `recentOnly: true`, which the on-screen report uses.
+- **Reset**: `Clear` deletes the snapshot, then every log file.
+
+A failed append does not fail the save. It is written to the update log, and the next save appends
+what is missing as long as the answers are still in the recent 500. An unreadable log fails the
+export instead of returning a shorter one. A failed deletion makes `Clear` throw; the remaining
+files stay until the next reset.
+
+Android keeps only the recent 500 answers in the page; it has no parent export.
 
 ## First choice timing (答えを選ぶペース)
 
@@ -62,7 +89,7 @@ remains the process boundary.
 
 ## Executable acceptance criteria
 
-Run all six storage checks together with the architecture and generated-runtime regressions:
+Run all nine storage checks together with the architecture and generated-runtime regressions:
 
 ```powershell
 dotnet run --project tests\KidsTraining.ArchitectureTests\KidsTraining.ArchitectureTests.csproj -c Release -- .
@@ -77,6 +104,9 @@ The checks live in `tests/KidsTraining.ArchitectureTests/LearningHistoryStoreTes
 | Data bounds | `EnforceLimits` | 500 records and exactly 4 MiB UTF-8 succeed; 501 records and one excess byte fail. |
 | Read failure recovery | `ReadInvalidDiskData` | Invalid and locked files yield empty snapshots; reads preserve disk data and recover after unlocking; oversized input does not allocate its full contents. |
 | Write failure recovery | `WriteFailurePreservesSnapshot` | A locked destination remains intact; failure leaves no staging file; the next write succeeds after unlocking. |
+| Older answers | `ExportKeepsOlderAnswers` | 620 answers saved through a 500-answer window export once each and in order, with Japanese text unescaped; the snapshot still holds 500. |
+| Log recovery | `LogCatchesUp` | Skipped saves, a torn line, foreign lines and a locked log lose nothing; a locked log fails the export; a damaged snapshot still exports the log. |
+| Expiry and reset | `LogExpiresAndClears` | Only months older than twelve are deleted; a reset removes every log file, reports a locked one, and leaves other files alone. |
 | Concurrent access | `ConcurrentStores` | 32 publications with four workers and a ten-second cancellation bound leave only complete snapshots and no staging files. |
 
 Release build validation:

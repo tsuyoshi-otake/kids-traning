@@ -134,6 +134,107 @@ internal static class LearningHistoryStoreTests
         Assert(Directory.GetFiles(Path.GetDirectoryName(path)!, "*.tmp").Length == 0, "concurrent writes leaked temporary files");
     });
 
+    public static void ExportKeepsOlderAnswers() => WithStore((store, path) =>
+    {
+        AssertEmpty(store.ReadExport());
+        // The first write after an update carries the answers that were already there.
+        store.WriteSnapshot(Window(0, 500));
+        for (var last = 501; last <= 620; last++) store.WriteSnapshot(Window(last - 500, last));
+        store.WriteSnapshot(Window(120, 620));
+        AssertAnswers(store.ReadSnapshot(), 120, 620);
+        var export = new JsonLearningHistoryStore(path).ReadExport();
+        AssertAnswers(export, 0, 620);
+        using var document = JsonDocument.Parse(export);
+        Assert(document.RootElement.GetProperty("progress").GetProperty("xp").GetInt32() == 620 &&
+            document.RootElement.GetProperty("history")[0].GetProperty("question").GetProperty("prompt").GetString() == "「山」の よみは？",
+            "the export lost the newest progress or changed the text of an answer");
+        Assert(export.Contains("「山」", StringComparison.Ordinal), "the export inflated Japanese text into escapes");
+
+        // Answers that cannot be identified stay in the recent window and are never logged.
+        store.WriteSnapshot(Snapshot);
+        using var mixed = JsonDocument.Parse(store.ReadExport());
+        Assert(mixed.RootElement.GetProperty("history").GetArrayLength() == 621, "an answer without an identifier was lost or duplicated");
+    });
+
+    public static void LogCatchesUp() => WithStore((store, path) =>
+    {
+        store.WriteSnapshot(Window(0, 10));
+        store.WriteSnapshot(Window(0, 300));
+        AssertAnswers(store.ReadExport(), 0, 300);
+
+        var log = LogFiles(path).Single();
+        File.AppendAllText(log, "{\"eventId\":\"e300\",\"outco");
+        store.WriteSnapshot(Window(0, 301));
+        AssertAnswers(store.ReadExport(), 0, 301);
+        File.AppendAllText(log, "{\"eventId\":\"x\",\"password\":\"1234\"}\nnot json\n");
+        store.WriteSnapshot(Window(0, 302));
+        AssertAnswers(store.ReadExport(), 0, 302);
+
+        using (new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            store.WriteSnapshot(Window(0, 303));
+            AssertAnswers(store.ReadSnapshot(), 0, 303);
+            // A partial export would look like lost answers, so an unreadable log is an error.
+            AssertFileAccessFailure(() => store.ReadExport());
+        }
+        store.WriteSnapshot(Window(0, 304));
+        AssertAnswers(store.ReadExport(), 0, 304);
+
+        File.WriteAllText(path, "{");
+        using var recovered = JsonDocument.Parse(store.ReadExport());
+        Assert(recovered.RootElement.GetProperty("history").GetArrayLength() == 304, "a damaged snapshot hid the answers in the log");
+    });
+
+    public static void LogExpiresAndClears() => WithStore((store, path) =>
+    {
+        store.WriteSnapshot(Window(0, 3));
+        var current = LogFiles(path).Single();
+        var directory = Path.GetDirectoryName(current)!;
+        var month = DateTime.ParseExact(Path.GetFileNameWithoutExtension(current), "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+        string Month(int offset) => Path.Combine(directory, month.AddMonths(offset).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture) + ".jsonl");
+        File.Move(current, Month(-1));
+        File.WriteAllText(Month(-12), Answer(-2) + "\n");
+        File.WriteAllText(Month(-13), Answer(-3) + "\n");
+        var foreign = Path.Combine(directory, "notes.txt");
+        File.WriteAllText(foreign, "keep");
+        // Left by a clock that was once ahead. It never expires, so it must not hide the real previous month.
+        File.WriteAllText(Month(24), Answer(-1) + "\n");
+
+        // A new month starts its own file, continues after the previous month, and expires only what is too old.
+        store.WriteSnapshot(Window(0, 5));
+        Assert(File.ReadAllLines(Month(0)).Length == 2, "a new month copied answers that the previous month already holds");
+        Assert(File.Exists(Month(-12)) && !File.Exists(Month(-13)), "the retention boundary is not twelve months");
+        using (var export = JsonDocument.Parse(store.ReadExport()))
+            Assert(export.RootElement.GetProperty("history").EnumerateArray().Select(answer => answer.GetProperty("eventId").GetString())
+                .SequenceEqual(["e-2", "e0", "e1", "e2", "e3", "e4", "e-1"]), "the export did not join the months in order");
+
+        using (new FileStream(Month(0), FileMode.Open, FileAccess.Read, FileShare.Read))
+            AssertFileAccessFailure(store.Clear);
+        store.Clear();
+        Assert(LogFiles(path).Length == 0 && !File.Exists(path), "a reset left answers behind");
+        Assert(File.ReadAllText(foreign) == "keep", "a reset deleted a file it does not own");
+        AssertEmpty(store.ReadExport());
+        store.WriteSnapshot(Window(9, 10));
+        AssertAnswers(store.ReadExport(), 9, 10);
+    });
+
+    private static string Answer(int index) =>
+        $$$"""{"eventId":"e{{{index}}}","outcome":"independent","question":{"prompt":"「山」の よみは？"}}""";
+
+    private static string Window(int from, int to) =>
+        $$$"""{"schemaVersion":1,"progress":{"xp":{{{to}}}},"history":[{{{string.Join(',', Enumerable.Range(from, to - from).Select(Answer))}}}],"activeSession":null}""";
+
+    private static string[] LogFiles(string path) =>
+        Directory.GetFiles(Path.GetDirectoryName(path)!, "*.jsonl", SearchOption.AllDirectories);
+
+    private static void AssertAnswers(string payload, int from, int to)
+    {
+        using var document = JsonDocument.Parse(payload);
+        var ids = document.RootElement.GetProperty("history").EnumerateArray().Select(answer => answer.GetProperty("eventId").GetString()).ToArray();
+        Assert(ids.SequenceEqual(Enumerable.Range(from, to - from).Select(index => "e" + index)),
+            $"expected answers {from} to {to - 1} once each and in order, but found {ids.Length}");
+    }
+
     private static void AssertRejected(JsonLearningHistoryStore store, string payload)
     {
         AssertThrows<InvalidDataException>(() => store.WriteSnapshot(payload));

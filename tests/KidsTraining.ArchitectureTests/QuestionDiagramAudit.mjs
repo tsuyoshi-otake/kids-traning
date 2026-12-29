@@ -5,7 +5,7 @@ import { auditHistoryScenes } from './HistorySceneAudit.mjs';
 // visual exercises and verbal questions about the same concept.
 const required = new Set([
   'ruler-span', 'length-to-meter', 'length-compare-mm', 'length-story', 'capacity-fill', 'dl-cups',
-  'number-line', 'number-line-big', 'times-of', 'story-in-line', 'elapsed-minutes', 'elapsed-cross-hour', 'elapsed-hours',
+  'left-right', 'number-line', 'number-line-big', 'times-of', 'story-in-line', 'elapsed-minutes', 'elapsed-cross-hour', 'elapsed-hours',
   'story-join', 'story-shortage', 'story-compare', 'story-inverse-compare', 'story-change-money', 'story-two-changes',
   'story-reverse-changes', 'minutes-after', 'minutes-before', 'hour-shift', 'hour-minute-convert', 'minute-second-convert', 'time-units',
   'line-chart-scale', 'line-chart-direction', 'line-chart-change', 'pie-chart-angle', 'band-chart-part',

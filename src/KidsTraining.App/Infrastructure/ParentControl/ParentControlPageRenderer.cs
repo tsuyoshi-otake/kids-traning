@@ -459,7 +459,7 @@ internal static class ParentControlPageRenderer
         const response = await fetch('/api/export', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ currentPassword: exportPassword.value }),
+          body: JSON.stringify({ currentPassword: exportPassword.value, recentOnly: analysisOnly }),
           cache: 'no-store',
           signal: controller.signal
         });

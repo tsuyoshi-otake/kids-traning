@@ -7,6 +7,15 @@ internal static partial class LearningMarkupPatcher
     private const string IntroLessonExamples = """
 
   introLessonExample(unit,q){
+    // Some examples are generated. Keep one per question, so that a redraw or
+    // the example button never swaps it.
+    const kept=this._lessonExamples||(this._lessonExamples=new WeakMap());
+    if(!kept.has(q))kept.set(q,this.chooseLessonExample(unit,q));
+    return kept.get(q);
+  }
+  // `kind` names what the example teaches. It is absent when only a general
+  // introduction to the unit is available.
+  chooseLessonExample(unit,q){
     const grade=unit.grade,topic=unit.topicId;
     const norm=value=>String(value??'').normalize('NFKC').replace(/[\s。?]/g,'').toLowerCase();
     const answer=norm(q.answer),prompt=norm(q.prompt);
@@ -24,18 +33,57 @@ internal static partial class LearningMarkupPatcher
       }
       if(bestScore<6){
         const worked=this.lessonBySkill(skill,card);
-        if(worked)return {...worked,exampleSkill:skill};
+        if(worked)return {...worked,kind:skill};
       }
       if(best){
+        const kind=bestScore<6?'':skill;
         if(grade>=10){
           const diagram=this.workedDiagram({...best,grade,unitId:unit.id,topic});
-          return card(best.prompt,this.highSchoolFocus(unit),best.explanation,'例題の答え　'+best.answer,diagram);
+          return {...card(best.prompt,this.highSchoolFocus(unit),best.explanation,'例題の答え　'+best.answer,diagram),kind};
         }
         const focus=this.lessonFocus(unit);
         const diagram=this.workedDiagram({...best,grade,topic});
-        return card(best.prompt,focus,best.explanation,'この れいの こたえは「'+best.answer+'」。',diagram);
+        return {...card(best.prompt,focus,best.explanation,'この れいの こたえは「'+best.answer+'」。',diagram),kind};
       }
     }
+    const kind=this.lessonKind(q);
+    if(this.lessonTeaches(grade,topic,kind))return {...this.lessonByTopic(unit,q,card),kind};
+    const worked=this.lessonByKind(q,kind,card)||this.lessonBySibling(q,kind,card);
+    return worked?{...worked,kind}:this.lessonByTopic(unit,q,card);
+  }
+  lessonTeaches(grade,topic,kind){
+    // Kinds that the examples in lessonByTopic really demonstrate.
+    switch(topic){
+      case 'story':case 'measure':case 'groups':case 'mul':case 'div':case 'order':case 'frac':case 'keyboard':return true;
+      case 'kazu':return /^type-(left-right|number-line(-big)?)$/.test(kind)||(grade===1?kind==='count':['place-value','type-place-4digit'].includes(kind));
+      case 'add':case 'sub':return kind==='plain'||kind==='regroup';
+      case 'shape':return !['solid','type-shape-side-lengths','type-shape-right-angles'].includes(kind);
+      case 'clock':return !['type-weekday','time-units','minute'].includes(kind);
+      case 'money':return kind==='coin-total';
+      case 'chart':return kind==='chart-extreme';
+      case 'soroban':return kind==='type-soroban-read';
+      case 'moji':return ['hiragana','katakana','type-kotoba'].includes(kind);
+      case 'bun':return kind==='particle'||kind.startsWith('sign-');
+      case 'kokugo':return kind==='kanji-reading';
+      case 'goi':return kind===[null,'type-counter','なかま','じてん'][grade];
+      case 'dokkai':return kind==='read-details';
+      default:return false;
+    }
+  }
+  lessonBySibling(q,kind,card){
+    const text=value=>String(value).normalize('NFKC').replace(/\s+/g,'');
+    // The same words are fine when the picture asks for something else.
+    const other=this.siblingQuestion(q,item=>this.lessonKind(item)===kind&&
+      (text(item.prompt)!==text(q.prompt)||!!this.unitReviewVisual(item)),kind===this.practiceSkill(q)?this.practiceCode(q):'',160);
+    if(!other)return null;
+    const choices=other.mode==='choices'?other.choices.map(String):[];
+    return card(other.prompt,choices.join(choices.some(choice=>choice.length>8)?'\n':'　'),other.explanation,
+      'この れいの こたえは「'+other.answer+'」。',other.soroban?this.lessonSoroban(Number(other.answer)):this.unitReviewVisual(other));
+  }
+  lessonByTopic(unit,q,card){
+    const grade=unit.grade,topic=unit.topicId;
+    const norm=value=>String(value??'').normalize('NFKC').replace(/[\s。?]/g,'').toLowerCase();
+    const answer=norm(q.answer),prompt=norm(q.prompt);
     switch(topic){
       case 'kazu':{
         if(q.subtype==='number-line'||q.subtype==='number-line-big'){
@@ -44,6 +92,14 @@ internal static partial class LearningMarkupPatcher
           return card('すうちょくせんの □に はいる かずは？',start+' → '+(start+step)+' → □ → '+(start+3*step),
             'めもりの はばは おなじ。'+step+'ずつ ふえて いるね。','□は '+missing+'だよ。',
             this.earlyMathDiagram({subtype:q.subtype,visual:{start,step},answer:String(missing)},true));
+        }
+        if(q.subtype==='left-right'){
+          const names=this.leftRightNames(),things=Object.keys(names).filter(id=>names[id]!==q.answer).slice(0,5);
+          const visual={things,from:q.visual.from<0?-1:2,side:'ひだり'},result=names[things[this.leftRightTarget(visual)]];
+          const place=(visual.from<0?'いちばん ':names[things[2]]+'の すぐ ')+'ひだりに あるのは ',ask=place+'どれ？';
+          return card(ask,'← ひだり　　みぎ →','えに むかって、← の ほうが ひだり、→ の ほうが みぎだよ。',place+result+'だね。',
+            this.earlyMathDiagram({subtype:'left-right',visual,answer:result},true),
+            ask+'えに むかって、こちらが ひだり、はんたいが みぎだよ。'+place+result+'だね。');
         }
         if(grade===1){
           const n=answer==='5'?4:5;
@@ -140,9 +196,8 @@ internal static partial class LearningMarkupPatcher
           return card('くだものを 3つ ならべて かこう。','なし、|みかん、|ぶどう','ひとつずつの あいだに「、」を いれるよ。','「なし、みかん、ぶどう」と かくと よみやすいね。');
         if(q.punctuation?.kind==='stop')
           return card('ふたつの ぶんに わけよう。','あさです。|おきました。','ひとつの ぶんの おわりに「。」を うつよ。','「あさです。」で ひとやすみ。つぎの ぶんに すすもう。');
-        if(q.subtype==='particle-blank')return answer==='を'?
-          card('「ねこ」と「はしる」を つなごう。','ねこ が|はしる。','「はしる」のは だれかな。','「ねこ」の うしろに「が」を つけて、「ねこが はしる。」だよ。'):
-          card('「ほん」と「よむ」を つなごう。','ほん を|よむ。','「よむ」のは なにかな。','「ほん」の うしろに「を」を つけて、「ほんを よむ。」だよ。');
+        if(q.subtype==='particle-blank')
+          return card('うみ（　） いく。「え」と よむ もじを いれよう。','わ → は\nお → を\nえ → へ','ことばの うしろに つく「わ」「お」「え」は、「は」「を」「へ」と かくよ。','「え」と よむから「へ」。「うみへ いく。」だよ。');
         return card('ことばの きれめを みよう。','きょう、|そらが はれた。','「きょう」の あとで すこし やすむと、よみやすいね。','ぶんの おわりに「。」を つけるよ。');
       case 'kokugo':{
         const pair=[null,['山','やま','山に のぼる。'],['道','みち','道を わたる。'],['橋','はし','橋を わたる。'],

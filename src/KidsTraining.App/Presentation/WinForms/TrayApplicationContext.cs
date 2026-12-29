@@ -534,6 +534,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private async Task<ParentLearningExportResult> ExportLearningDataFromParentControl(
         string? currentPassword,
+        bool recentOnly,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -549,7 +550,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return ParentLearningExportResult.Failed("学習画面から最新の回答履歴を取得できませんでした。");
         }
 
-        return ParentLearningExportResult.Succeeded(learningHistoryStore.ReadSnapshot());
+        return ParentLearningExportResult.Succeeded(
+            recentOnly ? learningHistoryStore.ReadSnapshot() : learningHistoryStore.ReadExport());
     }
 
     private async Task<bool> SynchronizeActiveTrainingAsync(

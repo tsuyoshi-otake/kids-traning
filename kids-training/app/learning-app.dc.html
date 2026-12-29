@@ -133,7 +133,7 @@ class Component extends DCLogic {
       return {text:'',style:'width:28px;height:28px;box-sizing:border-box;border-radius:'+(order?'7px':'50%')+';'+fill};
     });
     const description=cells.map((_,i)=>order?(i===selected?'オレンジ':'青'):'丸').join('、');
-    return {label:'',labelStyle:'display:none;',cells:cells,ariaLabel:(order?'左から、':'')+description+'。',
+    return {vizKind:order?'order':'',label:'',labelStyle:'display:none;',cells:cells,ariaLabel:(order?'左から、':'')+description+'。',
       style:'display:inline-grid;grid-template-columns:repeat('+(order?n:5)+',28px);gap:6px;padding:10px;border-radius:14px;border:3px solid #f0e2c8;background:#fff;'};
   }
   renderVals(){

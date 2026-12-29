@@ -18,6 +18,8 @@ internal static partial class LearningMarkupPatcher
           return cue(reversed?'どちらの はしから かぞえるのかな？':q.od+'の はしに ゆびを おこう。',
             'はしの ますが いちばんめ。オレンジの ますも かぞえよう。');
         }
+        if(kind==='left-right')return cue(q.visual.from<0?'「ひだり」と「みぎ」、どちらを きかれて いるかな？':'まず '+this.leftRightNames()[q.visual.things[q.visual.from]]+'に ゆびを おこう。',
+          'えに むかって、ひだりは ←、みぎは → の ほうだよ。');
         if(q.isCount)return cue('まるを ひとつずつ ゆびで さそう。','かぞえた まるを かくしながら、さいごまで すすもう。');
         if(kind==='number-compose')return cue('ふたつの かずを あわせるよ。','はじめの かずから、あとの かずだけ すすもう。');
         if(['number-sequence','number-line','number-line-big'].includes(kind))

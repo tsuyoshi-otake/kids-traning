@@ -5,6 +5,11 @@ internal static partial class LearningMarkupPatcher
     private static string BuildNumberQuestionScript()
     {
         return """
+  leftRightNames(){return {apple:'りんご',book:'ほん',umbrella:'かさ',cap:'ぼうし',chair:'いす',star:'ほし',box:'はこ',clock:'とけい'};}
+  leftRightTarget({things,from,side}){
+    const left=side==='ひだり';
+    return from<0?(left?0:things.length-1):from+(left?-1:1);
+  }
   pickKazu(p){
     const g=this.effectiveGrade(p),stage=this.topicStage(p,'kazu');
     // A distractor is a number the child has to read, too.
@@ -27,8 +32,20 @@ internal static partial class LearningMarkupPatcher
         choices:shown.map(String),explanation:'くらべると '+ans+' が いちばん 大きい。'};
     };
     const count=(n,pr)=>({...mc(pr||'まるは いくつ？',n,[n+1,n-1,n+2],'1つずつ かぞえると '+n+'こ。'),isCount:true,count:n});
+    // Name a side before counting from it. Nothing in the row has a face or a
+    // front, so "right of" can only mean the reader's right.
+    const leftRight=()=>{
+      const things=this.shuffle(Object.keys(this.leftRightNames())).slice(0,5),side=Math.random()<.5?'ひだり':'みぎ';
+      const from=Math.random()<.5?this.rand(1,3):-1,q={topic:'kazu',mode:'choices',subtype:'left-right',visual:{things,from,side}};
+      const name=i=>this.leftRightNames()[things[i]],target=this.leftRightTarget(q.visual);
+      // The same place seen from the other side is the mistake worth offering.
+      const others=from<0?[4-target,1,3]:[0,1,2,3,4].filter(i=>i!==from&&i!==target);
+      return {...q,prompt:from<0?'いちばん '+side+'に あるのは どれ？':name(from)+'の すぐ '+side+'に あるのは どれ？',
+        answer:name(target),choices:this.shuffle([target,...others].map(name)),
+        explanation:from<0?'えに むかって いちばん '+side+'は '+name(target)+'。':name(from)+'から '+side+'へ 1つ すすむと '+name(target)+'。'};
+    };
     if(g<=1){const buckets=[
-    [()=>count(this.rand(1,10)),()=>{const n=this.rand(4,8),pos=this.rand(1,n),dir=Math.random()<0.5?'ひだり':'みぎ';const pool=[pos-1,pos+1,n-pos+1,pos+2,pos-2,n,1].filter(v=>v>=1&&v<=n&&v!==pos).map(v=>v+'ばんめ');return{topic:'kazu',mode:'choices',isOrder:true,oc:n,op:pos,od:dir,prompt:'オレンジの ますは '+dir+'から なんばんめ？',answer:pos+'ばんめ',choices:this.pick4(pos+'ばんめ',pool),explanation:dir+'から かぞえて '+pos+'ばんめ。'};},()=>{const start=this.rand(0,5),answer=start+2;return{...mc(start+'、'+(start+1)+'、□、'+(start+3)+'　□は？',answer,[answer-1,answer+1,answer+2],'1ずつ ふえる ならび。□は '+answer+'。'),subtype:'number-sequence'};}],
+    [()=>count(this.rand(1,10)),leftRight,()=>{const pos=this.rand(1,8),n=this.rand(Math.max(4,pos),8),dir=Math.random()<0.5?'ひだり':'みぎ';const pool=[pos-1,pos+1,n-pos+1,pos+2,pos-2,n,1].filter(v=>v>=1&&v<=n&&v!==pos).map(v=>v+'ばんめ');return{topic:'kazu',mode:'choices',isOrder:true,oc:n,op:pos,od:dir,prompt:'オレンジの ますは '+dir+'から なんばんめ？',answer:pos+'ばんめ',choices:this.pick4(pos+'ばんめ',pool),explanation:dir+'から かぞえて '+pos+'ばんめ。'};},()=>{const start=this.rand(0,5),answer=start+2;return{...mc(start+'、'+(start+1)+'、□、'+(start+3)+'　□は？',answer,[answer-1,answer+1,answer+2],'1ずつ ふえる ならび。□は '+answer+'。'),subtype:'number-sequence'};}],
     [()=>{const total=this.rand(3,10),a=this.rand(1,total-1),b=total-a;return mc(total+'は '+a+'と いくつ？',b,[a,total,b+1,Math.max(0,b-1),total+1],a+'と '+b+'で '+total+'。');},()=>{const a=this.rand(1,8),b=this.rand(1,10-a);return count(a+b,a+'こと '+b+'こを あわせると？');},()=>{const a=this.rand(1,8),b=this.rand(1,10-a),total=a+b;return{...mc(a+'と '+b+'で いくつ？',total,[Math.abs(a-b),total+1,Math.max(0,total-1)],a+'と '+b+'を あわせて '+total+'。'),subtype:'number-compose'};}],
     [()=>{const n=this.rand(11,20);return mc(n+' の 1つ まえは？',n-1,[n+1,n-2,n+10],n+' の 1つ まえは '+(n-1)+'。');},()=>cmp(1,limit),()=>{const step=Math.random()<.5?1:2,start=this.rand(10,20-3*step),answer=start+step*2;return{...mc(start+'、'+(start+step)+'、□、'+(start+step*3)+'　□は？',answer,[answer-step,answer+step,answer+1,answer-1,answer+2*step],step+'ずつ ふえる ならび。□は '+answer+'。'),subtype:'number-sequence'};}],
     [()=>{const t=this.rand(1,9),o=this.rand(0,9),n=t*10+o;return mc('10が '+t+'こ と 1が '+o+'こで？',n,[n+10,n-1,t+o],'10が '+t+'こで '+(t*10)+'。あわせて '+n+'。');},()=>{const n=this.rand(21,119);return mc(n+' の つぎの 数は？',n+1,[n-1,n+10,n+100],n+' の つぎは '+(n+1)+'。');}],
