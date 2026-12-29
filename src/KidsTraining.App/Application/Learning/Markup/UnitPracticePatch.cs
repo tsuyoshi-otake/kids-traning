@@ -212,7 +212,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     // The reader runs when the view commits, before a setState callback.
     // An example must already cover the first question at that point.
     if(example)this.markIntroLesson(questions[0],session.unitPractice);
-    this.setState({...this.freshQ(),session:session,screen:'quiz',combo:0,answerCopy:null,lastResult:null,
+    this.setState({...this.freshQ(),session:session,screen:'quiz',combo:0,lastResult:null,
       studioGrade:null,studioMode:null,studioData:null,
       unitChoice:{grade:unit.grade,subject:unit.subjectId,id},unitSummary:null,lessonVoiceStatus:''});
   }
@@ -241,7 +241,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     if(this.state.screen!=='feedback'||!s?.unitPractice||this._advanceBusy||this.answerCopyPending())return;
     this._advanceBusy=true;
     this.stopEnglishSpeech();
-    const common={...this.freshQ(),combo:0,answerCopy:null,lastResult:null};
+    const common={...this.freshQ(),combo:0,lastResult:null};
     if(s.idx+1<s.questions.length){
       this.sfx('select');
       this.setState({...common,screen:'quiz',session:{...s,idx:s.idx+1}},()=>{this._advanceBusy=false;});
@@ -255,7 +255,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
   leaveUnitPractice(){
     this.stopEnglishSpeech();
     const home=this.state.session?.unitPractice?.fromHome||this.state.unitSummary?.fromHome;
-    this.setState({...this.freshQ(),session:null,lastResult:null,combo:0,answerCopy:null,unitSummary:null,
+    this.setState({...this.freshQ(),session:null,lastResult:null,combo:0,unitSummary:null,
       unitChoice:home?null:this.state.unitChoice,screen:home?'start':'unit-picker'});
   }
   unitReviewVisual(q){
@@ -269,7 +269,7 @@ aria-live="polite" style="{{ feedbackBgStyle }}" data-unit-practice="{{ unitSess
     const h=React.createElement;
     if(q.isOrder||q.isCount){
       const row=this.numberFigureRow(q),target=q.isOrder?(q.od==='みぎ'?q.oc-q.op:q.op-1):-1;
-      return h('div',{className:'kt-unit-dots',role:'img','aria-label':row.ariaLabel,
+      return h('div',{className:'kt-unit-dots'+(q.isOrder?' kt-row-ends':''),role:'img','aria-label':row.ariaLabel,
         style:{gridTemplateColumns:'repeat('+(q.isOrder?row.cells.length:5)+',1fr)'}},
         ...row.cells.map((_,i)=>h('span',{key:i,className:!q.isOrder?'round':i===target?'target':''})));
     }

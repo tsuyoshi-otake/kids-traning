@@ -65,6 +65,9 @@ internal static class Program
         Run("Learning history handles invalid and unavailable disk data", LearningHistoryStoreTests.ReadInvalidDiskData);
         Run("Learning history preserves committed data after write failures", LearningHistoryStoreTests.WriteFailurePreservesSnapshot);
         Run("Learning history supports concurrent store instances", LearningHistoryStoreTests.ConcurrentStores);
+        Run("Learning history export keeps every answer beyond the recent window", LearningHistoryStoreTests.ExportKeepsOlderAnswers);
+        Run("Learning history log catches up after missed, torn, and refused writes", LearningHistoryStoreTests.LogCatchesUp);
+        Run("Learning history log drops expired months and obeys a reset", LearningHistoryStoreTests.LogExpiresAndClears);
         Run("Single-instance requests reach the primary instance", TestSingleInstanceCoordinator);
         Run("Windows login command and sign-out preserve the training lock", WindowsSessionTests.LoginCommandAndSignOut);
         Run("Windows unlock and session reconnect coalesce into one launch", WindowsSessionTests.ReconnectAndUnlock);
@@ -1846,6 +1849,7 @@ internal static class Program
         string? resetPassword = null;
         string? resetMode = null;
         var exportCalls = 0;
+        var exportScopes = new List<bool>();
         string? exportPassword = null;
         var server = new ParentControlServer(
             _ =>
@@ -1889,10 +1893,11 @@ internal static class Program
                         LearningResetMode.HistoryOnly,
                         true));
             },
-            (currentPassword, _) =>
+            (currentPassword, recentOnly, _) =>
             {
                 exportCalls++;
                 exportPassword = currentPassword;
+                exportScopes.Add(recentOnly);
                 return Task.FromResult(ParentLearningExportResult.Succeeded(
                     "{\"schemaVersion\":1,\"history\":[{\"outcome\":\"independent\"}]}"));
             });
@@ -1941,6 +1946,14 @@ internal static class Program
                 .GetAwaiter()
                 .GetResult();
             var exportBody = exportResponse.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            using var recentContent = new StringContent(
+                """{"currentPassword":"1234","recentOnly":true}""",
+                Encoding.UTF8,
+                "application/json");
+            using var recentResponse = client
+                .PostAsync($"http://127.0.0.1:{port}/api/export", recentContent)
+                .GetAwaiter()
+                .GetResult();
             using var settingsContent = new StringContent(
                 """{"questionCount":20,"passLine":15,"schoolGrade":12,"preferSchoolGrade":true}""",
                 Encoding.UTF8,
@@ -1976,13 +1989,14 @@ internal static class Program
                 outOfRangeSettingsResponse.StatusCode == System.Net.HttpStatusCode.BadRequest,
                 "parent actions returned before their actual success results were known");
             Assert(
-                startCalls == 1 && returnCalls == 1 && pauseCalls == 1 && resetCalls == 1 && exportCalls == 1,
+                startCalls == 1 && returnCalls == 1 && pauseCalls == 1 && resetCalls == 1 && exportCalls == 2,
                 "parent actions were not invoked exactly once");
             Assert(
                 exportPassword == "1234" && exportBody.Contains("\"schemaVersion\":1", StringComparison.Ordinal) &&
                 exportResponse.Content.Headers.TryGetValues("Content-Disposition", out var disposition) &&
                 disposition.Any(value => value.Contains("kids-training-learning-history.json", StringComparison.Ordinal)),
                 "parent learning-history export did not preserve the PIN boundary, JSON payload, or download filename");
+            Assert(exportScopes.SequenceEqual([false, true]), "the download must include the long-term log and the on-screen report only the recent answers");
             Assert(settingsCalls == 2 && capturedPreference == true, "the parent settings API did not preserve a strict boolean preference or terminal grade validation");
             Assert(
                 resetPassword == "1234" && resetMode == LearningResetModeValues.HistoryOnly,

@@ -49,13 +49,13 @@ internal static partial class CurriculumPolicy
             "純生産量に当たる割合は100－35＝65％。32000×0.65＝20800kJとなる。", skill: "gross-production-forward"));
 
         yield return ("social.g10.geography-foundations", Q(5, "駅前の空き店舗が、通りによってどの程度偏っているか調べたい。通りごとの店舗数には大きな差がある。比較に適した地図は？",
-            "各通りの全店舗に占める空き店舗の割合を示す地図", ["空き店舗の総数だけを通りごとに示す地図", "地区全体の空き店舗を一つの数で示す地図", "営業中の店の売上順を示す地図"],
+            "各通りの全店舗に占める空き店舗の割合を示す地図", ["各通りにある空き店舗の総数を示す地図", "地区全体の空き店舗の割合を示す地図", "各通りで営業中の店の売上の順位を示す地図"],
             "店舗数の多い通りは、空き店舗の数も多くなりやすい。全店舗に対する割合にそろえれば規模の差を調整できる。", skill: "local-inquiry"));
         yield return ("social.g10.geography-foundations", Q(5, "丘の上の集落から診療所まで、徒歩で実際に通れる経路と所要時間を調べたい。直線距離の地図に何を加えるとよい？",
-            "歩道と階段の位置、経路を歩いた時間の記録", ["診療所の建物の高さと窓の数", "集落の平均所得と地区の人口", "診療所から半径500mごとの同心円だけ"],
+            "歩道と階段の位置、経路を歩いた時間の記録", ["診療所から半径500mごとの同心円", "集落の平均所得と、地区ごとの人口の記録", "診療所の建物の高さと、診察の時間の記録"],
             "直線距離では坂や行き止まりを捉えられない。通行できる道をたどり、経路ごとの時間を記録すると実態が分かる。", skill: "local-inquiry"));
         yield return ("social.g10.geography-foundations", Q(5, "川沿いの畑が住宅地に変わった時期を、過去30年間の資料から絞り込みたい。最も役立つ調べ方は？",
-            "複数年の空中写真で同じ区画の用途を比べる", ["現在の住宅地の写真だけで築年を決める", "最近の市全体の人口増加率だけを調べる", "川の上流と下流の今の水量を比べる"],
+            "複数年の空中写真で同じ区画の用途を比べる", ["現在の空中写真で住宅の数を数える", "市全体の30年間の人口増加率を調べる", "川の上流と下流の今の水量を比べる"],
             "同じ区画で畑が最後に確認できた年と、住宅が最初に見えた年を調べれば、変化した期間を絞り込める。", skill: "local-inquiry"));
 
         yield return ("technology.g10.information-basics", Q(3, "図書室の貸出上限は5冊。返却処理の後で「貸出中の冊数＋希望冊数」が5以下なら全冊貸す。4冊借りていた人が1冊返し、2冊を希望した。判定は？",
@@ -79,13 +79,13 @@ internal static partial class CurriculumPolicy
             "3分は含み、4分は含まない。残る秋と夏を秒に直すと180秒と200秒なので、秋が先になる。", skill: "record-filter"));
 
         yield return ("japanese.g10.modern-information-expression", Q(4, "案内の「雨天時は別会場に移動」を、初めて来る保護者向けに直す。雨の場合は正門から右手の体育館に直接集合する。どの表現が正確？",
-            "雨の場合は正門を入って右手の体育館へ直接お越しください。", ["雨のときは例の建物へお願いします。", "雨でもまず校庭にお集まりください。", "天候次第で実施場所を調整します。"],
+            "雨の場合は正門を入って右手の体育館へ直接お越しください。", ["雨の場合は校庭に集合し、そろってから体育館へ移動します。", "雨の場合は、いつもの別会場へ直接お越しください。", "雨の場合は実施場所が変わることがありますので、ご注意ください。"],
             "初めて来る人には、目印と進む方向が必要になる。「直接」で、校庭などに立ち寄る必要もないと分かる。", skill: "audience-revision"));
         yield return ("japanese.g10.modern-information-expression", Q(4, "給食の案内に「残食の削減にご協力を」とある。低学年向けに、食べ始める前に量を相談できることを伝える文は？",
-            "食べきれないときは、食べる前に先生に量を相談してね。", ["食べ始めたら必ず全部食べましょう。", "残食率の低減を心がけましょう。", "給食が終わったら食器を返してね。"],
+            "食べきれないときは、食べる前に先生に量を相談してね。", ["食べ始めたら、残さずに最後までがんばって食べようね。", "残食の削減のため、量の調整にご協力ください。", "食べ終わって残ったら、先生に残した量を教えてね。"],
             "「食べる前に」「先生に」「量を相談」と、いつ、誰に、何を伝えるかを具体的にすると行動に移しやすい。", skill: "audience-revision"));
         yield return ("japanese.g10.modern-information-expression", Q(4, "図書室の入口に「返却は当面、臨時運用」と掲示した。6月中だけ返却場所が職員室前の箱に変わる。利用者が迷わない書き直しは？",
-            "6月1日から30日まで、本は職員室前の箱に返してください。", ["6月からは図書室で本を返してください。", "当面の間、返却の際はご注意ください。", "今後はずっと職員室で返却を受け付けます。"],
+            "6月1日から30日まで、本は職員室前の箱に返してください。", ["6月中は、図書室の入口にある箱に本を返してください。", "当面の間、本の返却場所が変わりますのでご注意ください。", "6月1日からは、今後ずっと職員室で本を返してください。"],
             "「当面」では期間が、「臨時運用」では返す場所が分からない。日付と具体的な場所を両方示すとよい。", skill: "audience-revision"));
 
         yield return ("english.g10.communication-1", Q(5, "The rooftop tour ends at noon. The garden tour ends at eleven. Both start at ten. You must leave by eleven thirty.　最後まで参加できるのは？",
@@ -102,10 +102,10 @@ internal static partial class CurriculumPolicy
             "設置前後の晴れた日の昼休み", ["設置前の雨の日と設置後の晴れた日", "設置後の午前と午後だけ", "異なる学校の在籍人数だけ"],
             "晴れた日は屋外に出る人が増える可能性がある。天気と時間帯をそろえると、天気の影響を小さくできる。", skill: "other-causes"));
         yield return ("integrated.g10.inquiry-process", Q(4, "動画教材を自分で選んで使った生徒の試験平均点が、使わなかった生徒より高かった。利用前からの学力差を調べるために必要な記録は？",
-            "両グループの利用前の共通テスト得点", ["動画の再生に使った端末の色", "全生徒をまとめた今回の平均点だけ", "動画の最後の画面にある文字数"],
+            "両グループの利用前の共通テスト得点", ["動画を使った生徒の利用後の感想", "両グループの今回の試験の受験者数", "動画を使った生徒が再生した回数と時間"],
             "もともと得点の高い人が動画を選んだ可能性がある。利用前の得点をグループ別に比べれば、その差を調べられる。", skill: "other-causes"));
         yield return ("integrated.g10.inquiry-process", Q(4, "売店がパンの包装を変えた月に、販売数が増えた。同じ日に値下げもした。包装だけの影響と決められない理由は？",
-            "価格が下がったために買う人が増えた可能性がある", ["販売数は包装だけで決まるから", "値下げすると必ず販売数が減るから", "包装を変えると値段は必ず上がるから"],
+            "価格が下がったために買う人が増えた可能性がある", ["販売数は価格では変わらず、包装で決まるから", "値下げをすると販売数は減りやすいから", "包装を変えた月は販売数を正しく数えられないから"],
             "包装と価格が同時に変わったので、販売数だけでは二つの効果を分けられない。同じ価格で包装を比べる方法が考えられる。", skill: "other-causes"));
 
         // 高校2年
@@ -184,30 +184,30 @@ internal static partial class CurriculumPolicy
             "全員が該当箇所を読み、時刻を正しく理解した", ["送信者が集合時刻を決めた", "メールの件名が短かった", "去年も同じ方法で連絡した"],
             "送ったことと内容が伝わったことは別の段階。全員が読んで理解したと仮定して、初めて結論につながる。", skill: "implicit-assumption"));
         yield return ("japanese.g11.logical-argument-dialogue", Q(2, "「駅前の店は来客数が2倍になった。だから売上も2倍になった。」売上を来客数と来客1人あたりの平均購入額の積とすると、省かれた前提は？",
-            "来客1人あたりの平均購入額が変わらない", ["客の年齢層が必ず変わる", "商品の種類が2倍になる", "営業時間が半分になる"],
+            "来客1人あたりの平均購入額が変わらない", ["客の年齢層が前と変わらない", "売っている商品の種類が2倍になる", "店の営業時間が前より長くなる"],
             "来客数だけが2倍でも平均購入額が下がれば、売上は2倍にならない。もう一方の要素が一定という前提が必要。", skill: "implicit-assumption"));
         yield return ("japanese.g11.logical-argument-dialogue", Q(2, "「部員全員が午前か午後のどちらかに参加できる。だから全員で一緒に練習できる。」午前と午後のどちらか1回だけ練習するとき、不足する前提は？",
             "全員に共通して参加できる時間帯がある", ["練習は必ず屋外で行う", "各自が別々の時間帯を希望する", "部員の半数以上が午前に参加できる"],
             "一人ずつ都合のよい時間があっても、全員の時間が重なるとは限らない。全員に共通の枠が必要になる。", skill: "implicit-assumption"));
 
         yield return ("english.g11.communication-2", Q(4, "A: We must keep the hall quiet. B: Visitors still need to hear the guide.　両方の希望を満たす提案は？",
-            "Let visitors listen through headphones.", ["Turn up the loudspeakers.", "Cancel every guided tour.", "Ask the guide to shout."],
+            "Let visitors listen through headphones.", ["Ask the guide to speak much louder.", "Cancel the guided tours for visitors.", "Put larger loudspeakers in the hall."],
             "会場の静けさと音声の案内を両立させるには、聞きたい人だけがヘッドホンを使える方法が合う。", skill: "discuss-tradeoff"));
         yield return ("english.g11.communication-2", Q(4, "A: We need feedback from every class. B: We have only ten minutes at the meeting.　全クラスの意見を集め、会議を短く保つ案は？",
-            "Collect comments beforehand and share a brief summary.", ["Hear a twenty-minute speech from each class.", "Invite comments from just one class.", "Skip feedback and finish early."],
+            "Collect comments beforehand and share a brief summary.", ["Ask each class to speak for twenty minutes.", "Invite comments from just one class at the meeting.", "Skip the feedback and end the meeting early."],
             "beforehand は「前もって」。先に全クラスから意見を集め、会議では要点だけを伝えれば時間を節約できる。", skill: "discuss-tradeoff"));
         yield return ("english.g11.communication-2", Q(4, "A: Some members have no internet at home. B: We want to stop printing a copy for everyone.　紙の節約と情報の共有を両立する案は？",
-            "Post the news online and print copies for those who need them.", ["Send only a link by email.", "Print two copies for each member.", "Stop sharing news with the group."],
+            "Post the news online and print copies for those who need them.", ["Send the news by email and stop printing any copies.", "Print two copies for each member and close the website.", "Share the news only with members who have internet."],
             "for those who need them は「必要とする人に」。紙の配布を必要な人に絞れば、情報を届けながら印刷を減らせる。", skill: "discuss-tradeoff"));
 
         yield return ("integrated.g11.inquiry-evidence", Q(4, "文化祭の来場者に任意のアンケートを行い、回答者100人のうち82人が満足と答えた。結果として言えるのは？",
-            "回答者の82％が満足と答えた", ["全来場者の82％が満足した", "回答しなかった人は全員不満だった", "翌年も82％が満足する"],
+            "回答者の82％が満足と答えた", ["来場者の82％が満足と答えた", "来場者の18％が不満と答えた", "翌年の来場者も82％が満足する"],
             "82％の分母は回答した100人。回答しなかった人や翌年の来場者の意見までは、この結果から分からない。", skill: "limit-conclusion"));
         yield return ("integrated.g11.inquiry-evidence", Q(4, "ある教室で1日だけ、窓側の席の方が廊下側より午後の照度が高かった。報告書にそのまま書ける結論は？",
-            "測定した日の午後は、この教室の窓側が明るかった", ["全教室で窓側は一日中明るい", "季節が変わっても照度差は一定だ", "窓側の生徒は必ず成績が高い"],
+            "測定した日の午後は、この教室の窓側が明るかった", ["窓側の席は、季節が変わっても廊下側より明るい", "この教室の窓側は、午前中も廊下側より明るい", "窓側の席の生徒は、廊下側の生徒より成績が高い"],
             "記録は一つの教室の限られた時間のもの。対象の場所と日時を添えれば観察の範囲を正確に示せる。", skill: "limit-conclusion"));
         yield return ("integrated.g11.inquiry-evidence", Q(4, "自習会を始めた月に平均点が上がったが、前月とは試験問題も受験者も異なる。自習会の効果について適切な判断は？",
-            "平均点は上がったが、自習会の効果の大きさは特定できない", ["上昇分は全て自習会の効果だ", "自習会には全く効果がない", "全ての参加者の得点が上がった"],
+            "平均点は上がったが、自習会の効果の大きさは特定できない", ["平均点が上がった分は、自習会の効果だと判断できる", "受験者が異なるので、自習会に効果はなかったと判断できる", "平均点が上がったので、参加者の得点はそれぞれ上がった"],
             "問題の難しさや受験者の違いでも平均点は変わる。効果を見積もるには、条件をそろえた比較が必要。", skill: "limit-conclusion"));
 
         // 高校3年
@@ -266,7 +266,7 @@ internal static partial class CurriculumPolicy
             "Aが3点小さい", ["Bが6点小さい", "Aが10点小さい", "Bが7点小さい"],
             "Aは2×10＋12＝32点、Bは3×10＋5＝35点。件数を単純に足すと、見逃しの重みを反映できない。", skill: "evaluation-metric"));
         yield return ("technology.g12.information-applications", Q(4, "動画配信の改善目標は「再生開始まで5秒を超えた利用の割合を下げる」。利用件数の違う2か月を比べる指標は？",
-            "5秒を超えた件数を全利用件数で割った値", ["全利用者の待ち時間の合計", "5秒以上の件数だけ", "最も短かった待ち時間"],
+            "5秒を超えた件数を全利用件数で割った値", ["5秒を超えた件数を二か月で合計した値", "待ち時間の合計を日数で割った値", "最も長い待ち時間から最も短い待ち時間を引いた値"],
             "目標は割合なので全利用件数を分母にする。「超えた」に5秒ちょうどは含まれない。", skill: "evaluation-metric"));
         yield return ("technology.g12.information-applications", Q(4, "故障検知装置を評価する。正常な機器が全体の99％を占める。故障の見逃しを減らすことを最優先するなら、どの値を低くすべき？",
             "実際の故障のうち正常と判定した割合", ["全機器のうち正常だった割合", "警報のうち誤警報だった割合", "正常な機器を正しく判定した割合"],
@@ -283,23 +283,23 @@ internal static partial class CurriculumPolicy
             "180MBをビットにそろえると1440メガビット。1秒に24メガビット送れるので1440÷24＝60秒。", skill: "resource-limit"));
 
         yield return ("japanese.g12.expression-criticism-proposal", Q(5, "相手「案に反対ではないけれど、準備を一人で担うのは難しい」。相手の懸念を確かめて分担の相談につなげる返答は？",
-            "一人に負担が集中する点が心配なのですね。作業を分けてみませんか。", ["反対なのですね。提案を取り下げます。", "賛成なら準備は全部お願いします。", "当日の日程だけ決めましょう。"],
+            "一人に負担が集中する点が心配なのですね。作業を分けてみませんか。", ["案そのものに反対なのですね。今回は提案を取り下げます。", "案には賛成なのですね。それでは準備をお願いします。", "準備の話は後にして、先に当日の日程を決めませんか。"],
             "懸念は案そのものより準備の負担にある。相手の言葉を確かめ、作業を分ける提案につなげている。", skill: "dialogue-revision"));
         yield return ("japanese.g12.expression-criticism-proposal", Q(5, "委員「参加者から、掲示が見えにくいと言われた」。直す前に、どこが問題かを決めつけずに聞き出す返答は？",
-            "どの場所で、どの部分が見えにくかったのでしょうか。", ["字が小さいのが原因ですね。", "全員が不満なのですね。", "掲示をやめれば解決しますね。"],
+            "どの場所で、どの部分が見えにくかったのでしょうか。", ["字が小さいのが原因ですね。大きく書き直します。", "参加者の方は不満なのですね。おわびを掲示します。", "掲示をやめて、放送で知らせれば解決しますね。"],
             "見えにくさには位置、文字の大きさ、光の反射など複数の原因が考えられる。具体的な場面を尋ねると、原因を絞り込める。", skill: "dialogue-revision"));
         yield return ("japanese.g12.expression-criticism-proposal", Q(5, "甲「練習日を増やしたい」。乙「今の勉強時間は減らせない」。両者の希望を残したまま、次の検討につなげる発言は？",
-            "練習の合計時間は変えず、短い練習に分けて日数を増やす案はどうですか。", ["勉強時間を削ることにしましょう。", "練習日を減らせばよいですね。", "意見が違うので相談は終わりにしましょう。"],
+            "練習の合計時間は変えず、短い練習に分けて日数を増やす案はどうですか。", ["勉強時間を少し削って、その分を練習日に回すのはどうですか。", "練習日は今のまま変えず、一日の練習を長くするのはどうですか。", "意見が違うので、多数決で練習日を決めるのはどうですか。"],
             "甲が求めるのは日数、乙が守りたいのは勉強時間。日数と合計時間を分けて考えると、両立する案を検討できる。", skill: "dialogue-revision"));
 
         yield return ("english.g12.communication-3", Q(4, "A town says its new signs help first-time visitors find the museum faster.　この主張を検討するのに最も適した資料は？",
-            "Travel times for new visitors on the same route before and after the signs went up.", ["The cost of printing the signs.", "The number of museum employees.", "Opinions from guides who already know the way."],
+            "Travel times for new visitors on the same route before and after the signs went up.", ["Opinions from museum guides who know the route well about the new signs.", "The total cost of printing the signs and putting them up in the town.", "The number of visitors to the museum in the year after the signs went up."],
             "first-time visitors と faster が手がかり。初めて来る人が同じ経路で要した時間を設置前後で比べると、主張に直接対応する。", skill: "weigh-evidence"));
         yield return ("english.g12.communication-3", Q(4, "A store claims its new packaging keeps fruit fresh longer.　包装の違いに注目して検証する資料は？",
-            "Days until spoilage for equally ripe fruit stored at the same temperature in each package.", ["The price of fruit in several cities.", "Photos of the new package on opening day.", "The number of packages sold last year."],
+            "Days until spoilage for equally ripe fruit stored at the same temperature in each package.", ["The price of the fruit in several cities before and after the new package.", "Photos of fruit in the new package taken on the day the store opened it.", "Days until spoilage for different kinds of fruit stored in different rooms."],
             "longer を確かめるには傷むまでの日数を比べる。equally ripe と the same temperature は熟し具合と保存温度をそろえる条件。", skill: "weigh-evidence"));
         yield return ("english.g12.communication-3", Q(4, "A team argues that its translation tool makes fewer errors than the previous version.　新旧の性能を公平に比べられる資料は？",
-            "Error counts for both versions on the same texts under one scoring rule.", ["The length of the new user manual.", "Ratings of the new version alone.", "The total number of languages available."],
+            "Error counts for both versions on the same texts under one scoring rule.", ["Error counts for the new version on texts chosen by the team.", "The number of languages that each version can translate.", "Ratings of the new version by people who have never used the old one."],
             "fewer errors は誤りの数の比較。原文と採点基準の両方をそろえれば、新旧で課題の難しさや評価方法が変わらない。", skill: "weigh-evidence"));
 
         yield return ("integrated.g12.inquiry-practice", Q(4, "学習会は参加者45人全員が座れ、駅から徒歩10分以内であることが条件。条件に合う中で最も安い会場は？",

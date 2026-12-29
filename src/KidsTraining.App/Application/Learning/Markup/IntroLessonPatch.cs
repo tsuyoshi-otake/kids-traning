@@ -9,7 +9,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, "q.sessionRole=role;",
             "q.sessionRole=role;this.offerIntroLesson(p,s,q);", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "  curriculumCatalog(){",
-            IntroLessonScript + IntroLessonExamples + "\n  curriculumCatalog(){", StringComparison.Ordinal);
+            IntroLessonScript + IntroLessonExamples + IntroLessonPrimaryExamples + "\n  curriculumCatalog(){", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "isQuiz:sc==='quiz',",
             "isQuiz:sc==='quiz'&&!this.introLessonOpen(),introLesson:this.introLessonView(),", StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "  <sc-if value=\"{{ isQuiz }}\" hint-placeholder-val=\"{{ false }}\">",
@@ -32,10 +32,49 @@ internal static partial class LearningMarkupPatcher
     private const string IntroLessonScript = """
 
   offerIntroLesson(p,s,q){
-    const stat=p.unitStats?.[q.unitId];
-    if(s.unitPractice||!stat||stat.attempts||stat.retentionStartedAt||stat.masteredAt||!['mixed','target'].includes(q.sessionRole))return;
+    // The way to solve comes before the first question of a unit, before a kind of
+    // question that is new, and again after that kind was missed twice in a row.
+    const stat=p.unitStats?.[q.unitId],unit=this.curriculumUnit(q.unitId);
+    if(s.unitPractice||!unit||!stat||stat.retentionStartedAt||stat.masteredAt||!['mixed','target','review'].includes(q.sessionRole))return;
+    const review=q.sessionRole==='review',opening=!stat.attempts&&!review,state=this.lessonRecord(stat)[this.lessonCode(q)];
+    const wanted=state===2||state===undefined&&!review;
+    // Leave room to practise: two questions in a row never both start with an example.
+    if(!opening&&(!wanted||this._introOffered?.has(s.questions.at(-1))))return;
+    // Later in a unit, an example of another kind would only be a detour.
+    const fits=!!this.introLessonExample(unit,q).kind;
+    if(!opening&&!fits)return;
+    if(fits)this.recordLesson(stat,q,true);
+    if(!this._introOffered)this._introOffered=new WeakSet();
+    this._introOffered.add(q);
     this.markIntroLesson(q);
   }
+  lessonRecord(stat){
+    // Per kind of question: 0 after a success or an example, 1 after one miss, and 2
+    // when an example is due. A kind that is absent was not met yet. No unit has more
+    // than 25 kinds. Imported progress is read defensively.
+    if(!stat?.lessons||typeof stat.lessons!=='object')return {};
+    return Object.fromEntries(Object.entries(stat.lessons)
+      .filter(([code,miss])=>/^[a-z0-9]{2,16}$/.test(code)&&[0,1,2].includes(miss)).slice(-32));
+  }
+  recordLesson(stat,q,clear){
+    const lessons=this.lessonRecord(stat),code=this.lessonCode(q);
+    lessons[code]=clear?0:lessons[code]===0?1:2;
+    stat.lessons=lessons;
+  }
+  lessonKind(q){
+    // One way to solve covers every letter, word, key or fact of a set.
+    const skill=this.practiceSkill(q);
+    if(q.skill)return skill;
+    if(q.topic==='moji'&&q.subtype!=='kotoba')return q.subtype;
+    if(q.topic==='kokugo')return 'kanji-'+q.subtype;
+    if(q.topic==='keyboard')return 'key';
+    if(q.multiplicationFactKey&&q.memoryAssessment)return 'table';
+    if(q.isOrder)return 'ordinal';
+    if(q.grade===1&&q.figureKind&&!q.subtype&&q.figureKind!=='join')
+      return ['sphere','cylinder','box'].includes(q.figureKind)?'solid':'plane';
+    return skill;
+  }
+  lessonCode(q){return this.questionFingerprint(q.topic+'|'+this.lessonKind(q));}
   markIntroLesson(q,practice){
     // A worked example counts as help in unit practice. Audio alone does not.
     if(practice)practice.example=q;
@@ -48,7 +87,9 @@ internal static partial class LearningMarkupPatcher
     const s=this.state.session;
     if(this.state.screen!=='quiz'||!s)return null;
     const q=this.cur();
-    return q?.unitId&&(s.unitPractice||q.sessionRole==='target'||q.sessionRole==='mixed')?q:null;
+    // A review has no example button. It only shows the one offered before the question.
+    return q?.unitId&&(s.unitPractice||q.sessionRole==='target'||q.sessionRole==='mixed'||
+      q.sessionRole==='review'&&this._introQuestions?.has(q))?q:null;
   }
   introLessonOpen(){
     const q=this.introLessonQuestion();
@@ -60,6 +101,7 @@ internal static partial class LearningMarkupPatcher
     this.stopLessonVoice();
     if(show)this.markIntroLesson(q,this.state.session?.unitPractice);else this._introQuestions?.delete(q);
     this.setState({lessonVoiceStatus:''});
+    globalThis.window?.scrollTo?.(0,0);
   }
   stopLessonVoice(){
     const playback=this._lessonVoice;
@@ -100,7 +142,7 @@ internal static partial class LearningMarkupPatcher
     if(!this.introLessonOpen())return {open:false,available:true,onReview:()=>this.setIntroLesson(q,true)};
     const sample=this.introLessonExample(unit,q),status=this.state.lessonVoiceStatus;
     const render=text=>this.gradeText(unit.grade,text);
-    const flow=sample.flow.split('|').map((part,i)=>({text:render(part),arrow:i>0}));
+    const flow=sample.flow?sample.flow.split('|').map((part,i)=>({text:render(part),arrow:i>0})):[];
     const reader=unit.grade<=3&&!this.state.muted?{role:'button',tabIndex:0,
       title:status==='playing'?'とめる':'れいを きく',onClick:()=>{
         if(q!==this.introLessonQuestion()||!this.introLessonOpen())return;
@@ -111,7 +153,7 @@ internal static partial class LearningMarkupPatcher
       open:true,available:false,title:render(unit.label),
       prompt:render(sample.prompt),reader,why:render(sample.why),
       result:render(sample.result),flow:flow,diagram:sample.diagram||null,
-      hasDiagram:!!sample.diagram,onStart:()=>this.setIntroLesson(q,false),
+      hasDiagram:!!sample.diagram,hasFlow:flow.length>0,hasBoard:!!sample.diagram||flow.length>0,onStart:()=>this.setIntroLesson(q,false),
       canListen:!this.state.muted,
       audioLabel:status==='playing'?'🔊 はじめから きく':
         unit.grade<=3&&typeof window!=='undefined'&&window.__kidsTrainingHost?.aiSpeech?'🔊 AIの こえで きく':'🔊 きいてみる',
@@ -132,15 +174,15 @@ internal static partial class LearningMarkupPatcher
       <div class="kt-lesson-body">
         <div class="kt-lesson-topic">{{ introLesson.title }}</div>
         <h2><span data-read-prompt role="{{ introLesson.reader.role }}" tabindex="{{ introLesson.reader.tabIndex }}" title="{{ introLesson.reader.title }}" onclick="{{ introLesson.reader.onClick }}">{{ introLesson.prompt }}</span></h2>
-        <div class="kt-lesson-board">
+        <sc-if value="{{ introLesson.hasBoard }}" hint-placeholder-val="{{ true }}"><div class="kt-lesson-board">
           <sc-if value="{{ introLesson.hasDiagram }}" hint-placeholder-val="{{ false }}"><div class="kt-lesson-art">{{ introLesson.diagram }}</div></sc-if>
-          <div class="kt-lesson-flow">
+          <sc-if value="{{ introLesson.hasFlow }}" hint-placeholder-val="{{ true }}"><div class="kt-lesson-flow">
             <sc-for list="{{ introLesson.flow }}" as="step" hint-placeholder-count="2">
               <sc-if value="{{ step.arrow }}" hint-placeholder-val="{{ false }}"><span aria-hidden="true">→</span></sc-if>
               <strong>{{ step.text }}</strong>
             </sc-for>
-          </div>
-        </div>
+          </div></sc-if>
+        </div></sc-if>
         <div class="kt-lesson-step"><span>1</span><div>{{ introLesson.why }}</div></div>
         <div class="kt-lesson-step kt-lesson-result"><span>2</span><div>{{ introLesson.result }}</div></div>
       </div>
@@ -167,9 +209,19 @@ internal static partial class LearningMarkupPatcher
   .kt-lesson-board {background:#edf6ff;border-radius:20px;padding:18px;gap:18px;}
   .kt-lesson-art {width:min(208px,100%);}
   .kt-lesson-art:has(.kt-data-figure) {width:100%;}
+  /* A row of eight cells has to fit, or its label for the right end sits on the seventh. */
+  .kt-lesson-art:has(.kt-row-ends) {width:min(250px,100%);}
   .kt-lesson-art .kt-data-figure {margin:0 auto;}
   .kt-lesson-art .kt-data-figure svg {max-height:260px;width:100%;}
   .kt-lesson-art svg {display:block;width:auto;height:auto;max-width:100%;max-height:160px;margin:auto;}
+  /* The abacus is drawn for a whole question. Here it is a picture beside
+     the steps, so it is scaled down and its beads keep their own look. */
+  .kt-lesson-art:has(.kt-soroban) {width:min(620px,100%);}
+  .kt-lesson-art .kt-soroban {zoom:.6;display:flex;flex-direction:column;width:auto;margin:0;padding:14px;gap:10px;font-size:26px;text-align:center;}
+  .kt-lesson-art .kt-soroban-help {margin:0;}
+  .kt-lesson-art .kt-soroban-board {margin:0 auto;}
+  .kt-lesson-art .kt-soroban-place {font-size:23px;}
+  .kt-lesson .kt-soroban-bead {min-height:0;height:44px;padding:3px 0;border:0;border-radius:0;background:transparent;font-size:18px;}
   .kt-lesson-flow {font-size:1.08em;line-height:1.5;color:#235886;}
   .kt-lesson-flow strong {max-width:100%;background:#fff;padding:6px 14px;border-radius:14px;border-bottom:3px solid #add5ff;white-space:pre-line;}
   .kt-lesson-step {display:flex;gap:14px;align-items:baseline;margin:16px 0 0;}
@@ -187,6 +239,9 @@ internal static partial class LearningMarkupPatcher
     .kt-lesson-board:has(.kt-lesson-art) {
       display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);justify-items:center;
     }
+    .kt-lesson-board:has(.kt-lesson-art):not(:has(.kt-lesson-flow)) {grid-template-columns:minmax(0,1fr);}
+    .kt-lesson-art .kt-soroban {flex-direction:row;align-items:center;gap:28px;text-align:left;}
+    .kt-lesson-art .kt-soroban-board {flex:0 0 360px;}
     .kt-lesson-art .kt-data-figure svg {max-height:24vh;}
   }
   @media(max-width:620px),(max-height:670px){

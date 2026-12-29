@@ -6,36 +6,19 @@ internal static partial class LearningMarkupPatcher
   tutorPractice(q,excluded=[]){
     const lesson=this.tutorPracticePlan(q);
     if(!lesson)return null;
-    const unit=this.curriculumUnit(q.unitId);
-    if(!unit||unit.grade!==q.grade||unit.topicId!==q.topic)return null;
+    if(!this.siblingUnit(q))return null;
     if(q.isClock){
       const check=this.tutorClockCheck(q,excluded.length+1);
       return check?{lesson,check}:null;
     }
     const key=text=>String(text).normalize('NFKC').replace(/\s+/g,'');
     const used=new Set([q.prompt,...excluded].map(key)),skill=this.practiceSkill(q);
-    // Generate a sibling without allocating a session question, recording a
-    // fingerprint or normalizing the learner's live progress in place.
-    const profile=this.ensureLearningProfile({grade:q.grade,mastery:{}});
-    const learner=this.state.profiles?.[this.state.profileIdx];
-    for(const [id,stat] of Object.entries(learner?.unitStats||{})){
-      if(profile.unitStats[id]&&(stat.masteredAt||stat.retentionStartedAt)){
-        profile.unitStats[id].masteredAt=stat.masteredAt||stat.retentionStartedAt;
-      }
-    }
-    const focus=this.practiceCode(q),bank=unit.generatorKey==='curriculum-bank'
-      ?this.shuffle(this.curriculumBankPool(unit,q.difficulty)):null;
-    for(let i=0;i<(bank?bank.length:24);i++){
-      const other=this.genFor(q.unitId,profile,q.difficulty,bank?.[i],focus);
-      if(other.grade!==q.grade||other.unitId!==q.unitId||other.difficulty!==q.difficulty||
-        other.mode!==q.mode||this.practiceSkill(other)!==skill||used.has(key(other.prompt))||
-        key(other.answer)===key(q.answer))continue;
-      const check=this.tutorPracticePlan(other);
-      if(check)return {lesson,check};
-    }
+    let check=null;
+    this.siblingQuestion(q,other=>other.mode===q.mode&&this.practiceSkill(other)===skill&&!used.has(key(other.prompt))&&
+      (check=this.tutorPracticePlan(other)));
     // A sparse bank can still teach the original. Without a fresh problem
     // the session finishes in review, never as an independent success.
-    return {lesson,check:null};
+    return {lesson,check};
   }
   tutorPracticePlan(q){
     if(!q?.prompt||!q.unitId||q.answer==null||q.diagram||q.figure||q.display||q.readingTarget||

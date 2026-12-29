@@ -30,7 +30,7 @@ internal sealed class ParentControlServer : IDisposable, IAsyncDisposable
     private readonly Func<LearningSessionSettings> getLearningSettings;
     private readonly Func<int?, int?, int?, bool?, CancellationToken, Task<LearningSessionSettingsUpdateResult>> changeLearningSettings;
     private readonly Func<string?, string?, CancellationToken, Task<LearningResetResult>> requestLearningReset;
-    private readonly Func<string?, CancellationToken, Task<ParentLearningExportResult>> exportLearningData;
+    private readonly Func<string?, bool, CancellationToken, Task<ParentLearningExportResult>> exportLearningData;
     private readonly object lifecycleGate = new();
     private readonly object clientTasksGate = new();
     private readonly CancellationTokenSource stop = new();
@@ -50,7 +50,7 @@ internal sealed class ParentControlServer : IDisposable, IAsyncDisposable
         Func<LearningSessionSettings> getLearningSettings,
         Func<int?, int?, int?, bool?, CancellationToken, Task<LearningSessionSettingsUpdateResult>> changeLearningSettings,
         Func<string?, string?, CancellationToken, Task<LearningResetResult>> requestLearningReset,
-        Func<string?, CancellationToken, Task<ParentLearningExportResult>>? exportLearningData = null)
+        Func<string?, bool, CancellationToken, Task<ParentLearningExportResult>>? exportLearningData = null)
     {
         ArgumentNullException.ThrowIfNull(startTraining);
         ArgumentNullException.ThrowIfNull(returnToComputer);
@@ -60,7 +60,7 @@ internal sealed class ParentControlServer : IDisposable, IAsyncDisposable
         ArgumentNullException.ThrowIfNull(getLearningSettings);
         ArgumentNullException.ThrowIfNull(changeLearningSettings);
         ArgumentNullException.ThrowIfNull(requestLearningReset);
-        this.exportLearningData = exportLearningData ?? ((string? _, CancellationToken _) => Task.FromResult(ParentLearningExportResult.Failed("Learning history JSON export is unavailable.")));
+        this.exportLearningData = exportLearningData ?? ((string? _, bool _, CancellationToken _) => Task.FromResult(ParentLearningExportResult.Failed("Learning history JSON export is unavailable.")));
 
         this.startTraining = startTraining;
         this.returnToComputer = returnToComputer;
@@ -597,7 +597,7 @@ internal sealed class ParentControlServer : IDisposable, IAsyncDisposable
 
                 var exportResult = await InvokeApiActionAsync(
                     stream,
-                    token => exportLearningData(exportPayload?.CurrentPassword, token),
+                    token => exportLearningData(exportPayload?.CurrentPassword, exportPayload?.RecentOnly == true, token),
                     "JSONエクスポートに失敗しました。",
                     cancellationToken,
                     shutdownToken).ConfigureAwait(false);
@@ -824,7 +824,7 @@ internal sealed class ParentControlServer : IDisposable, IAsyncDisposable
 
     private sealed record LearningResetRequest(string? CurrentPassword, string? Mode);
 
-    private sealed record LearningExportRequest(string? CurrentPassword);
+    private sealed record LearningExportRequest(string? CurrentPassword, bool RecentOnly = false);
 
     private sealed record ApiResult(
         bool Ok,

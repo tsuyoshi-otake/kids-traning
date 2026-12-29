@@ -116,6 +116,7 @@ internal static partial class LearningMarkupPatcher
     switch(q.topic){
       case 'kazu':
         if(q.isOrder)return ['はしから ゆびで 1つずつ かぞえよう。どちらの はしからかな？','はじめの 1つを きめてから、じゅんに かぞえよう。'];
+        if(q.subtype==='left-right')return ['もんだいの「ひだり」「みぎ」を ゆびで さそう。','えに むかって、ひだりは ←、みぎは → の ほうだよ。'];
         if(q.isCount)return ['ゆびで さわりながら、1つずつ かぞえよう。','かぞえた ものに しるしを つけると、まちがえにくいよ。'];
         if(/number-line/.test(skill))return ['小さい めもり 1つは いくつかな？','すうじの ある めもりから、じゅんに かぞえよう。'];
         if(/sequence/.test(skill))return ['となりの かずと くらべよう。いくつずつ かわるかな？','おなじ かわりかたで、つぎへ すすもう。'];

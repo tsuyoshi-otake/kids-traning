@@ -204,6 +204,27 @@ internal static partial class LearningMarkupPatcher
         label(180,rows*38+24,'1dL × '+cups+(worked?' ＝ '+q.answer:''),ink);
         return draw(rows*38+34,'1dLの ますが '+cups+'こ。'+(worked?'あわせて '+q.answer:''));
       }
+      case 'left-right':{
+        const {things,from}=v,target=this.leftRightTarget(v),names=things.map(id=>this.leftRightNames()[id]);
+        const {stamp}=this.readingArt(),center=i=>36+72*i,top=worked?66:0;
+        if(worked){
+          // Both ends are named, so one answered question shows both words.
+          label(42,24,'ひだり',blue,20);
+          label(326,24,'みぎ',teal,20);
+          put('path',{d:'M170 17H84m9 -8l-9 8 9 8',fill:'none',stroke:blue,strokeWidth:4});
+          put('path',{d:'M190 17H292m-9 -8l9 8 -9 8',fill:'none',stroke:teal,strokeWidth:4});
+          if(from>=0){
+            const a=center(from),b=center(target),d=Math.sign(b-a);
+            put('path',{d:'M'+a+' 60q'+(b-a)/2+' -26 '+(b-a)+' 0m'+-10*d+' -9l'+10*d+' 9 '+-13*d+' 2',fill:'none',stroke:orange,strokeWidth:3});
+          }
+          box(center(target)-34,top,68,92,'#fff2c9',orange,10);
+        }
+        things.forEach((id,i)=>{
+          put('g',null,stamp(id,center(i),top+34,58));
+          label(center(i),top+84,names[i],ink,18);
+        });
+        return draw(top+94,'ひだりから じゅんに '+names.join('、')+'。'+(worked?'こたえは '+q.answer+'。':''));
+      }
       case 'number-line':case 'number-line-big':{
         const {start,step}=v,values=[start,start+step,worked?q.answer:'□',start+step*3];
         line(6,50,353,50);

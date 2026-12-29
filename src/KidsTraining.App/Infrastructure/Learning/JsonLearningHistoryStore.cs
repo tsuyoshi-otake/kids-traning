@@ -16,12 +16,14 @@ internal sealed class JsonLearningHistoryStore
         new(StringComparer.OrdinalIgnoreCase) { "parentPin", "parentPassword", "password" };
     private readonly object gate;
     private readonly string storagePath;
+    private readonly LearningAnswerLog answerLog;
 
     public JsonLearningHistoryStore(string? storagePath = null)
     {
         this.storagePath = Path.GetFullPath(string.IsNullOrWhiteSpace(storagePath)
             ? AppPaths.LearningHistoryPath
             : storagePath);
+        answerLog = new LearningAnswerLog(Path.ChangeExtension(this.storagePath, null) + "-log");
         gate = StorageGates[(uint)StringComparer.OrdinalIgnoreCase.GetHashCode(this.storagePath) % (uint)StorageGates.Length];
     }
 
@@ -53,6 +55,52 @@ internal sealed class JsonLearningHistoryStore
             }
 
             return EmptySnapshot();
+        }
+    }
+
+    /// <summary>The latest snapshot with the answers that have already left its recent window put back in front.</summary>
+    public string ReadExport()
+    {
+        lock (gate)
+        {
+            using var snapshot = JsonDocument.Parse(ReadSnapshot());
+            using var buffer = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(buffer))
+            {
+                // Raw values keep Japanese text as it is; the default encoder would escape it.
+                writer.WriteStartObject();
+                foreach (var property in snapshot.RootElement.EnumerateObject().Where(property => property.Name != "history"))
+                {
+                    writer.WritePropertyName(property.Name);
+                    writer.WriteRawValue(property.Value.GetRawText(), skipInputValidation: true);
+                }
+
+                writer.WriteStartArray("history");
+                var written = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var (id, answer) in answerLog.Read())
+                {
+                    if (HasSafeProperties(answer) && written.Add(id))
+                    {
+                        writer.WriteRawValue(answer.GetRawText(), skipInputValidation: true);
+                    }
+                }
+
+                if (snapshot.RootElement.TryGetProperty("history", out var recent))
+                {
+                    foreach (var answer in recent.EnumerateArray())
+                    {
+                        if (LearningAnswerLog.IdOf(answer) is not { } id || written.Add(id))
+                        {
+                            writer.WriteRawValue(answer.GetRawText(), skipInputValidation: true);
+                        }
+                    }
+                }
+
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+            }
+
+            return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
         }
     }
 
@@ -98,6 +146,26 @@ internal sealed class JsonLearningHistoryStore
                     UpdateLogger.Error("Could not remove a temporary learning-history snapshot", exception);
                 }
             }
+
+            LogAnswers(payload);
+        }
+    }
+
+    // The snapshot is already committed and still holds these answers, so a failure here only
+    // delays them: the next save appends everything after the last logged answer.
+    private void LogAnswers(string payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload);
+            if (document.RootElement.TryGetProperty("history", out var history))
+            {
+                answerLog.Append(history);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            UpdateLogger.Error("Could not append to the long-term answer log", exception);
         }
     }
 
@@ -111,6 +179,8 @@ internal sealed class JsonLearningHistoryStore
                 {
                     File.Delete(storagePath);
                 }
+
+                answerLog.Clear();
             }
             catch (Exception exception)
             {

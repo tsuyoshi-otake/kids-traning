@@ -95,6 +95,32 @@ internal static partial class LearningMarkupPatcher
     if(!p?._practiceFocus)return [];
     return eligible.filter(item=>this.practiceCode(question(item))===p._practiceFocus);
   }
+  siblingUnit(q){
+    const unit=this.curriculumUnit(q.unitId);
+    return unit&&unit.grade===q.grade&&unit.topicId===q.topic?unit:null;
+  }
+  siblingQuestion(q,accept,focus=this.practiceCode(q),tries=24){
+    // Another question of the same unit and level with a different answer. It is
+    // generated without allocating a session question, recording a fingerprint
+    // or normalizing the learner's live progress in place.
+    const unit=this.siblingUnit(q);
+    if(!unit)return null;
+    const key=text=>String(text).normalize('NFKC').replace(/\s+/g,'');
+    const profile=this.ensureLearningProfile({grade:q.grade,mastery:{}});
+    const learner=this.state.profiles?.[this.state.profileIdx];
+    for(const [id,stat] of Object.entries(learner?.unitStats||{})){
+      if(profile.unitStats[id]&&(stat.masteredAt||stat.retentionStartedAt)){
+        profile.unitStats[id].masteredAt=stat.masteredAt||stat.retentionStartedAt;
+      }
+    }
+    const bank=unit.generatorKey==='curriculum-bank'?this.shuffle(this.curriculumBankPool(unit,q.difficulty)):null;
+    for(let i=0;i<(bank?bank.length:tries);i++){
+      const other=this.genFor(q.unitId,profile,q.difficulty,bank?.[i],focus);
+      if(other.grade===q.grade&&other.unitId===q.unitId&&other.difficulty===q.difficulty&&
+        key(other.answer)!==key(q.answer)&&accept(other))return other;
+    }
+    return null;
+  }
   practiceVariant(p,builders){
     // During one targeted search, sample each available problem type
     // before reusing one. Keep the same overall 24-candidate limit.

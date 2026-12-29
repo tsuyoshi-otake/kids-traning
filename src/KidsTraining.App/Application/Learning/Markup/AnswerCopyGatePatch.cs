@@ -11,9 +11,9 @@ namespace KidsTraining.App.Application.Learning.Markup;
 ///
 /// The gate is derived from <c>lastResult</c> (a miss that is not yet <c>copied</c>), so a session
 /// restored from its checkpoint on the feedback screen still asks for the answer. Keystrokes in
-/// progress live in <c>answerCopy</c>, keyed by the question token, so they never leak into the
-/// next question. A question with no fitting entry method keeps つぎへ, so every feedback screen
-/// can be left.
+/// progress live in <c>answerCopy</c>, keyed by the question token and cleared by <c>freshQ</c>,
+/// because every session starts again at the same token (issue #163). A question with no fitting
+/// entry method keeps つぎへ, so every feedback screen can be left.
 /// </summary>
 internal static partial class LearningMarkupPatcher
 {

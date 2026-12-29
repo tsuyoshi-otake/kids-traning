@@ -518,6 +518,19 @@ internal static partial class LearningMarkupPatcher
   .kt-shape-visual {
     margin: 4px auto 10px;
   }
+  /* An ordinal question names one end of the row, so both ends carry their name. */
+  .kt-measure-row[data-viz-kind="order"], .kt-row-ends { position: relative; padding-top: 28px; }
+  .kt-measure-row[data-viz-kind="order"]::before, .kt-measure-row[data-viz-kind="order"]::after,
+  .kt-row-ends::before, .kt-row-ends::after {
+    position: absolute;
+    top: 0;
+    color: #203e5b;
+    font-size: 17px;
+    font-weight: 900;
+    line-height: 24px;
+  }
+  .kt-measure-row[data-viz-kind="order"]::before, .kt-row-ends::before { content: 'ひだり'; left: 0; }
+  .kt-measure-row[data-viz-kind="order"]::after, .kt-row-ends::after { content: 'みぎ'; right: 0; }
   .kt-shape-visual:has(svg) > div {
     width: min(310px, 78vw, 38vh);
   }

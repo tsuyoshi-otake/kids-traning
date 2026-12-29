@@ -47,6 +47,10 @@ internal static partial class LearningMarkupPatcher
           draw('path',{d:'M'+(cx-9)+' '+y+'l6 6 13 -14',fill:'none',stroke:teal,strokeWidth:5,strokeLinecap:'round'});
         }
       }
+      if(order){
+        label(48,64,'ひだり',ink);
+        label(400,64,'みぎ',ink);
+      }
       const finished=index===limit,back='1つ もどす';
       if(money){
         // Leave the current addition to the learner, including the last one.

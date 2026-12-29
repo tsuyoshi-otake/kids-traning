@@ -91,6 +91,8 @@ import { auditExtendedReading } from './ExtendedReadingAudit.mjs';
 import { auditReadingSupport } from './ReadingSupportAudit.mjs';
 import { auditPracticeReview } from './PracticeReviewAudit.mjs';
 import { auditQuestionQuality } from './QuestionQualityAudit.mjs';
+import { auditChoiceCues } from './ChoiceCueAudit.mjs';
+import { auditLeftRight } from './LeftRightAudit.mjs';
 import { createFuriganaCorpusAudit } from './FuriganaCorpusAudit.mjs';
 
 const runtimePagePath = process.argv[2];
@@ -2693,6 +2695,43 @@ const ANSWER_COPY_CHECK = 'a missed learning question moves on only after the sh
   }
 }
 
+// Issue #163: every session starts at question 0 of attempt 1, so what was entered in an earlier
+// session carries the same token. The box must still start empty and take the right first key.
+const ANSWER_COPY_SESSION_CHECK = 'the answer box of a new session starts empty and takes the first correct key';
+{
+  const learner = new app.constructor(), priorSetTimeout = globalThis.setTimeout;
+  const box = () => learner.renderVals().answerCopy;
+  const missFirst = (q) => {
+    learner.goStart();
+    learner.state.session.questions[0] = q;
+    learner.exhaustQuestion('');
+  };
+  Object.assign(learner, { props: {}, sfx() {}, clearLearningCheckpoint() {}, stopEnglishSpeech() {} });
+  globalThis.setTimeout = () => 1;
+  try {
+    learner.state = { ...learner.state, profiles: [learner.ensureLearningProfile(profileFor(1))], profileIdx: 0, settings: { ...learner.defaultSettings(), schoolGrade: 1 } };
+    const base = { topic: 'kazu', unitId: 'math.g1.kazu', grade: 1, difficulty: 1, prompt: '?', choices: [] };
+    for (const [mode, first, second] of [['num', '72', '35'], ['type', 'mimi', 'neko']]) {
+      observe(ANSWER_COPY_SESSION_CHECK, 1);
+      missFirst({ ...base, mode, answer: first });
+      for (const key of first) learner.answerCopyInput(key);
+      if (!learner.state.lastResult.copied) violated(ANSWER_COPY_SESSION_CHECK, `${first} was not accepted in the first session`, JSON.stringify(learner.state.answerCopy));
+      missFirst({ ...base, mode, answer: second });
+      if (!learner.answerCopyPending() || box().box !== '＿'.repeat(second.length)) {
+        violated(ANSWER_COPY_SESSION_CHECK, `the ${mode} box of the next session starts with ${box().box}`, `${first} was entered in the session before`);
+      }
+      learner.answerCopyInput(second[0]);
+      if (box().missed || box().box !== second[0] + '＿'.repeat(second.length - 1)) {
+        violated(ANSWER_COPY_SESSION_CHECK, `the first correct key of ${second} was refused`, JSON.stringify(learner.state.answerCopy));
+      }
+    }
+  } catch (error) {
+    violated(ANSWER_COPY_SESSION_CHECK, 'the answer copy of a second session threw', String(error && error.stack));
+  } finally {
+    globalThis.setTimeout = priorSetTimeout;
+  }
+}
+
 // The drill persists progress through localStorage, which Node does not have. The stub is a
 // storage sink only; every rule about what is stored still comes from the generated app.
 const drillStorage = new Map();
@@ -3779,7 +3818,7 @@ for (const check of [
   auditEarlyMathApplications, auditEarlyReadingApplications, auditHighSchoolPresentation, auditFoundation, auditApplications,
   auditStudyPlanning, auditPrimaryPractice, auditQuizNavigation, auditAiHints, auditLearningEdge, auditTutorArithmetic, auditTutorPractice, auditTutorSession, auditTutorGuidance,
   auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach,
-  auditQuestionDiagrams
+  auditQuestionDiagrams, auditChoiceCues, auditLeftRight
 ]) {
   const instance = new app.constructor();
   instance.props = instance.props || {};

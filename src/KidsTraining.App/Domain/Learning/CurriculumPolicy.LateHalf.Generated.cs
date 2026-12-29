@@ -4,7 +4,7 @@ internal static partial class CurriculumPolicy
 {
     private const string GeneratedLateSkills = """
 math.g1.kazu
-1 ¦ type-number-sequence ¦ operation-5 ¦ operation-6 ¦ operation-7 ¦ operation-8
+1 ¦ type-number-sequence ¦ operation-1 ¦ operation-2 ¦ operation-3 ¦ operation-4 ¦ operation-5 ¦ operation-6 ¦ operation-7 ¦ operation-8
 2 ¦ parts
 3 ¦ type-number-sequence
 4 ¦ place-value

@@ -99,7 +99,7 @@ scoreForMistakes(misses){const n=Math.max(0,Math.min(3,Number(misses)||0));retur
 """;
 
     private static string BuildFractionalFreshQuestionScript() => """
-freshQ(){this.clearAutoAdvance();this._terminalQuestionToken='';this._answerBusy=false;return {hsStep:0,hsOnes:'',hsTens:'',hsCarry:false,hsBorrow:false,hsMistakes:0,hsHint:'',input:'',numMiss:0,numChoices:null,hsStepMiss:0,hsStepChoices:null,waStep:0,waMistakes:0,waStepMiss:0,waStepChoices:null,waHint:'',waError:'',typed:'',typeMiss:0,choiceMiss:0,firstReason:'',attemptNotice:'',learningTool:null,retryHint:'',usedAiHint:false,stallHelp:null};}
+freshQ(){this.clearAutoAdvance();this._terminalQuestionToken='';this._answerBusy=false;return {hsStep:0,hsOnes:'',hsTens:'',hsCarry:false,hsBorrow:false,hsMistakes:0,hsHint:'',input:'',numMiss:0,numChoices:null,hsStepMiss:0,hsStepChoices:null,waStep:0,waMistakes:0,waStepMiss:0,waStepChoices:null,waHint:'',waError:'',typed:'',typeMiss:0,choiceMiss:0,firstReason:'',attemptNotice:'',learningTool:null,retryHint:'',usedAiHint:false,stallHelp:null,answerCopy:null};}
 """;
 
     private static string BuildFractionalNumericCheckScript() => """
