@@ -67,6 +67,7 @@ internal static partial class LearningMarkupPatcher
     if(q.skill)return skill;
     if(q.topic==='moji'&&q.subtype!=='kotoba')return q.subtype;
     if(q.topic==='kokugo')return 'kanji-'+q.subtype;
+    if(q.subtype==='particle-blank')return 'particle';
     if(q.topic==='keyboard')return 'key';
     if(q.multiplicationFactKey&&q.memoryAssessment)return 'table';
     if(q.isOrder)return 'ordinal';

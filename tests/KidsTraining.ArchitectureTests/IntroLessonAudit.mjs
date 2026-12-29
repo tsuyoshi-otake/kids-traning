@@ -93,6 +93,13 @@ export function auditIntroLesson(runtime) {
     assert.equal(app.introLessonOpen(), false, unit.id + ' restored within a session');
   }
   assert.deepEqual([...grades].sort((a,b) => a-b), [1,2,3,4,5,6,7,8,9,10,11,12]);
+  // One example covers the three particles, so it never teaches another one than the question asks.
+  const bun = app.curriculumUnit('japanese.g1.bun');
+  for (const answer of ['は', 'を', 'へ']) {
+    const q = { topic: 'bun', subtype: 'particle-blank', answer, prompt: '' }, card = app.introLessonExample(bun, q);
+    assert.equal(app.lessonKind(q), 'particle');
+    assert.ok(card.flow.includes('→ ' + answer) && card.why.includes('「' + answer + '」'), answer);
+  }
   const square = app.introLessonExample(app.curriculumUnit('math.g2.shape'), { answer: '長方形' });
   assert.equal(square.diagram.children.filter(child => child.props['data-equal-side'] !== undefined).length, 4);
   const math = (grade, topic, prompt, details = {}) => {

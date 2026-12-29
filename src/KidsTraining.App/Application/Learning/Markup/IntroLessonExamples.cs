@@ -63,7 +63,7 @@ internal static partial class LearningMarkupPatcher
       case 'chart':return kind==='chart-extreme';
       case 'soroban':return kind==='type-soroban-read';
       case 'moji':return ['hiragana','katakana','type-kotoba'].includes(kind);
-      case 'bun':return /^(particle|sign)-/.test(kind);
+      case 'bun':return kind==='particle'||kind.startsWith('sign-');
       case 'kokugo':return kind==='kanji-reading';
       case 'goi':return kind===[null,'type-counter','なかま','じてん'][grade];
       case 'dokkai':return kind==='read-details';
@@ -196,9 +196,8 @@ internal static partial class LearningMarkupPatcher
           return card('くだものを 3つ ならべて かこう。','なし、|みかん、|ぶどう','ひとつずつの あいだに「、」を いれるよ。','「なし、みかん、ぶどう」と かくと よみやすいね。');
         if(q.punctuation?.kind==='stop')
           return card('ふたつの ぶんに わけよう。','あさです。|おきました。','ひとつの ぶんの おわりに「。」を うつよ。','「あさです。」で ひとやすみ。つぎの ぶんに すすもう。');
-        if(q.subtype==='particle-blank')return answer==='を'?
-          card('「ねこ」と「はしる」を つなごう。','ねこ が|はしる。','「はしる」のは だれかな。','「ねこ」の うしろに「が」を つけて、「ねこが はしる。」だよ。'):
-          card('「ほん」と「よむ」を つなごう。','ほん を|よむ。','「よむ」のは なにかな。','「ほん」の うしろに「を」を つけて、「ほんを よむ。」だよ。');
+        if(q.subtype==='particle-blank')
+          return card('うみ（　） いく。「え」と よむ もじを いれよう。','わ → は\nお → を\nえ → へ','ことばの うしろに つく「わ」「お」「え」は、「は」「を」「へ」と かくよ。','「え」と よむから「へ」。「うみへ いく。」だよ。');
         return card('ことばの きれめを みよう。','きょう、|そらが はれた。','「きょう」の あとで すこし やすむと、よみやすいね。','ぶんの おわりに「。」を つけるよ。');
       case 'kokugo':{
         const pair=[null,['山','やま','山に のぼる。'],['道','みち','道を わたる。'],['橋','はし','橋を わたる。'],
