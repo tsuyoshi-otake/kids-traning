@@ -49,7 +49,10 @@ pickKokugo(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'kokugo');c
   }else if(g>=4&&stage<=2)context=current.filter(x=>x.pre||x.post);
   const use=context.length?context:current.length?current:pool;
   const focused=this.practiceCandidates(p,use,x=>({topic:'kokugo',subtype:'reading',word:x.word||x.k}));
-  const items=focused.length?focused:use,it=items[this.rand(0,items.length-1)];
+  // The list is sorted by reading. Without an order of its own, 医 委 意 never form a group.
+  const items=focused.length?focused:this.memoryRows(this.topicStat(p,'kokugo'),this.shuffle(use),
+    x=>({topic:'kokugo',subtype:'reading',word:x.word||x.k}),{every:current});
+  const it=items[this.rand(0,items.length-1)];
   const meaning=it.pre||it.post?'いみ：'+it.mean:'';
   // Write the word the way it is actually written: 休 alone is not やすむ, 休む is.
   const W=x=>x.word||x.k;
@@ -81,19 +84,18 @@ pickKokugo(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'kokugo');c
     if(kind==='katakana')return 'ひらがな「'+pair[0]+'」と おなじ カタカナは？';
     return 'カタカナ「'+pair[1]+'」と おなじ ひらがなは？';
   };
-  let subtype,focused;
-  if(p._practiceFocus){
-    for(const kind of new Set(kinds)){
-      if(kind==='kotoba'){
-        if(this.practiceCode({topic:'moji',subtype:kind})===p._practiceFocus){subtype=kind;break;}
-        continue;
-      }
-      const rows=kind==='alphabet'?alphabet:kind==='romaji'?romaji:hira;
-      [focused]=this.practiceCandidates(p,rows,pair=>({topic:'moji',subtype:kind,prompt:promptFor(kind,pair)}));
-      if(focused){subtype=kind;break;}
-    }
+  const letters=kind=>(kind==='alphabet'?alphabet:kind==='romaji'?romaji:hira).map(pair=>({kind,pair}));
+  const asked=({kind,pair})=>({topic:'moji',subtype:kind,prompt:promptFor(kind,pair)});
+  const every=['hiragana','katakana','alphabet','romaji'].flatMap(letters);
+  // A letter that was missed on another level is still practised on this one.
+  let [letter]=this.practiceCandidates(p,every,asked);
+  const words=kinds.includes('kotoba')&&p._practiceFocus===this.practiceCode({topic:'moji',subtype:'kotoba'});
+  let subtype=letter?.kind||(words?'kotoba':kinds[this.rand(0,kinds.length-1)]);
+  if(!letter&&subtype!=='kotoba'){
+    const rows=this.memoryRows(this.topicStat(p,'moji'),every.filter(x=>x.kind===subtype),asked,{every});
+    letter=rows[this.rand(0,rows.length-1)];
+    subtype=letter.kind;
   }
-  if(!subtype)subtype=kinds[this.rand(0,kinds.length-1)];
   if(subtype==='kotoba'){const W=[
     ['がっこう','がつこう','がここう','がっこお','べんきょうする ところ'],
     ['きって','きつて','きて','きっで','てがみに はる もの'],
@@ -109,7 +111,7 @@ pickKokugo(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'kokugo');c
     ['とけい','とけえ','とっけい','どけい','じかんを しる どうぐ'],
     ['しゃしん','しやしん','さしん','しゃっしん','カメラで とる もの'],
     ['ぎゅうにゅう','ぎゆうにゆう','ぎゅうにゅ','ぎゅーにゅー','うしから とれる のみもの']
-  ];const it=W[this.rand(0,W.length-1)];return{topic:'moji',mode:'choices',subtype:'kotoba',prompt:it[4]+'。ただしい かきかたは どれ？',answer:it[0],choices:this.shuffle(it.slice(0,4)),explanation:'ただしくは 「'+it[0]+'」と かくよ。'};}if(subtype==='romaji'){const it=focused||romaji[this.rand(0,romaji.length-1)],input=it[2]||'',spell=it[0],others=this.shuffle(romaji.filter(x=>x[1]!==it[1]));return{topic:'moji',mode:'choices',subtype:'romaji',prompt:promptFor(subtype,it),answer:it[1],choices:this.shuffle([it[1]].concat(others.slice(0,3).map(x=>x[1]))),explanation:'ローマ字「'+spell+'」は 「'+it[1]+'」と よむよ。'+(input?'キーボードでは「'+input+'」でも 入力できるよ。':'')};}if(subtype==='alphabet'){const it=focused||alphabet[this.rand(0,alphabet.length-1)],others=this.shuffle(alphabet.filter(x=>x[0]!==it[0]));return{topic:'moji',mode:'choices',subtype:'alphabet',prompt:promptFor(subtype,it),answer:it[1],choices:this.shuffle([it[1]].concat(others.slice(0,3).map(x=>x[1]))),explanation:'「'+it[0]+'」は 「'+it[1]+'」と よむよ。'};}const it=focused||hira[this.rand(0,hira.length-1)],others=this.shuffle(hira.filter(x=>x[0]!==it[0]));if(subtype==='katakana'){return{topic:'moji',mode:'choices',subtype:'katakana',prompt:promptFor(subtype,it),answer:it[1],choices:this.shuffle([it[1]].concat(others.slice(0,3).map(x=>x[1]))),explanation:'「'+it[0]+'」は カタカナで 「'+it[1]+'」。'};}return{topic:'moji',mode:'choices',subtype:'hiragana',prompt:promptFor(subtype,it),answer:it[0],choices:this.shuffle([it[0]].concat(others.slice(0,3).map(x=>x[0]))),explanation:'「'+it[1]+'」は ひらがなで 「'+it[0]+'」。'};}
+  ];const it=W[this.rand(0,W.length-1)];return{topic:'moji',mode:'choices',subtype:'kotoba',prompt:it[4]+'。ただしい かきかたは どれ？',answer:it[0],choices:this.shuffle(it.slice(0,4)),explanation:'ただしくは 「'+it[0]+'」と かくよ。'};}if(subtype==='romaji'){const it=letter.pair,input=it[2]||'',spell=it[0],others=this.shuffle(romaji.filter(x=>x[1]!==it[1]));return{topic:'moji',mode:'choices',subtype:'romaji',prompt:promptFor(subtype,it),answer:it[1],choices:this.shuffle([it[1]].concat(others.slice(0,3).map(x=>x[1]))),explanation:'ローマ字「'+spell+'」は 「'+it[1]+'」と よむよ。'+(input?'キーボードでは「'+input+'」でも 入力できるよ。':'')};}if(subtype==='alphabet'){const it=letter.pair,others=this.shuffle(alphabet.filter(x=>x[0]!==it[0]));return{topic:'moji',mode:'choices',subtype:'alphabet',prompt:promptFor(subtype,it),answer:it[1],choices:this.shuffle([it[1]].concat(others.slice(0,3).map(x=>x[1]))),explanation:'「'+it[0]+'」は 「'+it[1]+'」と よむよ。'};}const it=letter.pair,others=this.shuffle(hira.filter(x=>x[0]!==it[0]));if(subtype==='katakana'){return{topic:'moji',mode:'choices',subtype:'katakana',prompt:promptFor(subtype,it),answer:it[1],choices:this.shuffle([it[1]].concat(others.slice(0,3).map(x=>x[1]))),explanation:'「'+it[0]+'」は カタカナで 「'+it[1]+'」。'};}return{topic:'moji',mode:'choices',subtype:'hiragana',prompt:promptFor(subtype,it),answer:it[0],choices:this.shuffle([it[0]].concat(others.slice(0,3).map(x=>x[0]))),explanation:'「'+it[1]+'」は ひらがなで 「'+it[0]+'」。'};}
   pickBun(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'bun');const mc=(pr,ans,pool,ex)=>({topic:'bun',mode:'choices',prompt:pr,answer:ans,choices:this.pick4(ans,pool),explanation:ex});const Q=[];
     const J=[['わたし（　）えほんを よむ','は','くっつきの「は」。「わ」と よむけど 「は」と 書くよ。'],['ぼく（　）一ねんせいです','は','くっつきの「は」。「わ」と よむけど 「は」と 書くよ。'],['おかあさん（　）やさしい','は','くっつきの「は」。「わ」と よむけど 「は」と 書くよ。'],['りんご（　）たべる','を','「なにを」の ときは 「を」を つかうよ。'],['みず（　）のむ','を','「なにを」の ときは 「を」を つかうよ。'],['えほん（　）よむ','を','「なにを」の ときは 「を」を つかうよ。'],['ボール（　）なげる','を','「なにを」の ときは 「を」を つかうよ。'],['がっこう（　）いく','へ','いく ばしょには 「へ」。「え」と よむけど 「へ」と 書くよ。'],['こうえん（　）いく','へ','いく ばしょには 「へ」。「え」と よむけど 「へ」と 書くよ。'],['おばあさんの いえ（　）いく','へ','いく ばしょには 「へ」。「え」と よむけど 「へ」と 書くよ。']];
     const focused=this.practiceCandidates(p,J,x=>({topic:'bun',subtype:'particle-blank',answer:x[1]}));

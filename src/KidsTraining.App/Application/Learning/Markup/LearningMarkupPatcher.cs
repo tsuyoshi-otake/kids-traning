@@ -147,7 +147,7 @@ internal static partial class LearningMarkupPatcher
 
         markup = ReplaceRequired(markup,
             "buildSession(p,attempt){const n=this.total(),qs=[];for(let i=0;i<n;i++)qs.push(this.genFor(this.weightedPick(p)));return{questions:qs,idx:0,correct:0,attempt:attempt,startStars:p.stars};}",
-            string.Join("\n", BuildSessionScript(), LearningStepScript, PracticeReviewScript, TutorPracticeScript, TutorGuidanceScript,
+            string.Join("\n", BuildSessionScript(), LearningStepScript, PracticeReviewScript, MemoryPacingScript, TutorPracticeScript, TutorGuidanceScript,
                 FoundationScript, PrimaryFoundationScript, SecondaryFoundationScript),
             StringComparison.Ordinal);
 
