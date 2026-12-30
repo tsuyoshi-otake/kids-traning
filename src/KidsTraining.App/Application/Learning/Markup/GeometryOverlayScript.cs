@@ -7,7 +7,7 @@ internal static partial class LearningMarkupPatcher
     private const string GeometryOverlayScript = """
   geometryOverlay(q,step){
     if(q.grade===4&&q.diagram?.kind==='turn')return this.angleOverlay(q,step);
-    if(q.grade===7&&['vertical-angles','straight-angle'].includes(q.skill))return this.angleOverlay(q,step);
+    if(['vertical-angles','straight-angle'].includes(q.skill))return this.angleOverlay(q,step);
     const elementary=q.grade===5&&q.diagram?.kind==='congruent';
     const included=q.grade===8&&q.skill==='congruence-included-angle';
     const congruent=elementary||included||q.grade===8&&q.skill==='congruent-sides';

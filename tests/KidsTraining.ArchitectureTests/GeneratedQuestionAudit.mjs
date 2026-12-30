@@ -455,7 +455,7 @@ const writtenCases = [
   { name: 'one-place decimal multiplication', question: { topic: 'kazu', difficulty: 3, prompt: '3.6×4は？', answer: '14.4' }, kind: 'multiplication', expects: ['36', '24', '14', '1', '14.4'] },
   { name: 'two-place decimal multiplication', question: { topic: 'kazu', difficulty: 3, prompt: '2.4×0.5は？', answer: '1.2' }, kind: 'multiplication', expects: ['24', '5', '20', '12', '2', '1.2'] },
   { name: 'decimal long division', question: { topic: 'kazu', difficulty: 4, prompt: '3.6÷0.9は？', answer: '4' }, kind: 'division', expects: ['36', '9', '4', '36', '0'] },
-  { name: 'remainder long division', question: { topic: 'div', difficulty: 5, prompt: '157 ÷ 9', answer: '17 あまり 4' }, kind: 'division', expects: ['1', '9', '6', '67', '7', '63', '4'] },
+  { name: 'remainder long division', question: { topic: 'kazu', difficulty: 2, writtenArithmetic: true, prompt: '157 ÷ 9', answer: '17 あまり 4' }, kind: 'division', expects: ['1', '9', '6', '67', '7', '63', '4'] },
 ];
 const CALIB_WRITTEN_CHECK = 'placement check uses a blank written-arithmetic board for written questions';
 const calibBoardMarkup = page.includes('class="kt-written-step-board kt-calibration-written-board"') &&
@@ -613,6 +613,7 @@ for (const sample of writtenCases) {
 for (const question of [
   { topic: 'mul', difficulty: 5, prompt: '9 × 8', answer: '72' },
   { topic: 'div', difficulty: 4, prompt: '72 ÷ 8', answer: '9' },
+  { topic: 'div', difficulty: 5, prompt: '69 ÷ 3', answer: '23' },
   { topic: 'frac', difficulty: 5, prompt: '2/3×3/5', answer: '2/5' },
   { topic: 'frac', difficulty: 5, prompt: '3/4÷2/5', answer: '15/8' },
 ]) {

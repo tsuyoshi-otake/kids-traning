@@ -177,7 +177,7 @@ internal static partial class LearningMarkupPatcher
     offer({skill:'missing-factor'},()=>{const b=this.rand(2,9),ans=this.rand(2,9);return{topic:'story',visual:{a:ans*b,b},mode:'num',prompt:'□ × '+b+' = '+(ans*b)+'　□に あてはまる 数は？',answer:''+ans,explanation:(ans*b)+' ÷ '+b+' = '+ans+'。'};});
     if(this.topicComplete(p,'div'))offer({skill:'share-equally'},()=>{const d=this.rand(2,9),q0=this.rand(2,9);return{topic:'story',visual:{a:d*q0,b:d},mode:'num',prompt:(d*q0)+it[1]+'の '+it[0]+'を '+d+'人で 同じ数ずつ 分けると 1人分は なん'+it[1]+'？',answer:''+q0,explanation:'分ける ときは わりざん。'+(d*q0)+'÷'+d+'='+q0+'。'};});
     }
-    if(stage>=5)offer({skill:'remaining'},()=>{const a=this.rand(8,g===1?17:18),b=this.rand(3,g===1?Math.min(9,20-a):9),c=this.rand(2,Math.min(8,a+b-1)),ans=a+b-c;return{topic:'story',visual:{a,b,c},mode:'num',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' もらって、'+c+it[1]+' つかった。のこりは？',answer:''+ans,explanation:a+'+'+b+'='+(a+b)+'、'+(a+b)+'−'+c+'='+ans+'。'};});
+    if(stage>=5)offer({skill:'remaining'},()=>{const a=this.rand(8,g===1?16:18),b=this.rand(3,g===1?Math.min(9,19-a):9),c=this.rand(2,Math.min(8,a+b-1)),ans=a+b-c;return{topic:'story',visual:{a,b,c},mode:'num',prompt:it[0]+'が '+a+it[1]+'。'+b+it[1]+' もらって、'+c+it[1]+' つかった。のこりは？',answer:''+ans,explanation:a+'+'+b+'='+(a+b)+'、'+(a+b)+'−'+c+'='+ans+'。'};});
     const pool=matching.length?matching:formats;
     if(g>=1&&g<=3)this.addEarlyStoryApplications(p,g,stage,story,pool);
     return this.practiceVariant(p,pool);}

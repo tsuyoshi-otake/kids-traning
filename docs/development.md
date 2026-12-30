@@ -39,6 +39,7 @@ foreach ($mode in 'full', 'drill-only') {
 |---|---|
 | 学習計画・追加教材の読み | [StudyPlanningAudit](../tests/KidsTraining.ArchitectureTests/StudyPlanningAudit.mjs) |
 | 共通のふりがな辞書・例題（全種類の例と、出す条件） | [IntroLessonAudit](../tests/KidsTraining.ArchitectureTests/IntroLessonAudit.mjs)、[FoundationAudit](../tests/KidsTraining.ArchitectureTests/FoundationAudit.mjs) |
+| 小1〜小3の計算の範囲、3つの数の式の「やりかた」 | [ElementaryDifficultyAudit](../tests/KidsTraining.ArchitectureTests/ElementaryDifficultyAudit.mjs) |
 | 小1の「ひだり」「みぎ」と「なんばんめ」 | [LeftRightAudit](../tests/KidsTraining.ArchitectureTests/LeftRightAudit.mjs) |
 | 文字・漢字・九九を3つずつ出す順番 | [MemoryPacingAudit](../tests/KidsTraining.ArchitectureTests/MemoryPacingAudit.mjs) |
 | 小3〜高3の固定問題の選択肢（見た目だけで正解を選べないか） | [ChoiceCueAudit](../tests/KidsTraining.ArchitectureTests/ChoiceCueAudit.mjs) |

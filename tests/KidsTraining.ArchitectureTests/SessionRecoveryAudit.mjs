@@ -150,6 +150,29 @@ function checkChoiceRetryHint(Component) {
   }
 }
 
+// Until v1.66.0, grade 3 division such as 57 ÷ 3 was worked out on a long-division
+// board. A learner who stopped on the board must get the rest of the session back.
+function checkRemovedDivisionBoard(Component) {
+  const start = learner(Component, 3, 10, 8), profile = start.curP();
+  const session = start.buildSession(profile, 1), made = start.genFor('math.g3.div', profile, 5);
+  const {subtype, ...saved} = {...made, mode:'choices', op:'div', prompt:'57 ÷ 3', n:57, d:3, q0:19,
+    answer:'19', choices:['19','18','20','17'], explanation:'3×19=57 だから 19。', sessionRole:session.rolePlan[0]};
+  session.questions[0] = saved;
+  start.setState({...start.freshQ(), session, screen:'quiz', waStep:2, waMistakes:1, waStepChoices:['2','3']});
+  start.setIntroLesson(start.cur(), false);
+  assert.ok(start.pauseLearning(false));
+  const resumed = learner(Component, 3, 10, 8);
+  resumed.scheduleAutoAdvance = () => {};
+  assert.ok(resumed.restoreLearningCheckpoint(), 'a session saved on the division board');
+  assert.equal(resumed.cur().prompt, '57 ÷ 3');
+  const view = resumed.renderVals();
+  assert.equal(view.modeWrittenSteps, false);
+  assert.equal(view.modeChoices, true);
+  view.choices[resumed.cur().choices.indexOf('19')].onClick();
+  assert.equal(resumed.state.screen, 'feedback');
+  assert.equal(resumed.state.session.correct, 1);
+}
+
 function checkParentChanges(Component) {
   const app = learner(Component, 6, 10, 8);
   const topics = Object.fromEntries(Object.keys(app.state.settings.topics).map(t => [t, false]));
@@ -198,6 +221,8 @@ export function auditSessionRecovery(app) {
     checkParentChanges(app.constructor);
     data.clear();
     checkChoiceRetryHint(app.constructor);
+    data.clear();
+    checkRemovedDivisionBoard(app.constructor);
   } finally {
     for (const name of Object.keys(mocks)) {
       if (saved.get(name)) Object.defineProperty(globalThis, name, saved.get(name));

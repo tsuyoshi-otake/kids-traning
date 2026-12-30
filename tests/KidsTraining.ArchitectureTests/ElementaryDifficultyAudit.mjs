@@ -1,5 +1,26 @@
 import assert from 'node:assert/strict';
 
+// Every addition or subtraction a learner does to reach the answer, read from the
+// question and its explanation. "7 + 5 + 4" is 7 + 5 first and then 12 + 4.
+function calculations(q) {
+  const text = [String(q.prompt).replace('□', q.answer), q.explanation].join('。').normalize('NFKC')
+    .replace(/\s*([+=−-])\s*/g, '$1').replace(/([+−-])[^\d\s。、]+\s*(?=\d)/g, '$1');
+  return (text.match(/\d+(?:[+−-]\d+)+/g) || []).flatMap(line => {
+    const [first, ...rest] = line.match(/[+−-]?\d+/g);
+    let total = Number(first);
+    return rest.map(term => {
+      const add = term[0] === '+', n = Number(term.slice(1)), before = total;
+      total += add ? n : -n;
+      return { text: before + term, small: Math.min(add ? before : total, n), large: Math.max(add ? before : total, n) };
+    });
+  });
+}
+// Grade 1 adds one-digit numbers, tens up to 100, and a one-digit number to a larger
+// one without carrying. A subtraction is in range when the addition that undoes it is.
+const gradeOneSum = ({ small, large }) => large <= 10 || (small % 10 === 0 && large % 10 === 0 && small + large <= 100) ||
+  (small < 10 && large < 100 && large % 10 + small < 10);
+const threeNumbers = /\d+\s*[+＋−-]\s*\d+\s*[+＋−-]\s*\d+/;
+
 // The answer, alternatives and the work needed to get there all matter.
 // Exercise the same staged questions as the unit picker, including later applications.
 export function auditElementaryDifficulty(Component, observe, violated) {
@@ -107,6 +128,58 @@ export function auditElementaryDifficulty(Component, observe, violated) {
       const reverse = pool(means,3).filter(q => q.skill === 'mean-to-total');
       assert.ok(reverse.length >= 2);
       assert.equal(reverse.find(q => q.prompt.includes('3日目'))?.answer,(6*3-4-6)+'km');
+    });
+    check('every grade 1 calculation can be done with grade 1 sums', () => {
+      const seen = new Set();
+      for (const unit of app.curriculumCatalog().filter(u => u.grade === 1 && u.id.startsWith('math.'))) {
+        for (const stage of app.unitStages(unit)) for (const q of draw(1,unit.topicId,stage,400)) {
+          for (const step of calculations(q)) {
+            assert.ok(gradeOneSum(step), unit.id + ' level ' + stage + ': ' + q.prompt + ' needs ' + step.text);
+            seen.add(unit.topicId + (q.subtype === 'chart-total' ? '-total' : ''));
+          }
+        }
+      }
+      for (const topic of ['add','sub','story','chart-total']) assert.ok(seen.has(topic), 'no calculation read from ' + topic);
+    });
+    check('grade 3 divides to one digit, or place by place, without long division', () => {
+      const seen = new Set();
+      for (const stage of [1,2,3,4,5]) for (const q of draw(3,'div',stage,400)) {
+        assert.equal(app.writtenArithmeticPlan(q), null, q.prompt);
+        if (q.op !== 'div') continue;
+        const byPlace = [...String(q.n)].every(digit => Number(digit) % q.d === 0);
+        assert.ok(q.n < q.d * 10 || byPlace, 'level ' + stage + ': ' + q.prompt);
+        const example = app.introLessonExample(app.curriculumUnit('math.g3.div'), q);
+        assert.ok(![example.prompt, example.flow].join('|').includes(q.prompt), q.prompt + ' is worked out in its own example');
+        if (q.subtype === 'div-tens') assert.match(app.stallHint(q,1), /10の まとまり/, q.prompt);
+        if (stage === 5) seen.add(q.n % q.d ? 'remainder' : byPlace && q.n >= q.d * 10 ? 'place by place' : 'one digit');
+      }
+      assert.deepEqual(seen, new Set(['remainder','place by place']));
+    });
+    check('three numbers are a kind of their own, with an example of three numbers', () => {
+      for (const [grade, topic] of [[1,'add'],[1,'sub'],[2,'add'],[2,'sub'],[2,'hissan'],[3,'add'],[3,'sub']]) {
+        const unit = app.curriculumUnit('math.g' + grade + '.' + topic), kinds = [new Set(), new Set()];
+        for (const stage of [1,2,3,4,5]) for (const q of draw(grade,topic,stage)) {
+          const three = /^\d+ [+-] \d+ [+-] \d+$/.test(q.prompt), kind = app.lessonKind(q);
+          if (!three && !/^\d+ [+-] \d+$/.test(q.prompt) || kinds[Number(three)].has(kind)) continue;
+          kinds[Number(three)].add(kind);
+          const example = app.introLessonExample(unit, q);
+          assert.equal(threeNumbers.test(example.prompt), three, unit.id + ': ' + q.prompt + ' is explained with ' + example.prompt);
+          // The written sums show each step on their own board.
+          if (three && topic !== 'hissan') {
+            assert.equal(example.flow.split('|').length, 2, unit.id + ' shows both steps of ' + example.prompt);
+            assert.match(app.foundationCard(q,'concept')[1], threeNumbers, unit.id + ' asks for the first step');
+          }
+          if (grade === 1) for (const step of calculations({ prompt: example.prompt, answer: '', explanation: example.flow })) {
+            assert.ok(gradeOneSum(step), example.prompt + ' needs ' + step.text);
+          }
+        }
+        assert.ok(kinds[0].size && kinds[1].size, unit.id);
+        assert.deepEqual([...kinds[1]].filter(kind => kinds[0].has(kind)), [], unit.id);
+      }
+    });
+    check('vertical angles wait for grade 8', () => {
+      const grades = app.curriculumCatalog().flatMap(u => (u.questions || []).filter(q => /対頂角/.test(q.prompt)).map(() => u.grade));
+      assert.deepEqual(grades, [8,8]);
     });
   } finally {
     Math.random = random;

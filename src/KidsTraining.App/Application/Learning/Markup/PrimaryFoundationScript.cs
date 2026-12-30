@@ -10,6 +10,11 @@ internal static partial class LearningMarkupPatcher
     // answer order and scoring are owned by the shared recovery flow.
     if(grade<=3){
       const answer=String(q.answer??'');
+      if((topic==='add'||topic==='sub')&&skill==='two-steps')return topic==='add'?
+        ['まえから じゅんに','2 ＋ 1 ＋ 4を まえから けいさんするよ。はじめに するのは？','2 ＋ 1','1 ＋ 4',
+          'ひだりの 2つが さきだよ。2 ＋ 1 ＝ 3。つぎに、その 3に 4を たそう。']:
+        ['まえから じゅんに','9 − 4 − 1を まえから けいさんするよ。はじめに するのは？','9 − 4','4 − 1',
+          'ひだりの 2つが さきだよ。9 − 4 ＝ 5。つぎに、のこった 5から 1を ひこう。'];
       if((topic==='add'||topic==='sub')&&(skill==='regroup'||skill==='plain')){
         if(skill==='regroup'){
           if(topic==='add'){

@@ -21,13 +21,13 @@ math.g1.add
 1 ¦ regroup
 2 ¦ type-missing-add
 3 ¦ type-missing-add
-4 ¦ regroup
-5 ¦ regroup
+4 ¦ two-steps
+5 ¦ two-steps
 
 math.g1.sub
 1 ¦ regroup
 4 ¦ type-missing-sub
-5 ¦ plain ¦ regroup
+5 ¦ two-steps
 
 math.g1.clock
 2 ¦ five-minutes
@@ -187,7 +187,7 @@ math.g3.sub
 1 ¦ regroup
 2 ¦ type-missing-sub
 3 ¦ type-tens-sub-one ¦ type-missing-sub
-4 ¦ regroup ¦ plain
+4 ¦ regroup ¦ two-steps
 5 ¦ regroup ¦ type-hundreds-tens-sub
 
 math.g3.clock

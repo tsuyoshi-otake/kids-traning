@@ -208,8 +208,8 @@ internal static partial class LearningMarkupPatcher
         return cue('xがはじめの何倍になったか調べよう。','xとyの積を変えないためには、yを何で割るとよいかな？');
       case '7-shape-straight-angle':
         return cue('左右の角を合わせたら、どんな角になる？','一直線になる角度から、分かっている角度を引こう。');
-      case '7-shape-vertical-angles':
-        return cue('交わる直線をかいて、向かい合う角に印をつけよう。','同じとなりの角を、一直線の角から引くとどうなる？');
+      case '7-shape-perpendicular-bisector':
+        return cue('線分を折って、両端をぴったり重ねてみよう。','折り目の上の点から、両端までの長さをくらべよう。');
       case '7-shape-outlier-resistant-center':
         return cue('とびはなれた値をさらに大きくすると、合計はどうなる？','値を小さい順に並べて、まん中の位置に注目しよう。');
       case '7-shape-cube-edges':
@@ -273,6 +273,8 @@ internal static partial class LearningMarkupPatcher
         return cue('交点では、ふたつの直線のxとyがそれぞれ同じだね。','yを表す式どうしを等号で結び、xの方程式を解こう。');
       case '8-shape-proof-reason':
         return cue('図の見た目が変わっても、同じことがいえるかな？','仮定や図形の性質のどれを使ったか、説明してみよう。');
+      case '8-shape-vertical-angles':
+        return cue('交わる直線をかいて、向かい合う角に印をつけよう。','同じとなりの角を、一直線の角から引くとどうなる？');
       case '8-shape-triangle-angle-sum':
         return cue('三角形の角を切り取って、すきまなく並べてみよう。','三つの角を合わせると一直線になることを使おう。');
       case '8-shape-congruent-sides':

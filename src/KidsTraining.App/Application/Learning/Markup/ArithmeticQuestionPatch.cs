@@ -25,18 +25,37 @@ explainMentalCalculation(a,b,op){
     const part=!add&&ones===0?10:ones,base=a-part,left=add?part+b:part-b;
     return a+'は '+base+'と '+part+'。'+part+' '+op+' '+b+' = '+left+'。'+base+' + '+left+' = '+result+'。';
   }
-  genAdd(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'add'),make=(a,b,extra)=>{const ans=a+b;return{topic:'add',mode:'num',n1:a,n2:b,prompt:extra?extra.prompt:a+' + '+b,answer:''+(extra?extra.answer:ans),explanation:extra?.explanation||this.explainMentalCalculation(a,b,'+')};},makeHissan=(presetA,presetB)=>{let a=presetA,b=presetB;if(!Number.isInteger(a)||!Number.isInteger(b)){do{a=this.rand(11,79);b=this.rand(11,Math.min(88,99-a));}while((a%10+b%10)<10);}const q=this.hissanAdd(a,b);q.topic='add';q.difficulty=5;return q;};const buckets=[
-    [()=>{let a=this.rand(1,9),b=this.rand(1,9);if(a+b>10)b=Math.max(1,10-a);return make(a,b);},()=>make(3,7,{prompt:'3 + 7',answer:10}),()=>make(7,3,{prompt:'7 + 3',answer:10})],
-    [()=>{let a=this.rand(2,9),b=this.rand(1,9);if(a+b>18)b=Math.max(1,18-a);return make(a,b);},()=>{const a=this.rand(1,9),b=this.rand(1,Math.max(1,10-a)),total=a+b;return{topic:'add',mode:'num',subtype:'missing-add',prompt:'□ + '+b+' = '+total,answer:''+a,explanation:total+' から '+b+' を ひくと '+a+'。'};}],
-    [()=>{let a=this.rand(10,89);if(a%10===9)a-=1;const b=this.rand(1,9-a%10);return make(a,b);},()=>{const a=this.rand(1,8)*10,b=this.rand(1,9-a/10)*10;return make(a,b);},()=>{const a=this.rand(10,50),b=this.rand(1,9),total=a+b;return{topic:'add',mode:'num',subtype:'missing-add',prompt:a+' + □ = '+total,answer:''+b,explanation:total+' から '+a+' を ひくと '+b+'。'};},()=>make(10,2,{prompt:'10 + 2',answer:12}),()=>make(10,5,{prompt:'10 + 5',answer:15})],
-    [()=>{let a=this.rand(18,89);if(a%10===0)a+=1;const b=this.rand(Math.max(2,10-a%10),9);return make(a,b);},()=>{const x=this.rand(1,9),y=this.rand(1,9),z=this.rand(1,9),s=x+y+z;return make(x+y,z,{prompt:x+' + '+y+' + '+z,answer:s,explanation:'まえから じゅんに。'+x+'+'+y+'='+(x+y)+'、'+(x+y)+'+'+z+'='+s+'。'});} ],
-    g<=1?[()=>{const x=this.rand(3,9),y=this.rand(3,9),z=this.rand(2,9),s=x+y+z;return make(x+y,z,{prompt:x+' + '+y+' + '+z,answer:s,explanation:'まえから じゅんに。'+x+'+'+y+'='+(x+y)+'、'+(x+y)+'+'+z+'='+s+'。'});},()=>{const a=this.rand(0,20);return make(a,0,{prompt:a+' + 0',answer:a,explanation:'0を たしても 数は '+a+'の まま。'});}]:[()=>makeHissan(),()=>makeHissan(58,29),()=>makeHissan(68,22),()=>makeHissan(35,25),()=>makeHissan(19,43)]
-  ];if(g>=2){buckets[3].push(
+  genAdd(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'add'),make=(a,b,extra)=>{const ans=a+b;return{topic:'add',mode:'num',n1:a,n2:b,prompt:extra?extra.prompt:a+' + '+b,answer:''+(extra?extra.answer:ans),explanation:extra?.explanation||this.explainMentalCalculation(a,b,'+')};},makeHissan=(presetA,presetB)=>{let a=presetA,b=presetB;if(!Number.isInteger(a)||!Number.isInteger(b)){do{a=this.rand(11,79);b=this.rand(11,Math.min(88,99-a));}while((a%10+b%10)<10);}const q=this.hissanAdd(a,b);q.topic='add';q.difficulty=5;return q;};
+  const threeTerm=(x,y,z)=>make(x+y,z,{prompt:x+' + '+y+' + '+z,answer:x+y+z,explanation:'まえから じゅんに。'+x+'+'+y+'='+(x+y)+'、'+(x+y)+'+'+z+'='+(x+y+z)+'。'});
+  const missingSecond=(a,b)=>{const total=a+b;return{topic:'add',mode:'num',subtype:'missing-add',prompt:a+' + □ = '+total,answer:''+b,explanation:total+' から '+a+' を ひくと '+b+'。'};};
+  const withinTen=[()=>{let a=this.rand(1,9),b=this.rand(1,9);if(a+b>10)b=Math.max(1,10-a);return make(a,b);},()=>make(3,7,{prompt:'3 + 7',answer:10}),()=>make(7,3,{prompt:'7 + 3',answer:10})];
+  const withinTwenty=[()=>{let a=this.rand(2,9),b=this.rand(1,9);if(a+b>18)b=Math.max(1,18-a);return make(a,b);},()=>{const a=this.rand(1,9),b=this.rand(1,Math.max(1,10-a)),total=a+b;return{topic:'add',mode:'num',subtype:'missing-add',prompt:'□ + '+b+' = '+total,answer:''+a,explanation:total+' から '+b+' を ひくと '+a+'。'};}];
+  const withoutCarry=missing=>[()=>{let a=this.rand(10,89);if(a%10===9)a-=1;const b=this.rand(1,9-a%10);return make(a,b);},()=>{const a=this.rand(1,8)*10,b=this.rand(1,9-a/10)*10;return make(a,b);},missing,()=>make(10,2,{prompt:'10 + 2',answer:12}),()=>make(10,5,{prompt:'10 + 5',answer:15})];
+  // 1年: 十の位へ くり上がる 二桁＋一桁（27 + 9）は 2年の 内容。3つの 数も、とちゅうで それが 要る 式（9 + 8 + 7）は 出さない。
+  const carryWithinTwenty=make=>{const a=this.rand(2,9);return make(a,this.rand(11-a,9));};
+  const gradeOneBuckets=[
+    withinTen,
+    withinTwenty,
+    withoutCarry(()=>{let a=this.rand(10,50);if(a%10===9)a-=1;return missingSecond(a,this.rand(1,9-a%10));}),
+    [()=>carryWithinTwenty(make),
+    // 3 + 2 + 4 のように 10まで、または 7 + 3 + 5 のように ちょうど 10を 通る 3つの 数。
+    ()=>{const x=this.rand(1,9);return threeTerm(x,10-x,this.rand(1,9));},
+    ()=>{const x=this.rand(1,7),y=this.rand(1,9-x);return threeTerm(x,y,this.rand(1,10-x-y));}],
+    // くり上がりは 1回だけ。あと（3 + 4 + 8）か、さき（8 + 5 + 4）の どちらかに ある。
+    [()=>{const s=this.rand(2,9),x=this.rand(1,s-1);return threeTerm(x,s-x,this.rand(11-s,9));},
+    ()=>carryWithinTwenty((x,y)=>threeTerm(x,y,this.rand(1,9-(x+y)%10))),
+    ()=>Math.random()<.92?carryWithinTwenty(missingSecond):(a=>make(a,0,{prompt:a+' + 0',answer:a,explanation:'0を たしても 数は '+a+'の まま。'}))(this.rand(0,20))]
+  ];
+  const upperGradeBuckets=[
+    withinTen,
+    withinTwenty,
+    withoutCarry(()=>missingSecond(this.rand(10,50),this.rand(1,9))),
+    [()=>{let a=this.rand(18,89);if(a%10===0)a+=1;const b=this.rand(Math.max(2,10-a%10),9);return make(a,b);},()=>threeTerm(this.rand(1,9),this.rand(1,9),this.rand(1,9)),
     // No.5: つぎの 何十に なる 二桁＋一桁（16 + 4 = 20）。
     ()=>{const a=this.rand(2,8)*10+this.rand(1,9),b=10-a%10,q=make(a,b);q.subtype='round-ten';return q;},
     // No.28-29: こたえが 100を こえる 何十＋何十（70 + 60 = 130）。
-    ()=>{const a=this.rand(2,9)*10,b=this.rand(11-a/10,9)*10,q=make(a,b);q.subtype='tens-add-100';return q;}
-  );buckets[4].push(
+    ()=>{const a=this.rand(2,9)*10,b=this.rand(11-a/10,9)*10,q=make(a,b);q.subtype='tens-add-100';return q;}],
+    [()=>makeHissan(),()=>makeHissan(58,29),()=>makeHissan(68,22),()=>makeHissan(35,25),()=>makeHissan(19,43),
     // No.28-29: 何百＋何百（500 + 200、200 + 800 = 1000 まで）。
     ()=>{const a=this.rand(1,9)*100,b=this.rand(1,10-a/100)*100,q=make(a,b);q.subtype='hundreds-add';return q;},
     // No.44: （ ）を さきに けいさんする。16 + (8 + 2) のように 何十に まとまる 組に する。
@@ -44,8 +63,9 @@ explainMentalCalculation(a,b,op){
     // 1000より 大きい 数の 計算: 1000を こえる 何百＋何百（700 + 500）と 何千＋何千（3000 + 4000）。
     ()=>{const big=Math.random()<.5,a=big?this.rand(1,8)*1000:this.rand(2,9)*100,b=big?this.rand(1,9-a/1000)*1000:this.rand(11-a/100,9)*100,q=make(a,b);q.subtype='thousands-add';return q;},
     // 何百何十＋何十（340 + 50、480 + 70 = 550）。
-    ()=>{const a=this.rand(1,8)*100+this.rand(1,9)*10,b=this.rand(1,9)*10,q=make(a,b);q.subtype='hundreds-tens-add';return q;}
-  );}return this.pickStage(stage,buckets,0);}
+    ()=>{const a=this.rand(1,8)*100+this.rand(1,9)*10,b=this.rand(1,9)*10,q=make(a,b);q.subtype='hundreds-tens-add';return q;}]
+  ];
+  return this.pickStage(stage,g<=1?gradeOneBuckets:upperGradeBuckets,0);}
 """;
     }
 
