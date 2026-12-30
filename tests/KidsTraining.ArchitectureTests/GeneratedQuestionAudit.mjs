@@ -1119,11 +1119,10 @@ for (const unit of writtenUnits) {
       if (unit.grade === 2 && stage === 1) valid &&= q.a >= 10 && q.a < 100 && q.b >= 10 && q.b < 100 && (q.op === '＋' ? carryCount(q.a, q.b) === 0 : borrowCount(q.a, q.b) === 0);
       if (unit.grade === 2 && stage === 2) valid &&= q.op === '＋' && carryCount(q.a, q.b) >= 1;
       if (unit.grade === 2 && stage === 3) valid &&= q.op === '−' && borrowCount(q.a, q.b) >= 1;
-      if (unit.grade === 2 && stage >= 4 && q.b >= 100) valid &&= q.a >= 100 && (stage < 5 || (q.op === '＋' ? carryCount(q.a, q.b) >= 2 : borrowCount(q.a, q.b) >= 2));
       // No.34-36/40: 答えが 三桁に なる 加算（二桁＋二桁、三桁＋一・二桁）。
-      if (unit.grade === 2 && stage === 4 && q.b < 100) valid &&= q.op === '＋' && q.a + q.b >= 100 && q.a + q.b <= 999;
+      if (unit.grade === 2 && stage === 4) valid &&= q.op === '＋' && q.b < 100 && q.a + q.b >= 100 && q.a + q.b <= 999 && carryCount(q.a, q.b) >= 1;
       // No.37-39: 百のくらいを ふくむ 減算（三桁−一・二桁、100 - 8 型）。
-      if (unit.grade === 2 && stage === 5 && q.b < 100) valid &&= q.op === '−' && q.a >= 100 && q.b < q.a && borrowCount(q.a, q.b) >= 1;
+      if (unit.grade === 2 && stage === 5) valid &&= q.op === '−' && q.a >= 100 && q.b < 100 && borrowCount(q.a, q.b) >= 1;
       }
       if (unit.grade === 3 && stage === 1) valid &&= q.a >= 100 && q.b >= 100 && (q.op === '＋' || q.op === '−');
       if (unit.grade === 3 && stage === 2) valid &&= q.op === 'mul' && q.a >= 10 && q.a < 100 && q.b < 10;

@@ -157,9 +157,15 @@ export function auditPracticeReview(Component, observe, violated, corpus) {
     const resumed=app.ensureLearningProfile(saved);
     app.setState({profiles:[resumed],profileIdx:0});
     const restored=resumed.unitStats[id];
-    const next=session(id);
-    next.reviewTopics=[id];
-    const task=app.generateSessionQuestion(resumed,next,'review');
+    // The similar question is drawn at random. Where a kind has three examples, about one
+    // session in 20,000 only finds the missed one: the review then waits for the next session.
+    let next,task;
+    for(let draw=0;draw<2&&task?.practiceStep!=='similar';draw++){
+      assert.equal(app.practicePlan(restored).length,1,q.prompt);
+      next=session(id);
+      next.reviewTopics=[id];
+      task=app.generateSessionQuestion(resumed,next,'review');
+    }
     assert.equal(task.practiceStep,'similar',q.prompt);
     assert.equal(app.practiceCode(task),skill);
     assert.notEqual(task.prompt,q.prompt);

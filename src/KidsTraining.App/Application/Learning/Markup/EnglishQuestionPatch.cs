@@ -8,6 +8,8 @@ internal static partial class LearningMarkupPatcher
   pickEigo(p){
     const stage=this.topicStage(p,'eigo'),Q=[];
     const pick=items=>items[this.rand(0,items.length-1)];
+    // Lists that mix kinds give the kind that a lesson example or a similar question asks for.
+    const pickKind=items=>{const wanted=this.practiceCandidates(p,items,([skill])=>({topic:'eigo',skill}));return pick(wanted.length?wanted:items);};
     const mc=(skill,pr,ans,pool,ex,speak,activity)=>({
       topic:'eigo',mode:'choices',skill,prompt:pr,answer:ans,choices:this.pick4(ans,pool),
       explanation:ex,speakChoices:!!speak,activityPrompt:activity||''
@@ -28,8 +30,8 @@ internal static partial class LearningMarkupPatcher
         ['item-word',[['book','本'],['pen','ペン'],['bag','かばん'],['cap','ぼうし'],['ball','ボール'],['pencil','えんぴつ']]],
         ['body-word',[['hand','て'],['eye','め'],['ear','みみ'],['mouth','くち'],['nose','はな'],['foot','あし']]]
       ];
-      Q.push(()=>wq(...pick(groups),'活動：ことばの 絵を かいて、英語で 言おう。'));
-      Q.push(()=>wq(...pick(groups),'活動：えらんだ ことばと べつの ことばを 1つずつ 英語で 言おう。'));
+      Q.push(()=>wq(...pickKind(groups),'活動：ことばの 絵を かいて、英語で 言おう。'));
+      Q.push(()=>wq(...pickKind(groups),'活動：えらんだ ことばと べつの ことばを 1つずつ 英語で 言おう。'));
     }
     if(stage>=3){
       const greetings=[
@@ -44,7 +46,7 @@ internal static partial class LearningMarkupPatcher
         ['courtesy','「ごめんなさい」を 英語で いうと？','Sorry.',['Hello.','Thank you.','See you.'],'あやまる ときは Sorry. だね。おれいを いう ときと つかいわけよう。'],
         ['ask-profile','「なんさいですか」と きく いいかたは？','How old are you?',['How are you?','What is your name?','What color do you like?'],'年を きく ときは How old で はじめるよ。How are you? は げんきか どうかを きくよ。']
       ];
-      Q.push(()=>mc(...pick(greetings),true,'活動：家の人と役を交代しながら、あいさつと名前をたずねる会話をしよう。'));
+      Q.push(()=>mc(...pickKind(greetings),true,'活動：家の人と役を交代しながら、あいさつと名前をたずねる会話をしよう。'));
     }
     if(stage>=4){
       const phrases=[
@@ -53,7 +55,7 @@ internal static partial class LearningMarkupPatcher
         ['say-mine',[['This is my book.','これは わたしの 本です。'],['This is my cap.','これは わたしの ぼうしです。'],['This is my pencil.','これは わたしの えんぴつです。'],['This is my ball.','これは わたしの ボールです。']]],
         ['say-can',[['I can swim.','わたしは およげます。'],['I can jump.','わたしは ジャンプできます。'],['I can sing.','わたしは うたえます。'],['I can dance.','わたしは おどれます。']]]
       ];
-      Q.push(()=>wq(...pick(phrases),'活動：ものを 見せたり、うごきを まねたり しながら、自分のことを 英語で 言おう。'));
+      Q.push(()=>wq(...pickKind(phrases),'活動：ものを 見せたり、うごきを まねたり しながら、自分のことを 英語で 言おう。'));
     }
     if(stage>=5){
       const replies=[

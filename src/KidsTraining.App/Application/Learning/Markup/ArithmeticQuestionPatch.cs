@@ -113,18 +113,19 @@ genHissan(p){const g=this.effectiveGrade(p),stage=this.topicStage(p,'hissan'),ta
     [()=>{const pair=find(()=>{const a=this.rand(31,98);return[a,this.rand(12,a-1)];},(a,b)=>borrow(a,b)>=1,[72,48]);return sub(pair[0],pair[1],3);},
     // No.20: ひき算の たしかめ — こたえと ひく 数を たすと もとの 数に もどる。
     ()=>{const pair=find(()=>{const a=this.rand(31,98);return[a,this.rand(12,a-1)];},(a,b)=>a-b>0,[72,48]),a=pair[0],b=pair[1],r=a-b;return{topic:'hissan',mode:'num',subtype:'check',op:'−',a:a,b:b,difficulty:3,prompt:a+' - '+b+' = '+r+' の たしかめ　'+r+' + '+b+' は？',answer:''+a,explanation:'ひきざんは たしざんで たしかめる。'+r+' + '+b+' = '+a+'。'};}],
-    [()=>{const pair=find(()=>[this.rand(123,799),this.rand(111,799)],(a,b)=>a+b<=999&&carry(a,b)>=1,[368,457]);return add(pair[0],pair[1],4);},()=>{const pair=find(()=>{const a=this.rand(301,999);return[a,this.rand(111,a-1)];},(a,b)=>borrow(a,b)>=1,[704,286]);return sub(pair[0],pair[1],4);},
+    // 小2の 筆算は、三桁の 数の 百のくらいが かわらない 計算まで。百のくらいへの くり上がり・百のくらいからの くり下がりと 三桁どうしは 小3。
     // No.34-35: こたえが 三桁に なる 二桁＋二桁（46 + 92 = 138）。
-    ()=>{const pair=find(()=>[this.rand(41,99),this.rand(41,99)],(a,b)=>a+b>=100,[96,92]);return add(pair[0],pair[1],4);},
+    [()=>{const pair=find(()=>[this.rand(41,99),this.rand(41,99)],(a,b)=>a+b>=100,[96,92]);return add(pair[0],pair[1],4);},
     // No.40: 三桁＋一・二桁（528 + 28、503 + 7）。
-    ()=>{const a=this.rand(101,979),b=this.rand(1,Math.min(89,999-a));return add(a,b,4);},
+    ()=>{const pair=find(()=>[this.rand(101,989),this.rand(1,89)],(a,b)=>a%100+b<=99&&carry(a,b)>=1,[528,28]);return add(pair[0],pair[1],4);},
     // 3つの 数の たし算の 筆算（23 + 45 + 18）。一の位の くり上がりが 2に なる ことも ある。
     ()=>{const a=this.rand(11,59),b=this.rand(11,49),c=this.rand(11,39),s=a+b+c;return tag({topic:'hissan',mode:'num',subtype:'three-add',op:'＋',a:a,b:b,c:c,prompt:a+' + '+b+' + '+c,answer:''+s,explanation:'くらいを そろえて、右の くらいから 3つの 数を じゅんに たす。'+a+' + '+b+' + '+c+' = '+s+'。'},4);}],
-    [()=>{const pair=find(()=>[this.rand(248,799),this.rand(178,699)],(a,b)=>a+b<=999&&carry(a,b)>=2,[468,357]);return add(pair[0],pair[1],5);},()=>{const pair=find(()=>{const a=this.rand(401,999);return[a,this.rand(112,a-1)];},(a,b)=>borrow(a,b)>=2,[802,467]);return sub(pair[0],pair[1],5);},()=>sub(700,286,5),
-    // No.37-39: 三桁−一・二桁（105 - 16、148 - 83）。百のくらいからの くりさがりを ふくむ。
-    ()=>{const pair=find(()=>{const a=this.rand(101,989);return[a,this.rand(1,Math.min(99,a-1))];},(a,b)=>borrow(a,b)>=1,[103,96]);return sub(pair[0],pair[1],5);},
-    // No.38: きりの よい 百から ひく（100 - 8、300 - 92）。
-    ()=>sub(this.rand(1,9)*100,this.rand(1,99),5)]
+    // No.37-39: 二桁＋二桁の ぎゃくの ひき算（105 - 16、148 - 83）。こたえは 99まで。
+    [()=>{const pair=find(()=>[this.rand(101,198),this.rand(3,99)],(a,b)=>a-b<=99,[103,96]);return sub(pair[0],pair[1],5);},
+    // No.38: 100から ひく（100 - 8、100 - 92）。
+    ()=>sub(100,this.rand(1,99),5),
+    // 三桁−一・二桁（753 - 6、546 - 27）。
+    ()=>{const pair=find(()=>[this.rand(101,999),this.rand(1,99)],(a,b)=>a%100>=b&&borrow(a,b)>=1,[546,27]);return sub(pair[0],pair[1],5);}]
   ];
   const gradeThree=[
     [()=>{const pair=find(()=>[this.rand(123,899),this.rand(111,699)],(a,b)=>a+b<=999&&carry(a,b)>=1,[368,457]);return add(pair[0],pair[1],1);},()=>{const a=this.rand(321,999),b=this.rand(111,a-1);return sub(a,b,1);}],

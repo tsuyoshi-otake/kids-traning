@@ -155,6 +155,26 @@ export function auditElementaryDifficulty(Component, observe, violated) {
       }
       assert.deepEqual(seen, new Set(['remainder','place by place']));
     });
+    check('grade 2 written sums stay below a carry into or out of the hundreds', () => {
+      // Two-digit sums and the subtractions that undo them, and three-digit numbers
+      // whose hundreds stay as they are. The rest is grade 3.
+      const seen = new Set();
+      for (const stage of [4,5]) for (const q of draw(2,'hissan',stage,1500)) {
+        assert.ok(app.writtenArithmeticPlan(q), q.prompt + ' has no written board');
+        const add = q.op === '＋', numbers = [q.a,q.b,q.c].filter(Number.isInteger);
+        const total = add ? numbers.reduce((sum,n) => sum + n) : q.a, part = q.a % 100;
+        const twoDigits = numbers.every(n => n < 100) || !add && q.b < 100 && q.a - q.b < 100;
+        const kept = q.a >= 100 && q.b < 100 && (add ? part + q.b < 100 : part >= q.b);
+        assert.equal(q.answer, String(add ? total : q.a - q.b), q.prompt);
+        assert.ok(twoDigits || kept, 'level ' + stage + ': ' + q.prompt);
+        assert.equal(add, stage === 4, 'level ' + stage + ': ' + q.prompt);
+        seen.add(numbers.length === 3 ? 'three numbers' : kept ? (add ? 'three-digit plus' : 'three-digit minus') :
+          add ? 'sum over 100' : q.a === 100 ? '100 minus' : 'undo a sum over 100');
+      }
+      assert.deepEqual([...seen].sort(), ['100 minus','sum over 100','three numbers','three-digit minus','three-digit plus','undo a sum over 100']);
+      const later = draw(3,'hissan',1,400);
+      for (const op of ['＋','−']) assert.ok(later.some(q => q.op === op && q.a >= 100 && q.b >= 100), 'grade 3 starts with ' + op);
+    });
     check('three numbers are a kind of their own, with an example of three numbers', () => {
       for (const [grade, topic] of [[1,'add'],[1,'sub'],[2,'add'],[2,'sub'],[2,'hissan'],[3,'add'],[3,'sub']]) {
         const unit = app.curriculumUnit('math.g' + grade + '.' + topic), kinds = [new Set(), new Set()];
