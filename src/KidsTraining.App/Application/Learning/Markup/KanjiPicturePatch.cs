@@ -99,8 +99,13 @@ internal static partial class LearningMarkupPatcher
     {id:'book',g:1,k:'本',label:'本の え',ex:'本が ひらいてあります。'},
     {id:'fish',g:2,k:'魚',label:'魚の え',ex:'魚が およいでいます。'}
   ];
-  const picturePool=P.filter(x=>x.g<=g),it=picturePool[this.rand(0,picturePool.length-1)],distractors=this.shuffle(picturePool.filter(x=>x.k!==it.k)).slice(0,3).map(x=>x.k);
+  const picturePool=P.filter(x=>x.g<=g);
+  // A picture repeats a kanji of this grade. It does not introduce one.
+  const shown=picturePool.filter(x=>x.g<g||this.memoryMet(this.topicStat(p,'kokugo'),{topic:'kokugo',subtype:'reading',word:x.k}));
+  if(shown.length){
+  const it=shown[this.rand(0,shown.length-1)],distractors=this.shuffle(picturePool.filter(x=>x.k!==it.k)).slice(0,3).map(x=>x.k);
   return{topic:'kokugo',mode:'choices',isKokugo:true,subtype:'kanji-picture',pictureKind:'svg',pictureId:it.id,pictureLabel:it.label,prompt:'この えに あう かんじは？',answer:it.k,choices:this.pick4(it.k,distractors),explanation:it.ex+' こたえは「'+it.k+'」です。'};
+  }
 }
 """;
     }

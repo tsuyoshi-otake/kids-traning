@@ -93,6 +93,7 @@ import { auditPracticeReview } from './PracticeReviewAudit.mjs';
 import { auditQuestionQuality } from './QuestionQualityAudit.mjs';
 import { auditChoiceCues } from './ChoiceCueAudit.mjs';
 import { auditLeftRight } from './LeftRightAudit.mjs';
+import { auditMemoryPacing } from './MemoryPacingAudit.mjs';
 import { createFuriganaCorpusAudit } from './FuriganaCorpusAudit.mjs';
 
 const runtimePagePath = process.argv[2];
@@ -3818,7 +3819,7 @@ for (const check of [
   auditEarlyMathApplications, auditEarlyReadingApplications, auditHighSchoolPresentation, auditFoundation, auditApplications,
   auditStudyPlanning, auditPrimaryPractice, auditQuizNavigation, auditAiHints, auditLearningEdge, auditTutorArithmetic, auditTutorPractice, auditTutorSession, auditTutorGuidance,
   auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach,
-  auditQuestionDiagrams, auditChoiceCues, auditLeftRight
+  auditQuestionDiagrams, auditChoiceCues, auditLeftRight, auditMemoryPacing
 ]) {
   const instance = new app.constructor();
   instance.props = instance.props || {};
