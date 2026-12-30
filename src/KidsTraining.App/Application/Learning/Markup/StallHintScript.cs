@@ -170,6 +170,7 @@ internal static partial class LearningMarkupPatcher
         if(/しるし|□/.test(text))return ['左と 右を、それぞれ けいさんしよう。','出た かずを くらべてから、しるしを えらぼう。'];
         return ['（ ）の 中を さきに けいさんしよう。','その こたえと、のこりの かずを つかおう。'];
       case 'div':
+        if(skill==='type-div-tens')return ['10の まとまりが いくつ、ばらが いくつかな？','10の まとまりを さきに わけて、つぎに ばらを わけよう。'];
         return ['おなじ かずずつ くばると かんがえよう。','わる数の だんの 九九で、ちかい かずを さがそう。'];
       case 'frac':
         if(/\d\.\d|小数/.test(text))return ['ひとめもりは、1を 同じ 大きさに いくつに 分けた 1つぶんかな？','小数点の 場所を そろえて 考えよう。'];

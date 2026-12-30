@@ -71,9 +71,8 @@ internal static partial class LearningMarkupPatcher
     if(!match)return null;
     const op=match[2]==='−'?'-':match[2],fixed=new Set(['864÷24','3.6×4','2.4×0.5','3.6÷0.9']);
     const advancedHissan=!!q&&q.topic==='hissan'&&(q.writtenArithmetic||Number(q.difficulty)>=5);
-    const advancedDivision=!!q&&q.topic==='div'&&Number(q.difficulty)>=5&&op==='÷';
     const legacyCheckpoint=q.writtenArithmetic===undefined&&fixed.has(raw);
-    if(!q.writtenArithmetic&&!legacyCheckpoint&&!advancedHissan&&!advancedDivision)return null;
+    if(!q.writtenArithmetic&&!legacyCheckpoint&&!advancedHissan)return null;
     return{raw:raw,left:match[1],op:op,right:match[3],third:triple?triple[3]:''};
   }
   writtenArithmeticPlan(q){

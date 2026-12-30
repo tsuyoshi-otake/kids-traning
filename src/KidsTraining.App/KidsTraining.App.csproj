@@ -16,7 +16,7 @@
     <DebugType>embedded</DebugType>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.66.0</Version>
+    <Version>1.67.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

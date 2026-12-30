@@ -10,6 +10,10 @@ internal static partial class LearningMarkupPatcher
   lessonByKind(q,kind,card){
     const carry=q.topic==='soroban'&&q.difficulty>=5;
     switch(q.topic+' '+kind){
+      case 'add two-steps':{
+        const last=String(q.answer)==='8'?3:2;
+        return card('5 ＋ 1 ＋ '+last+' は いくつ？','5 ＋ 1 ＝ 6|6 ＋ '+last+' ＝ '+(6+last),'まえから じゅんに たそう。まず 5に 1を たすよ。','6に のこりの '+last+'を たして、'+(6+last)+'だね。');
+      }
       case 'sub two-steps':
         return card('8 − 2 − 3 は いくつ？','8 − 2 ＝ 6|6 − 3 ＝ 3','まえから じゅんに ひこう。まず 8から 2を ひくよ。','のこりの 6から 3を ひいて、3だね。');
       case 'chart chart-plan':

@@ -11,7 +11,7 @@ internal static partial class LearningMarkupPatcher
     if(q.punctuation)return 'sign-'+q.punctuation.kind;
     if(q.subtype==='particle-blank')return 'particle-'+q.answer;
     if(q.multiplicationFactKey&&q.memoryAssessment)return 'table-'+q.multiplicationFactKey;
-    if(q.writtenArithmetic)return 'column-'+(text.match(/[+＋−×÷-]/)||[''])[0];
+    if(q.writtenArithmetic)return 'column-'+(q.subtype||(text.match(/[+＋−×÷-]/)||[''])[0]);
     if(q.diagram){
       const {kind,values}=q.diagram;
       if(kind==='polygonArea')return values[2]===0?'triangle-area':values[2]===values[0]?'parallelogram-area':'trapezoid-area';
@@ -35,6 +35,7 @@ internal static partial class LearningMarkupPatcher
       if(row&&text.length===1)return 'key-row-'+row[0];
     }
     if(topic==='add'||topic==='sub'){
+      if(/^\d+ [+-] \d+ [+-] \d+$/.test(text))return 'two-steps';
       const add=topic==='add',a=add?q.n1:q.a,b=add?q.n2:q.b;
       if(Number.isInteger(a)&&Number.isInteger(b))return (add?a%10+b%10>=10:a%10<b%10)?'regroup':'plain';
     }
@@ -71,7 +72,6 @@ internal static partial class LearningMarkupPatcher
         if(/のこり/.test(text))return 'remaining';
         if(/あわせて|ぜんぶで/.test(text))return 'total';
       }
-      if(topic==='sub'&&/\d+\s*[-−]\s*\d+\s*[+−-]/.test(text))return 'two-steps';
       if(topic==='bun'||topic==='goi'){
         if(/しゅご|主語/.test(text))return '主語';
         if(/じゅつご|述語/.test(text))return '述語';

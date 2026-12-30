@@ -198,6 +198,7 @@ internal static partial class LearningMarkupPatcher
           }
           if(q.byGroup)return cue('ひとふくろに なんこずつ いれるのかな？','ひとふくろぶんずつ かこんで、ふくろの かずを かぞえよう。');
           if(p.includes('1人ぶん'))return cue('みんなに おなじ かずずつ くばろう。','ひとりに くばった ぶんだけ かぞえてみよう。');
+          if(kind==='div-tens')return cue('10の まとまりと ばらに わけて みよう。','10の まとまりを わった こたえと、ばらを わった こたえを あわせよう。');
           return cue('わる かずの だんを つかえるかな？','わる かずに なにを かけると、わられる かずに もどる？');
         }
         if(p.includes('もとめるのは'))return cue('わかって いるのは、にんずうかな、ひとりぶんかな？','ぜんぶに なる かけざんを つくって、わからない ところを さがそう。');
