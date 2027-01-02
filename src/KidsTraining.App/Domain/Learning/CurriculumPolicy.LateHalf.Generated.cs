@@ -102,8 +102,7 @@ math.g2.hissan
 1 ¦ column--
 2 ¦ column-+
 3 ¦ column--
-4 ¦ column--
-5 ¦ column--
+4 ¦ column-three-add
 
 math.g2.story
 1 ¦ type-story-join

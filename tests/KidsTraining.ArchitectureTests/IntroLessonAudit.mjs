@@ -83,6 +83,15 @@ export function auditIntroLesson(runtime) {
       }
       assert.ok(seen.size <= 25, unit.id + ' has more kinds than a saved record keeps');
     }
+    // A rare kind must not depend on lucky draws for its example.
+    if (unit.topicId === 'eigo') for (const stage of app.unitStages(unit)) {
+      const tried = new Map();
+      for (let i = 0; i < 500; i++) {
+        const actual = app.genFor(unit.id, profile, stage), kind = app.lessonKind(actual), count = (tried.get(kind) || 0) + 1;
+        tried.set(kind, count);
+        if (count <= 12) assert.equal(app.introLessonExample(unit, actual).kind, kind, [unit.id, stage, kind, actual.prompt, 'has no example'].join(' '));
+      }
+    }
     view.onStart();
     assert.equal(app.introLessonOpen(), false);
     app.introLessonView().onReview();
