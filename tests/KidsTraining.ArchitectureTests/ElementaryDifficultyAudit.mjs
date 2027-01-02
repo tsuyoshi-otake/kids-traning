@@ -155,25 +155,48 @@ export function auditElementaryDifficulty(Component, observe, violated) {
       }
       assert.deepEqual(seen, new Set(['remainder','place by place']));
     });
+    // Two-digit sums and the subtractions that undo them, and three-digit numbers
+    // whose hundreds stay as they are. The rest is grade 3.
+    const gradeTwoColumn = (add, a, b) => {
+      const part = a % 100;
+      if (a >= 100 && b < 100 && (add ? part + b < 100 : part >= b)) return add ? 'three-digit plus' : 'three-digit minus';
+      if (add) return a < 100 && b < 100 ? a + b < 100 ? 'two-digit plus' : 'sum over 100' : '';
+      return a < 100 ? 'two-digit minus' : b < 100 && a - b < 100 ? a === 100 ? '100 minus' : 'undo a sum over 100' : '';
+    };
     check('grade 2 written sums stay below a carry into or out of the hundreds', () => {
-      // Two-digit sums and the subtractions that undo them, and three-digit numbers
-      // whose hundreds stay as they are. The rest is grade 3.
       const seen = new Set();
       for (const stage of [4,5]) for (const q of draw(2,'hissan',stage,1500)) {
         assert.ok(app.writtenArithmeticPlan(q), q.prompt + ' has no written board');
         const add = q.op === '＋', numbers = [q.a,q.b,q.c].filter(Number.isInteger);
-        const total = add ? numbers.reduce((sum,n) => sum + n) : q.a, part = q.a % 100;
-        const twoDigits = numbers.every(n => n < 100) || !add && q.b < 100 && q.a - q.b < 100;
-        const kept = q.a >= 100 && q.b < 100 && (add ? part + q.b < 100 : part >= q.b);
-        assert.equal(q.answer, String(add ? total : q.a - q.b), q.prompt);
-        assert.ok(twoDigits || kept, 'level ' + stage + ': ' + q.prompt);
+        const total = add ? numbers.reduce((sum,n) => sum + n) : q.a - q.b;
+        const kind = numbers.length === 3 ? numbers.every(n => n < 100) && 'three numbers' : gradeTwoColumn(add, q.a, q.b);
+        assert.equal(q.answer, String(total), q.prompt);
+        assert.ok(kind, 'level ' + stage + ': ' + q.prompt);
         assert.equal(add, stage === 4, 'level ' + stage + ': ' + q.prompt);
-        seen.add(numbers.length === 3 ? 'three numbers' : kept ? (add ? 'three-digit plus' : 'three-digit minus') :
-          add ? 'sum over 100' : q.a === 100 ? '100 minus' : 'undo a sum over 100');
+        seen.add(kind);
       }
       assert.deepEqual([...seen].sort(), ['100 minus','sum over 100','three numbers','three-digit minus','three-digit plus','undo a sum over 100']);
       const later = draw(3,'hissan',1,400);
       for (const op of ['＋','−']) assert.ok(later.some(q => q.op === op && q.a >= 100 && q.b >= 100), 'grade 3 starts with ' + op);
+    });
+    check('the grade 2 written-sum drills stay inside grade 2', () => {
+      const count = id => {
+        const kinds = {}, asked = new Set();
+        for (const q of app.drillBank(id)) {
+          const [, a, op, b] = /^(\d+) ([＋−]) (\d+)$/.exec(q.text), add = op === '＋', left = Number(a), right = Number(b);
+          const kind = gradeTwoColumn(add, left, right);
+          assert.ok(kind, id + ' question ' + q.no + ': ' + q.text);
+          assert.equal(Number(q.ans), add ? left + right : left - right, q.text);
+          assert.ok(!asked.has(q.text), id + ' repeats ' + q.text);
+          asked.add(q.text);
+          kinds[kind] = (kinds[kind] || 0) + 1;
+        }
+        assert.equal(asked.size, 100, id);
+        return kinds;
+      };
+      assert.deepEqual(count('h2n'), { 'two-digit plus': 25, 'two-digit minus': 25, 'three-digit plus': 25, 'three-digit minus': 25 });
+      assert.deepEqual(count('h2'), { 'two-digit plus': 20, 'two-digit minus': 20, 'sum over 100': 15, 'three-digit plus': 15,
+        'three-digit minus': 18, 'undo a sum over 100': 8, '100 minus': 4 });
     });
     check('three numbers are a kind of their own, with an example of three numbers', () => {
       for (const [grade, topic] of [[1,'add'],[1,'sub'],[2,'add'],[2,'sub'],[2,'hissan'],[3,'add'],[3,'sub']]) {

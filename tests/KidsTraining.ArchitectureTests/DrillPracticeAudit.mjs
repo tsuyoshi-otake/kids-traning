@@ -53,14 +53,14 @@ export function auditDrillPractice(Component, storage, observe, violated) {
     }
     const find = (id, prompt) => app.drillBank(id).find(q => q.text === prompt);
     assert.match(app.drillRetryHint({ id: 'h2', answerMode: 'input' }, find('h2', '24 ＋ 16'), '04'), /みぎの 一の くらい/);
-    assert.match(app.drillRetryHint({ id: 'h2' }, find('h2', '802 − 467'), '331'), /百から 十、十から 一へ/);
+    assert.match(app.drillRetryHint({ id: 'h2' }, find('h2', '102 − 65'), '33'), /百から 十、十から 一へ/);
     assert.match(app.drillRetryHint({ id: 'h2' }, find('h2', '24 ＋ 16'), '30'), /十の くらい.*くりあがり/);
     assert.match(app.drillRetryHint({ id: 'h2' }, find('h2', '31 − 12'), '29'), /十の くらい.*かした/);
     assert.match(app.drillRetryHint({ id: 'p2' }, find('p2', '15 − (1 ＋ 9)'), '23'), /まとめて ひこう/);
     assert.match(app.drillRetryHint({ id: 'g2' }, find('g2', '6 × 5'), '24'), /あと ひとくみ/);
     assert.match(find('d3', '56 ÷ □ ＝ 8').explanation, /8×7＝56/);
     assert.match(find('p2', '15 − (1 ＋ 9)').explanation, /1＋9＝10.*15−10/);
-    assert.match(find('h2', '802 − 467').explanation, /12−7＝5.*9−6＝3.*7−4＝3/);
+    assert.match(find('h2', '102 − 65').explanation, /12−5＝7.*9−6＝3/);
     assert.match(find('h2', '24 ＋ 16').explanation, /4＋6＝10.*2＋1＋1＝4/);
     assert.match(find('g1', '9 ＋ 2').explanation, /9＋1＝10.*10＋1＝11/);
   });
