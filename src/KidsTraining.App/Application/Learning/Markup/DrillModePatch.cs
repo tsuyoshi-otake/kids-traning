@@ -184,9 +184,10 @@ this._drillKeyHandler=e=>{
     {id:'g2',grade:2,total:100,badge:'2年生',title:'かけざん（九九）',sub:'1のだんから じゅんばんに 100もん',cuts:[[9,'1の だん'],[18,'2の だん'],[27,'3の だん'],[38,'4の だん'],[47,'5の だん'],[60,'6の だん'],[74,'7の だん'],[87,'8の だん'],[100,'9の だん']],moved:['27,54,81,100','25,50,75,100'],color:'#4a9bf0',edge:'#2f7ccd',shade:'#eaf3ff'},
     // ひっ算は くりあがり・くりさがりの ない コースと ある コースに わける（Issue #95）。
     // h2 は もとの「くりあがり・くりさがりの たしざん・ひきざん」コースの id を ひきつぐ。
+    // edition と replaced は、番号を かえずに 入れかえた もんだい（Issue #174）。renewDrillQuestions が よむ。
     // かいしがめんの カードは せまいので、cardTitle と cardTag に わけて 1ぎょうに おさめる（Issue #98）。
-    {id:'h2n',grade:2,total:100,badge:'2年生',title:'ひっ算（くりあがりなし）',cardTitle:'ひっ算',cardTag:'くりあがり なし',cuts:[[25,'2けたの たしざん'],[50,'2けたの ひきざん'],[75,'3けたの たしざん'],[100,'3けたの ひきざん']],sub:'くりあがり・くりさがりの ない たしざん・ひきざんを 100もん',color:'#f2b134',edge:'#a8750a',shade:'#fff8e6'},
-    {id:'h2',grade:2,total:100,badge:'2年生',title:'ひっ算（くりあがりあり）',cardTitle:'ひっ算',cardTag:'くりあがり あり',cuts:[[20,'くりあがりの たしざん'],[40,'くりさがりの ひきざん'],[70,'3けたに なる たしざん'],[100,'3けたの ひきざん']],sub:'くりあがり・くりさがりの たしざん・ひきざんを 100もん',color:'#e39b2e',edge:'#c47d16',shade:'#fff4e0'},
+    {id:'h2n',grade:2,total:100,badge:'2年生',title:'ひっ算（くりあがりなし）',cardTitle:'ひっ算',cardTag:'くりあがり なし',cuts:[[25,'2けたの たしざん'],[50,'2けたの ひきざん'],[75,'3けたの たしざん'],[100,'3けたの ひきざん']],edition:2,replaced:[[51,65],[76,90]],sub:'くりあがり・くりさがりの ない たしざん・ひきざんを 100もん',color:'#f2b134',edge:'#a8750a',shade:'#fff8e6'},
+    {id:'h2',grade:2,total:100,badge:'2年生',title:'ひっ算（くりあがりあり）',cardTitle:'ひっ算',cardTag:'くりあがり あり',cuts:[[20,'くりあがりの たしざん'],[40,'くりさがりの ひきざん'],[70,'3けたに なる たしざん'],[100,'3けたの ひきざん']],edition:2,replaced:[[56,97]],sub:'くりあがり・くりさがりの たしざん・ひきざんを 100もん',color:'#e39b2e',edge:'#c47d16',shade:'#fff4e0'},
     {id:'p2',grade:2,total:100,badge:'2年生',title:'（ ）の ある けいさん',cuts:[[25,'（ ）の なかを さきに'],[50,'10を つくって たす'],[75,'ひきざんと （ ）'],[100,'しあげの ミックス']],sub:'（ ）の なかを さきに けいさんする しきを 100もん',color:'#e0607e',edge:'#b8395a',shade:'#ffeef2'},
     {id:'d3',grade:3,total:100,badge:'3年生',title:'わりざん',cuts:[[27,'2・5・3の だんで わる'],[54,'4・6・7の だんで わる'],[81,'8・9・1の だんで わる'],[100,'□と しあげの ミックス']],sub:'九九の ぎゃくさんを 100もん',color:'#3cb8a8',edge:'#2a8f83',shade:'#e5f7f4'},
     {id:'k1',grade:1,total:100,badge:'1年生',title:'かんじ・ことば',sub:'1年生の 漢字と くみあわせた ことばを 100もん',color:'#5fbf7a',edge:'#3f9a5b',shade:'#eaf7ee'},
@@ -298,6 +299,16 @@ this._drillKeyHandler=e=>{
     }
     return stages;
   }
+  // Questions replaced in place (issue #174): the number stays, but its option dial and its
+  // retirement belonged to the question before it. A finished stage stays finished with its best.
+  // A run in progress over replaced questions starts over, as it does after a reorder.
+  renewDrillQuestions(c,opts,stages){
+    for(const [first,last] of c.replaced)for(let no=first;no<=last;no++)delete opts[no];
+    stages.forEach((row,s)=>{
+      const range=this.drillStageRange(c,s);
+      if(c.replaced.some(([first,last])=>first<=range.to&&last>range.from))stages[s]={idx:0,perfect:0,mistakes:0,runs:row.runs,best:row.best};
+    });
+  }
   // The g2 bank before issue #127: the tables in 2, 5, 3, 4, 6, 7, 8, 9, 1 order, then every
   // hard fact out of order. Only drillReorder reads it, to move records saved in that order.
   drillBankBefore(id){
@@ -324,7 +335,11 @@ this._drillKeyHandler=e=>{
           opts[no]=retired?{c:6,t:3,r:entry.r}:run>0?{c:6,t:Math.min(2,run)}:{c:entry.c};
         }
       }
-      out[c.id]={opts:opts,cuts:this.drillStageEnds(c).join(','),stages:this.readDrillStages(c,row,whole,opts)};
+      const record=out[c.id]={opts:opts,cuts:this.drillStageEnds(c).join(','),stages:this.readDrillStages(c,row,whole,opts)};
+      if(c.edition){
+        if(whole(row.edition)<c.edition)this.renewDrillQuestions(c,opts,record.stages);
+        record.edition=c.edition;
+      }
     });
     return out;
   }
@@ -427,34 +442,34 @@ this._drillKeyHandler=e=>{
     const list=[],carry=(a,b)=>{let c=0,i=0;while(a||b||i){const t=a%10+b%10+i;if(t>=10)c++;i=t>=10?1:0;a=Math.floor(a/10);b=Math.floor(b/10);}return c;},
       borrow=(a,b)=>{let c=0,l=0;while(a||b){let d=a%10-l;const t=b%10;l=0;if(d<t){c++;l=1;}a=Math.floor(a/10);b=Math.floor(b/10);}return c;},
       push=(sec,a,op,b)=>list.push({no:list.length+1,sec:sec,text:a+' '+op+' '+b,ans:op==='＋'?a+b:a-b,kind:'num',choices:null}),
+      // 3けたの 数に たす・ひくのは 2けたまで。百の くらいは かわらない（それより 大きい けいさんは 小3）。
+      beside=(op,fits,size)=>{const pool=[];for(let a=size===1?103:112;a<=989;a+=size===1?4:7)for(let b=size===1?2:12;b<=(size===1?9:88);b+=size===1?1:3)if((op==='＋'?a%100+b<100:a%100>=b)&&fits(a,b))pool.push([a,b]);return pool;},
       pick=(pool,n)=>{const out=[],seen=new Set();for(let i=0;i<n;i++){const item=pool[Math.min(pool.length-1,Math.floor(i*pool.length/n))];const key=item.join(',');if(seen.has(key))continue;seen.add(key);out.push(item);}for(let i=0;i<pool.length&&out.length<n;i++){const key=pool[i].join(',');if(seen.has(key))continue;seen.add(key);out.push(pool[i]);}return out;},
       dump=(sec,op,pairs)=>{for(const pair of pairs)push(sec,pair[0],op,pair[1]);};
     if(id==='h2n'){
-      // くりあがり・くりさがりが どの くらいにも ない 二けた・三けたの ひっ算。
+      // くりあがり・くりさがりが どの くらいにも ない ひっ算。
       const A='2けたの たしざん',B='2けたの ひきざん',C='3けたの たしざん',D='3けたの ひきざん';
-      const twoAdd=[],twoSub=[],threeAdd=[],threeAddTwo=[],threeSub=[],threeSubTwo=[];
+      const twoAdd=[],twoSub=[],threeAddTwo=[],threeSubTwo=[],noCarry=(a,b)=>carry(a,b)===0,noBorrow=(a,b)=>borrow(a,b)===0;
       for(let a=21;a<=87;a++)for(let b=11;b<=99-a;b++)if(carry(a,b)===0)twoAdd.push([a,b]);
       for(let a=32;a<=98;a++)for(let b=11;b<a;b++)if(borrow(a,b)===0)twoSub.push([a,b]);
-      for(let a=123;a<=876;a+=3)for(let b=111;b<=876;b+=5)if(a+b<=999&&carry(a,b)===0)threeAdd.push([a,b]);
       for(let a=211;a<=887;a+=7)for(let b=11;b<=88;b+=3)if(carry(a,b)===0)threeAddTwo.push([a,b]);
-      for(let a=345;a<=999;a+=3)for(let b=111;b<a;b+=5)if(borrow(a,b)===0)threeSub.push([a,b]);
       for(let a=211;a<=999;a+=7)for(let b=11;b<=99;b+=3)if(borrow(a,b)===0)threeSubTwo.push([a,b]);
       dump(A,'＋',pick(twoAdd,25));dump(B,'−',pick(twoSub,25));
-      dump(C,'＋',pick(threeAdd,15));dump(C,'＋',pick(threeAddTwo,10));
-      dump(D,'−',pick(threeSub,15));dump(D,'−',pick(threeSubTwo,10));
+      dump(C,'＋',pick(beside('＋',noCarry,1),5));dump(C,'＋',pick(beside('＋',noCarry,2),10));dump(C,'＋',pick(threeAddTwo,10));
+      dump(D,'−',pick(beside('−',noBorrow,1),5));dump(D,'−',pick(beside('−',noBorrow,2),10));dump(D,'−',pick(threeSubTwo,10));
       return list;
     }
     const B='くりあがりの たしざん',C='くりさがりの ひきざん',F='こたえが 3けたの たしざん',D='3けたの ひっ算',E='0が ある ひっ算';
-    const carryAdd=[],borrowSub=[],hundredAdd=[],threeAdd=[],threeSub=[],hardSub=[[700,286],[500,173],[800,405],[600,258],[900,327],[802,467],[400,236],[601,385],[703,458],[504,267],[300,147],[905,478],[100,8],[100,46],[103,96]];
+    const carryAdd=[],borrowSub=[],hundredAdd=[],carries=(a,b)=>carry(a,b)>=1,borrows=(a,b)=>borrow(a,b)>=1,
+      hardSub=[[340,8],[560,34],[780,46],[120,45],[150,63],[105,16],[102,65],[104,8],[107,39],[101,54],[100,92],[100,57],[100,8],[100,46],[103,96]];
     for(let a=24;a<=79;a++)for(let b=16;b<=79;b++)if(a+b<=99&&carry(a,b)>=1)carryAdd.push([a,b]);
     for(let a=31;a<=98;a++)for(let b=12;b<a;b++)if(borrow(a,b)>=1)borrowSub.push([a,b]);
     for(let a=38;a<=98;a++)for(let b=24;b<=98;b++)if(a+b>=100&&a+b<=180)hundredAdd.push([a,b]);
-    for(let a=123;a<=799;a+=3)for(let b=111;b<=799;b+=5)if(a+b<=999&&carry(a,b)>=1)threeAdd.push([a,b]);
-    for(let a=301;a<=999;a+=3)for(let b=111;b<a;b+=5)if(borrow(a,b)>=1)threeSub.push([a,b]);
     dump(B,'＋',pick(carryAdd,20));dump(C,'−',pick(borrowSub,20));
     dump(F,'＋',pick(hundredAdd,15));
-    dump(D,'＋',pick(threeAdd,15));dump(D,'−',pick(threeSub,15));
-    dump(E,'−',pick(hardSub,15));
+    dump(D,'＋',pick(beside('＋',carries,1),5));dump(D,'＋',pick(beside('＋',carries,2),10));
+    dump(D,'−',pick(beside('−',borrows,1),5));dump(D,'−',pick(beside('−',borrows,2),10));
+    dump(E,'−',hardSub);
     return list;
   }
   buildParenDrillBank(){

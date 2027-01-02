@@ -3084,7 +3084,7 @@ for (const [courseId, bank] of [['h2n', plainHissanBank], ['h2', hissanBank]]) {
     if (match[2] === '＋' && ((left % 10) + (right % 10) >= 10)) carryAdds += 1;
     if (match[2] === '−' && ((left % 10) < (right % 10))) borrowSubs += 1;
     if (match[2] === '＋') plainAdds += 1; else plainSubs += 1;
-    if (question.text === '700 − 286') zeroHeavy += 1;
+    if (question.text === '103 − 96') zeroHeavy += 1;
   }
   if (courseId === 'h2' && (carryAdds < 20 || borrowSubs < 20 || !sawThreeDigit || zeroHeavy < 1)) {
     violated(DRILL_HISSAN_CHECK, `carry ${carryAdds}, borrow ${borrowSubs}, zero-heavy ${zeroHeavy}`, 'grade-2 written arithmetic coverage');
@@ -3723,6 +3723,59 @@ for (const course of drillCourses) {
     violated(DRILL_CUT_RECORD_CHECK, 'moving to the new cuts threw', String(error && error.stack));
   } finally {
     if (cutApp.state.drill) cutApp.exitDrill();
+    drillStorage.clear();
+  }
+}
+// Issue #174: some written sums were replaced in place. Their numbers start over, the other
+// questions keep their dials, and a finished stage stays finished.
+const DRILL_RENEW_CHECK = 'records of the written-sum drills forget only the questions that were replaced';
+observe(DRILL_RENEW_CHECK, 3);
+{
+  const renewApp = new app.constructor();
+  renewApp.props = renewApp.props || {};
+  const dial = { c: 4 }, retired = { c: 6, t: 3, r: 1 };
+  const everyDial = Object.fromEntries(Array.from({ length: 100 }, (_, at) => [at + 1, at % 2 ? dial : retired]));
+  const replaced = { h2n: (no) => (no >= 51 && no <= 65) || (no >= 76 && no <= 90), h2: (no) => no >= 56 && no <= 97 };
+  const read = (id) => renewApp.readDrillProgress()[id];
+  const rows = [{ runs: 3, best: 20 }, { idx: 6, perfect: 5, mistakes: 1, runs: 2, best: 18, again: [2] },
+    { idx: 9, perfect: 7, mistakes: 3, runs: 2, best: 24, miss: 1, again: [1, 4] }, { runs: 2, best: 25 }];
+  try {
+    for (const id of ['h2n', 'h2']) {
+      drillStorage.clear();
+      const cuts = renewApp.drillStageEnds(renewApp.drillCourse(id)).join(',');
+      drillStorage.set('kt_drill_v1', JSON.stringify({ [id]: { opts: everyDial, cuts, stages: rows } }));
+      const moved = read(id), expected = Object.keys(everyDial).filter((no) => !replaced[id](Number(no)));
+      if (Object.keys(moved.opts).join(',') !== expected.join(',') || expected.some((no) => JSON.stringify(moved.opts[no]) !== JSON.stringify(everyDial[no]))) {
+        violated(DRILL_RENEW_CHECK, `${id} kept ${Object.keys(moved.opts).length} dials`, `expected the ${expected.length} dials of questions that stayed`);
+      }
+      const [first, second, third, fourth] = moved.stages;
+      if (first.runs !== 3 || first.best !== 20 || second.idx !== 6 || second.again.join() !== '2' ||
+          JSON.stringify(third) !== JSON.stringify({ idx: 0, perfect: 0, mistakes: 0, runs: 2, best: 24 }) || fourth.runs !== 2 || fourth.best !== 25) {
+        violated(DRILL_RENEW_CHECK, `${id} stages were read as ${JSON.stringify(moved.stages)}`, 'stages 1 and 2 untouched, the run over replaced questions back at its start, every finished stage still finished');
+      }
+      // The replaced questions are asked again, and what is saved from here on is not touched again.
+      renewApp.startDrill(id, false, 'input', 2);
+      const range = renewApp.drillStageRange(renewApp.drillCourse(id), 2), skip = renewApp.state.drill.skip;
+      if (skip.some((at) => replaced[id](at + 1)) || !skip.length) violated(DRILL_RENEW_CHECK, `${id} stage 3 skipped ${skip}`, 'only remembered questions that stayed');
+      // Written sums take their digits from the ones place.
+      for (let turn = 0; turn < 60 && !renewApp.state.drill.done; turn += 1) {
+        renewApp.setState({ input: [...String(renewApp.drillQuestion().ans)].reverse().join('') }); renewApp.drillSubmit(); renewApp.drillFlushEcho();
+      }
+      renewApp.exitDrill();
+      const after = read(id), answered = Object.keys(after.opts).filter((no) => replaced[id](Number(no)));
+      const asked = Array.from({ length: range.to - range.from }, (_, at) => range.from + at + 1).filter(replaced[id]);
+      if (answered.join(',') !== asked.join(',') || after.stages[2].runs !== 3) {
+        violated(DRILL_RENEW_CHECK, `${id} kept new dials for ${answered}, stage 3 runs ${after.stages[2].runs}`, `expected new dials for ${asked} and 3 runs`);
+      }
+    }
+    // Another course has nothing to replace.
+    drillStorage.clear();
+    drillStorage.set('kt_drill_v1', JSON.stringify({ p2: { opts: everyDial, cuts: '25,50,75,100', stages: rows } }));
+    if (Object.keys(read('p2').opts).length !== 100 || read('p2').stages[2].idx !== 9) violated(DRILL_RENEW_CHECK, 'a course without replaced questions was changed', JSON.stringify(read('p2').stages));
+  } catch (error) {
+    violated(DRILL_RENEW_CHECK, 'reading a record from before the replacement threw', String(error && error.stack));
+  } finally {
+    if (renewApp.state.drill) renewApp.exitDrill();
     drillStorage.clear();
   }
 }
