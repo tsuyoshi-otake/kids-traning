@@ -69,37 +69,29 @@ export function auditLearningEdge(runtime) {
 
   // ---- Moving between steps ---------------------------------------------
   function steps() {
-    const app=learner(8),stat=app.topicStat(app.curP(),BANK);
-    const levels=app.unitStages(BANK),top=levels[2];
-    assert.deepEqual(levels,[1,3,5]);
+    const app=learner(8),unit=app.curriculumUnit(BANK),stat=app.topicStat(app.curP(),BANK),top=5;
     let quick=false;
     app.quickAnswer=()=>quick;
-    const at=()=>[stat.supportDepth,stat.half];
     const move=(half,solved,stage=top)=>{
       stat.evidenceWindow=(stat.evidenceWindow||[]).concat(solved?1:0).slice(-6);
-      app.moveLearningStep(stat,{half},solved,BANK,stage,top);
-      return at();
+      app.moveLearningStep(app.curP(),stat,{half},solved,unit,stage,top);
+      return stat.half;
     };
-    assert.deepEqual(move(0,true),[0,0],'one slow success stays');
-    assert.deepEqual(move(0,true),[0,1],'two in a row move up');
-    assert.deepEqual(move(1,true),[0,1],'the top step stays');
-    assert.deepEqual(move(1,false),[0,0],'one miss moves half a level');
-    assert.deepEqual(move(0,false),[2,1],'a second in a row moves much further');
-    assert.deepEqual(move(1,false,1),[2,0],'the lowest level is the end');
-    assert.deepEqual(move(0,true,1),[2,1],'each success climbs one step');
-    assert.deepEqual(move(0,true,1),[1,0],'also when a review supplied the easier half');
-    assert.deepEqual(move(0,false,3),[2,1]);
-    assert.deepEqual(move(1,true,1),[1,0]);
-    assert.deepEqual(move(0,true,3),[1,1]);
-    assert.deepEqual(move(1,true,3),[0,0]);
+    assert.equal(move(0,true),0,'one slow success stays');
+    assert.equal(move(0,true),1,'two in a row move up');
+    assert.equal(move(1,true),1,'the harder half stays');
+    assert.equal(move(0,true),1,'also when a review supplied the easier half');
+    assert.equal(move(1,false),0,'one miss returns to the easier half');
+    assert.equal(move(0,false),0);
+    assert.equal(stat.support,undefined,'nothing is known to help, so the level stays');
     stat.evidenceWindow=[];
     quick=true;
-    assert.deepEqual(move(0,true),[0,1],'a quick success moves at once');
-    assert.deepEqual(move(undefined,false),[1,1],'a level without halves moves as a whole');
-    assert.deepEqual(move(undefined,false),[2,1]);
-    assert.deepEqual(move(undefined,false),[2,1]);
-    assert.deepEqual(move(undefined,true),[1,0],'and climbs one level at a time');
-    assert.deepEqual(move(undefined,true),[0,0]);
+    assert.equal(move(0,true),1,'a quick success moves at once');
+    assert.equal(move(undefined,true),0,'a level without halves has one step');
+    move(0,true);
+    stat.support={stage:3,skill:'somekind'};
+    assert.equal(move(undefined,true,3),0,'the earned level starts again with the easier half');
+    assert.equal(stat.support,undefined,'one success ends the step back');
 
     // The easier half alone does not complete a level.
     const fresh=app.blankUnitStat();
@@ -110,48 +102,50 @@ export function auditLearningEdge(runtime) {
     assert.equal(app.wantedHalf({...fresh,level:5,retentionStartedAt:1},BANK,5,'mixed'),null,'a finished unit returns with both halves');
   }
 
-  // Someone who cannot solve a level reaches the first one, whatever mix of
-  // whole and halved levels the unit has, and returns without skipping a level.
-  function wayDown() {
-    const units=[['math.g1.sub',1],['math.g1.add',1],['math.g1.money',1],['japanese.g1.dokkai',1],['math.g2.hissan',2],[SUB,2],['math.g4.number-calculation',4],[BANK,8]];
-    // The levels of letters, kanji and times tables are ranges. A missed item is
-    // only remembered at its own level, so one success leads straight back.
-    const ranges=[['japanese.g1.moji',1],['japanese.g1.kokugo',1],['math.g2.mul',2]];
-    for(const [id,grade] of units.concat(ranges)) {
-      const range=ranges.some(r=>r[0]===id),lowest=range?2:0;
-      const app=learner(grade),p=app.curP(),stat=app.topicStat(p,id),levels=app.unitStages(id),path=[];
+  // Someone who solves nothing for a long time meets other kinds as well, and
+  // returns with one success. SkillSupportAudit covers where each kind leads,
+  // MemoryPacingAudit the letters, kanji and facts, whose kinds hold many items.
+  function longWay() {
+    const units=[['math.g1.sub',1],['math.g1.add',1],['math.g1.shape',1],['japanese.g1.dokkai',1],
+      ['math.g2.hissan',2],[SUB,2],['math.g4.number-calculation',4],['math.g6.ratio-data',6],['japanese.g6.keigo-vocabulary',6],[BANK,8]];
+    for(const [id,grade] of units) {
+      const app=learner(grade),p=app.curP(),stat=app.topicStat(p,id),unit=app.curriculumUnit(id),top=app.unitStages(id).at(-1);
       app.quickAnswer=()=>false;
-      const s=app.buildSession(p,1);
-      Object.assign(s,{activeTargetTopic:id,targetTopics:[id],reviewTopics:[],questions:[]});
-      app.setState({session:s});
-      stat.level=5;
+      const seen=[];
+      let s;
+      const start=()=>{
+        s=Object.assign(app.buildSession(p,1),{activeTargetTopic:id,targetTopics:[id],reviewTopics:[],questions:[]});
+        app.setState({session:s});
+      };
+      start();
+      stat.level=top;
       const answer=solved=>{
         const q=app.generateSessionQuestion(p,s,'target');
-        path.push(levels.indexOf(q.difficulty));
+        seen.push(q.difficulty+' '+app.practiceSkill(q));
         app.recordEvidence(p,q,solved?'independent':'incorrect',solved?1:0,{});
+        return q;
       };
-      const shown=()=>id+' went '+path.map(i=>levels[i]).join(' ');
-      for(let i=0;i<6;i++)answer(false);
-      assert.equal(path.at(-1),lowest,shown()+' while nothing was solved');
-      // Saved progress keeps the distance.
-      const saved=app.normalizeUnitStat(JSON.parse(JSON.stringify(stat)));
-      assert.deepEqual([saved.supportDepth,saved.half],[stat.supportDepth,stat.half]);
-      assert.equal(stat.supportDepth,levels.length-1-lowest);
-      path.length=0;
-      for(let i=0;i<10&&path.at(-1)!==levels.length-1;i++)answer(true);
-      assert.equal(path.at(-1),levels.length-1,shown()+' and did not return');
-      if(range)assert.equal(path.length,2,shown()+' instead of straight back');
-      else for(let i=1;i<path.length;i++)assert.ok([0,1].includes(path[i]-path[i-1]),shown()+' on the way back');
+      for(let i=0,same=1;i<40;i++){
+        // A session asks the unit it teaches ten times.
+        if(i%10===0)start();
+        answer(false);
+        same=i&&seen[i]===seen[i-1]?same+1:1;
+        assert.ok(same<=3,id+' asks the same kind again and again: '+seen.join(', '));
+      }
+      const kinds=new Set(Array.from({length:200},()=>app.practiceSkill(app.genFor(id,p,top)))).size;
+      assert.ok(new Set(seen.map(x=>x.slice(2))).size>=Math.min(3,kinds),id+' offers several kinds: '+seen.join(', '));
+      const back=!!app.supportStep(stat,unit),q=answer(true);
+      assert.equal(q.difficulty<top,back);
+      assert.equal(app.generateSessionQuestion(p,s,'target').difficulty,top,id+' returns with one success');
     }
   }
 
-  // Reviews may ask for another half. No answer pattern may stop the climb, and
-  // misses must quickly lead to a question that can be solved.
+  // Reviews may ask for another half. No answer pattern may stop the climb.
   function sessions() {
     for(const [id,grade] of [[SUB,2],['math.g4.number-calculation',4],[BANK,8]]) for(const ability of [1,3,5]) {
       const app=learner(grade),p=app.curP();
       app.quickAnswer=()=>false;
-      let s,below=0,missed=0,runs=0;
+      let s,below=0;
       for(let i=0;i<180;i++){
         if(i%10===0){
           s=app.buildSession(p,1);
@@ -162,12 +156,8 @@ export function auditLearningEdge(runtime) {
         app.recordEvidence(p,q,solved?'independent':'incorrect',solved?1:0,{});
         if(app.topicStat(p,id).retentionStartedAt)break;
         below=solved&&q.difficulty<level?below+1:0;
-        missed=solved?0:missed+1;
-        if(missed===3)runs++;
-        assert.ok(below<=(app.unitStages(id).length-1)*2,id+' stays below level '+level+' after '+below+' successes');
-        assert.ok(missed<=6,id+' level '+level+' leaves '+missed+' misses in a row');
+        assert.ok(below<=1,id+' stays below level '+level+' after a success');
       }
-      assert.ok(runs<=9,id+' at ability '+ability+' has '+runs+' runs of three misses');
     }
   }
 
@@ -474,6 +464,9 @@ export function auditLearningEdge(runtime) {
     assert.equal(app.takeFollowUp(s,[BANK]),'','a unit the parent turned off does not return');
     app.planFollowUp(s,{sessionRole:'review'},'math.g8.congruence-proof',true);
     assert.equal(s.followUpTopic,undefined);
+    Object.assign(s,{mixedClusterLeft:3,followedUp:''});
+    app.planFollowUp(s,{sessionRole:'mixed'},BANK,false,true);
+    assert.deepEqual([s.followUpTopic,s.mixedClusterLeft],[undefined,0],'a kind that stays too hard makes room for another unit');
   }
 
   // ---- Every hint --------------------------------------------------------
@@ -523,12 +516,12 @@ export function auditLearningEdge(runtime) {
     Math.random=()=>(seed=Math.imul(seed,16807)>>>0)/2**32;
     const shared=learner(6);
     halves(shared);
-    steps();wayDown();sessions();selection();reviewWaits();pace();sequence();interruptions();frames();choices();followUp();storage();
+    steps();longWay();sessions();selection();reviewWaits();pace();sequence();interruptions();frames();choices();followUp();storage();
     hints(shared);
     arithmeticSupport();resumeHelp();
   }finally{
     Math.random=random;
     for(const app of apps)app.clearStall();
   }
-  return {observations:{'learning edge: ten steps, own pace, stalled questions and follow-ups':1}};
+  return {observations:{'learning edge: two halves, own pace, stalled questions and follow-ups':1}};
 }

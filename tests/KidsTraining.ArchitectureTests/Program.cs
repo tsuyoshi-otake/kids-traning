@@ -798,10 +798,10 @@ internal static class Program
             html.Contains("if(!best)throw new Error('Unable to generate a learning question')", StringComparison.Ordinal),
             "session and cross-session question deduplication is missing a bounded terminal fallback");
         Assert(
-            html.Contains("Number(s.supportTopics[id])", StringComparison.Ordinal) &&
-            html.Contains("const supportTopics=sess.supportTopics||(sess.supportTopics={})", StringComparison.Ordinal) &&
-            html.Contains("if(outcome==='independent')delete supportTopics[id]", StringComparison.Ordinal) &&
-            html.Contains("else supportTopics[id]=Number(s.supportDepth)", StringComparison.Ordinal),
+            html.Contains("easierKind(p,q,unit,stage)", StringComparison.Ordinal) &&
+            html.Contains("if(easier)stat.support=easier;", StringComparison.Ordinal) &&
+            html.Contains("if(support&&skill!==support.skill)return false;", StringComparison.Ordinal) &&
+            !html.Contains("supportDepth", StringComparison.Ordinal),
             "assisted or incorrect outcomes do not adapt the next question difficulty");
         Assert(
             html.Contains("q.difficulty=stage;q.grade=unit.grade;q.unitGrade=unit.grade;q.unitId=unit.id", StringComparison.Ordinal),

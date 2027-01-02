@@ -108,7 +108,7 @@ export function auditExtendedReading(Component,observe,violated){
       }
       const progress=sibling.unitStats[id]=Object.assign(app.blankUnitStat(),{
         attempts:4,independent:2,readingHistory:page.readingHistory,level:item.stage});
-      const session={activeTargetTopic:id,targetAsked:0,targetIndependent:0,supportTopics:{},
+      const session={activeTargetTopic:id,targetAsked:0,targetIndependent:0,
         questionCounts:{},lastQuestionKey:'',questions:[],idx:0};
       const next=app.generateSessionQuestion(sibling,session,'target');
       assert.equal(next.reading?.focus,'feeling');

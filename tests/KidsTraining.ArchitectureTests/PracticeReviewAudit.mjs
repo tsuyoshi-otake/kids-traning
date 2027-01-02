@@ -17,7 +17,7 @@ export function auditPracticeReview(Component, observe, violated, corpus) {
     return p;
   };
   const session=(id)=>({activeTargetTopic:id,targetTopics:[id],questions:[],idx:0,correct:0,
-    supportTopics:{},questionCounts:{},lastQuestionKey:'',reviewTopics:[],targetAsked:0,targetIndependent:0,rolePlan:['target','exit']});
+    questionCounts:{},lastQuestionKey:'',reviewTopics:[],targetAsked:0,targetIndependent:0,rolePlan:['target','exit']});
 
   check('all authored stages and lower reading levels have distinct items',app=>{
     const p=learner(app,1);
@@ -111,7 +111,7 @@ export function auditPracticeReview(Component, observe, violated, corpus) {
 
   for (const grade of [1,2,3])check('grade '+grade+' generated practice targets missed punctuation',app=>{
     const p=learner(app,grade),id='japanese.g'+grade+'.bun';
-    let control=0,matched=0;
+    let control=0,matched=0,waited=0;
     for(let i=0;i<90;i++){
       const s=session(id),kind=['stop','comma','speech'][i%3];
       let q;
@@ -123,18 +123,27 @@ export function auditPracticeReview(Component, observe, violated, corpus) {
       const stat=p.unitStats[id]={...app.blankUnitStat(),level:3};
       app.registerSessionQuestion(p,s,q,app.questionIdentity(q),'target');
       app.recordEvidence(p,q,['incorrect','assisted','revealed'][i%3],0);
-      assert.equal(app.sessionStage(p,s,id,'target'),2);
-      const baseline=app.genFor(id,p,2);
+      assert.equal(app.sessionStage(p,id,'target'),3,'one miss keeps the level');
+      const baseline=app.genFor(id,p,3);
       if(baseline.punctuation?.kind===kind&&baseline.prompt!==q.prompt)control++;
       const next=app.generateSessionQuestion(p,s,'target');
       assert.notEqual(next.prompt,q.prompt);
       if(next.punctuation?.kind===kind){
         matched++;
-        assert.equal(next.practiceStep,'bridge');
+        assert.equal(next.practiceStep,'similar');
+      }else{
+        // A kind from the harder half waits for one success in the easier half.
+        assert.equal(q.half??Number(app.curriculumUnit(id).lateSkills[3].includes(app.practiceSkill(q))),1);
+        assert.equal(next.half,0);
+        app.recordEvidence(p,next,'independent',1);
+        const back=app.generateSessionQuestion(p,s,'target');
+        assert.equal(back.punctuation?.kind,kind);
+        assert.equal(back.practiceStep,'similar');
+        waited++;
       }
       assert.equal(stat.practiceReviews.length,1);
     }
-    assert.ok(matched===90&&matched>control,'matched '+matched+' control '+control);
+    assert.ok(matched+waited===90&&matched>control,'matched '+matched+' waited '+waited+' control '+control);
     observe('grade '+grade+' fresh punctuation practice '+matched+'/90 vs random first draw '+control,matched);
   });
 
@@ -218,7 +227,7 @@ export function auditPracticeReview(Component, observe, violated, corpus) {
     assert.equal(stat.practiceReviews[0].stage,3);
     app.recordEvidence(p,q,'independent',1);
     assert.equal(stat.practiceReviews[0].hits,0);
-    assert.equal(stat.supportDepth,0);
+    assert.equal(stat.support,undefined);
     const other={...q,diagram:{kind:'angle',values:[90]},skill:'angle-size',prompt:'角の大きさは？'};
     app.recordEvidence(p,other,'independent',1);
     assert.equal(stat.practiceReviews[0].hits,0);

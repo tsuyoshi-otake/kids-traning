@@ -22,7 +22,7 @@ export function auditLearningActivities(Component, observe, violated) {
   const quiz = (app, q) => {
     app.setState({ screen:'quiz', ...app.freshQ(), session:{
       questions:[q], idx:0, rolePlan:['target','target','target','exit'], activeTargetTopic:q.unitId,
-      targetAsked:2, targetIndependent:1, supportTopics:{},
+      targetAsked:2, targetIndependent:1,
     }});
     return app.renderVals();
   };

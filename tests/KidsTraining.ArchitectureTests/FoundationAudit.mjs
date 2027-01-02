@@ -60,27 +60,43 @@ export function auditFoundation(app) {
         stat.attempts++;
         app.recordPracticeReview(stat, task, outcome, task.difficulty, Date.now());
       };
+      const marks = () => JSON.stringify([profile, { ...session, checked: 0 }]);
+      // Two choices, one answer, then the reason. Nothing else changes.
+      const answerCard = panel => {
+        const choices = panel.children[2].children;
+        assert.equal(choices.length, 2);
+        choices[0].props.onClick();
+        const resolved = app.state.lastResult;
+        assert.match(resolved.foundation, /^(right|wrong)$/);
+        assert.equal(app.foundationView(resolved).children[2].props.role, 'status');
+        choices[1].props.onClick();
+        assert.equal(app.state.lastResult, resolved, 'ignore stale taps');
+      };
       record(first, 'incorrect');
-      record(first, 'assisted');
-      assert.equal(app.foundationView({...lr, q:first}), null, 'one prompt');
+      assert.equal(app.foundationView({...lr, q:first}), null, 'one miss');
       record(q, 'revealed');
       stat.practiceReviews = app.practiceQueue(JSON.parse(JSON.stringify(stat)));
       assert.equal(app.foundationView({...lr, correct:true, helped:false}), null);
       assert.equal(app.foundationView({...lr, q:{...q, skill:'unrelated'}}), null);
-      const before = JSON.stringify([profile, session]);
+      const before = marks();
+      // The first one of a kind is part of the lesson, except for facts to remember.
+      assert.equal(app.foundationRequired(lr), !app.memoryTopic(q), id);
+      if (app.foundationRequired(lr)) {
+        const copied = { ...lr, copied: true };
+        if (app.answerCopyPending()) assert.equal(app.foundationView(lr), null, 'the answer is entered first');
+        app.setState({ lastResult: copied });
+        app._feedbackTapAt = 0;
+        answerCard(app.foundationView(copied));
+        assert.deepEqual(session.checked, [app.practiceCode(q)]);
+        assert.equal(app.foundationRequired(), false);
+        app.setState({ lastResult: lr });
+      }
+      // Afterwards it is an offer.
       const start = app.foundationView(lr);
       assert.equal(start?.type, 'button', id + ' ' + app.practiceSkill(q));
       start.props.onClick();
-      const panel = app.foundationView(app.state.lastResult);
-      const choices = panel.children[2].children;
-      assert.equal(choices.length, 2);
-      choices[0].props.onClick();
-      const resolved = app.state.lastResult;
-      assert.match(resolved.foundation, /^(right|wrong)$/);
-      assert.equal(app.foundationView(resolved).children[2].props.role, 'status');
-      choices[1].props.onClick();
-      assert.equal(app.state.lastResult, resolved, 'ignore stale taps');
-      assert.equal(JSON.stringify([profile, session]), before, 'never change marks or evidence');
+      answerCard(app.foundationView(app.state.lastResult));
+      assert.equal(marks(), before, 'never change marks or evidence');
       record(q, 'independent');
       assert.equal(app.foundationView(lr), null, 'independent retry');
       session.unitPractice = {missed:[{q:first},{q}]};

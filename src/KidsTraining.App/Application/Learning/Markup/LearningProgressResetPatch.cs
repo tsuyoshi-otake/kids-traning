@@ -119,7 +119,7 @@ internal static partial class LearningMarkupPatcher
     const opts=options||{},current=this.curP();
     if(!current)return false;
     this.ensureLearningProfile(current);
-    const mastery={},skillStats={},unitStats={},blank={attempts:0,independent:0,assisted:0,revealed:0,errors:0,confidence:.05,reviewStep:0,retentionStep:0,lastAttemptAt:null,nextReviewAt:null,retentionStartedAt:null,masteredAt:null,level:1,stageAttempts:0,stageIndependent:0,evidenceWindow:[],supportDepth:0,half:0,consecutiveBlocks:0,recentQuestionFingerprints:[],multiplicationFacts:{}};
+    const mastery={},skillStats={},unitStats={},blank={attempts:0,independent:0,assisted:0,revealed:0,errors:0,confidence:.05,reviewStep:0,retentionStep:0,lastAttemptAt:null,nextReviewAt:null,retentionStartedAt:null,masteredAt:null,level:1,stageAttempts:0,stageIndependent:0,evidenceWindow:[],half:0,consecutiveBlocks:0,recentQuestionFingerprints:[],multiplicationFacts:{}};
     for(const k of Object.keys(this.topics)){mastery[k]=.05;skillStats[k]={...blank,multiplicationFacts:{}};}
     for(const unit of this.curriculumCatalog())unitStats[unit.id]={...blank,multiplicationFacts:{}};
     const reset={...current,streak:0,passBlockedStreak:0,stars:mode==='full'?0:(Number(current.stars)||0),xp:mode==='full'?0:(Number(current.xp)||0),

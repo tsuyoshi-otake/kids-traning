@@ -18,7 +18,7 @@ export function auditMemoryPacing(runtime) {
     const profile = app.ensureLearningProfile({ name: 'テスト', grade: unit.grade, mastery: {}, xp: 0, stars: 0 });
     app.setState({ profiles: [profile], profileIdx: 0, settings: app.defaultSettings(), muted: true });
     Object.assign(profile.unitStats[unit.id], { level }, saved);
-    const session = { questions: [], supportTopics: {}, questionCounts: {}, targetTopics: [unit.id], activeTargetTopic: unit.id, reviewTopics: [] };
+    const session = { questions: [], questionCounts: {}, targetTopics: [unit.id], activeTargetTopic: unit.id, reviewTopics: [] };
     return { profile, session, unit, get stat() { return profile.unitStats[unit.id]; } };
   }
   function ask(child, role = 'target') {
@@ -134,7 +134,7 @@ export function auditMemoryPacing(runtime) {
     // A letter missed on an earlier level still comes back after the level has risen.
     const risen = learner(units.find(u => u.id === 'japanese.g1.moji'), 4);
     let katakana; while (!katakana) { const q = app.genFor(risen.unit.id, risen.profile, 4); if (q.subtype === 'katakana') katakana = q; }
-    katakana.sessionRole = 'target'; reply(risen, katakana, false); risen.stat.level = 5; risen.stat.supportDepth = 0;
+    katakana.sessionRole = 'target'; reply(risen, katakana, false); risen.stat.level = 5;
     let back = false; for (let i = 0; i < 6 && !back; i++) { const q = ask(risen); back = q.prompt === katakana.prompt; reply(risen, q, true); }
     assert.ok(back, 'a missed katakana returns on level 5');
 

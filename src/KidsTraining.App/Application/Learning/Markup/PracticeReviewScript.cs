@@ -26,7 +26,7 @@ internal static partial class LearningMarkupPatcher
     if(q.isCount)return 'count';
     if(q.isGroups)return 'group-total';
     if(q.isTape)return 'tape';
-    if(q.isChart)return q.isTable?'read-table':/いちばん/.test(text)?'chart-extreme':/あわせ|ちがい/.test(text)?'chart-compare':'chart-read';
+    if(q.isChart)return q.isTable?'read-table':/いちばん/.test(text)?'chart-extreme':/あわせ|ちがい| より /.test(text)?'chart-compare':'chart-read';
     if(q.isFracViz)return /[+＋−-]/.test(text)?'fraction-'+text.match(/[+＋−-]/)[0]:'fraction-parts';
     if(q.grade<=3&&topic==='frac'&&/\d\.\d/.test(text))return 'decimal-'+(text.match(/[+＋−-]/)||['tenths'])[0];
     if(topic==='keyboard'){
@@ -58,6 +58,7 @@ internal static partial class LearningMarkupPatcher
       if(topic==='order'&&/しるし/.test(text))return 'compare';
       if(topic==='measure')return /kg|グラム/.test(text)?'mass':/mL|dL|L/.test(text)?'capacity':'length';
       if(topic==='kazu'){
+        if(q.isOrder)return 'ordinal';
         if(/いちばん|大きい|小さい/.test(text))return 'compare';
         if(/まえ|つぎ|あと/.test(text))return 'sequence';
         if(/を 10で わると/.test(text))return 'divide-ten';
@@ -189,8 +190,7 @@ internal static partial class LearningMarkupPatcher
     return stat.practiceReviews.slice(0,6).filter(r=>this.validPracticeRef(r)&&[0,1].includes(r.hits)&&
       Number.isSafeInteger(r.after)&&r.after>=0&&r.after<=(Number(stat.attempts)||0)+2&&
       Number.isInteger(r.misses)&&r.misses>0&&r.misses<=3)
-      .map(({skill,item,stage,hits,after,misses,at,varied})=>({skill,item,stage,hits,after,misses,at,
-        ...(varied===true&&misses>=2&&!hits?{varied:true}:{})}));
+      .map(({skill,item,stage,hits,after,misses,at})=>({skill,item,stage,hits,after,misses,at}));
   }
   spacedQueue(stat){
     if(!Array.isArray(stat?.spacedReviews))return [];
@@ -246,11 +246,12 @@ internal static partial class LearningMarkupPatcher
     const previous=queue[index],attempt=stat.attempts;
     if(!solved){
       if(index>=0)queue.splice(index,1);
-      // A miss on a scaffold must not lower the level required for recovery.
-      // Two failures on the same prompt alone do not establish a pattern.
-      const varied=skill&&previous?.skill===skill&&!previous.hits&&(previous.item!==item||previous.varied);
+      // A miss on a scaffold must not lower the level required for recovery. An
+      // independent answer starts the count again. A third miss in a row rests
+      // the kind for two questions.
+      const misses=Math.min(3,(previous&&!previous.hits?previous.misses:0)+1);
       queue.unshift({skill,item,stage:Math.max(stage,previous?.stage||0),hits:0,
-        after:attempt,misses:Math.min(3,(previous?.misses||0)+1),at:now,...(varied?{varied:true}:{})});
+        after:misses===3?attempt+2:attempt,misses,at:now});
     }else if(previous&&stage>=previous.stage&&this.practiceReady(previous,attempt-1,now)){
       queue.splice(index,1);
       // One independent answer earns a later check, not instant mastery.
@@ -265,6 +266,16 @@ internal static partial class LearningMarkupPatcher
   }
   practiceReady(review,attempts,now){
     return review.after<=attempts||now-review.at>=86400000;
+  }
+  // Even the easiest question stays too hard. Every kind on the way down rests
+  // for two questions, so that others come first.
+  restHardKinds(stat){
+    delete stat.support;
+    stat.practiceReviews=this.practiceQueue(stat).map(r=>r.misses===3&&!r.hits?{...r,after:stat.attempts+2}:r);
+  }
+  restingSkills(stat){
+    return this.practiceQueue(stat).filter(r=>r.skill&&!r.hits&&r.misses===3&&
+      !this.practiceReady(r,stat.attempts,Date.now())).map(r=>r.skill);
   }
   practicePlan(stat){
     if(!stat?.practiceReviews?.length&&!stat?.spacedReviews?.length)return [];

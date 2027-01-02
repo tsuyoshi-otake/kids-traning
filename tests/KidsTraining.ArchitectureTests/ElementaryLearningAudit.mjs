@@ -19,7 +19,7 @@ export function auditElementaryLearning(Component, observe, violated) {
   };
   const quiz = (app, q) => {
     app.setState({ screen: 'quiz', session: { questions: [q], idx: 0, rolePlan: ['target','target','target','exit'],
-      activeTargetTopic: q.unitId, targetAsked: 2, targetIndependent: 1, supportTopics: {} } });
+      activeTargetTopic: q.unitId, targetAsked: 2, targetIndependent: 1 } });
     return app.renderVals();
   };
   const feedback = (app, q, correct) => {
@@ -106,18 +106,15 @@ export function auditElementaryLearning(Component, observe, violated) {
     check('grade ' + grade + ' support never stacks the review discount twice', app => {
       const p = profile(app, grade), id = 'math.g' + grade + '.add', stat = p.unitStats[id];
       stat.level = 4;
-      const s = { supportTopics: {}, targetAsked: 0, targetIndependent: 0 };
-      app.state.session = s;
+      app.state.session = { targetAsked: 0, targetIndependent: 0 };
       const answer = (difficulty, outcome) => app.recordEvidence(p, { unitId: id, topic: 'add', sessionRole: 'target', difficulty }, outcome, outcome === 'independent' ? 1 : 0, {});
+      const stages = () => ['target', 'review'].map(role => app.sessionStage(p, id, role));
       answer(4, 'incorrect');
-      assert.equal(app.sessionStage(p, s, id, 'target'), 3);
-      assert.equal(app.sessionStage(p, s, id, 'review'), 3);
-      answer(3, 'revealed');
-      assert.equal(app.sessionStage(p, s, id, 'review'), 2);
-      answer(2, 'independent');
-      assert.equal(app.sessionStage(p, s, id, 'target'), 3);
+      assert.deepEqual(stages(), [4, 3], 'a review that is due may be one level easier');
+      stat.support = { stage: 3, skill: app.questionFingerprint('add|regroup') };
+      assert.deepEqual(stages(), [3, 3]);
       answer(3, 'independent');
-      assert.equal(app.sessionStage(p, s, id, 'target'), 4);
+      assert.equal(app.sessionStage(p, id, 'target'), 4);
       assert.equal(stat.level, 4);
       assert.deepEqual(stat.evidenceWindow, [0]);
       for (let n = 0; n < 4; n++) answer(4, 'independent');
@@ -174,16 +171,17 @@ export function auditElementaryLearning(Component, observe, violated) {
       }
     });
 
-    check('grade ' + grade + ' support steps through the authored levels and restores the earned level', app => {
+    check('grade ' + grade + ' support uses the authored levels and restores the earned level', app => {
       const p = profile(app, grade);
       const unit = app.curriculumCatalog().find(u => u.grade === grade && app.unitStages(u).join() === '1,3,5');
-      const id = unit.id, s = { supportTopics: {}, targetAsked: 0, targetIndependent: 0 };
-      app.state.session = s;
-      p.unitStats[id].level = 5;
-      for (const [difficulty, outcome, next] of [[5, 'incorrect', 3], [3, 'revealed', 1], [1, 'independent', 3], [3, 'independent', 5]]) {
-        assert.equal(app.sessionStage(p, s, id, 'target'), difficulty);
-        app.recordEvidence(p, {unitId:id, topic:unit.topicId, sessionRole:'target', difficulty}, outcome, outcome === 'independent' ? 1 : 0, {});
-        assert.equal(app.sessionStage(p, s, id, 'target'), next);
+      const id = unit.id, stat = p.unitStats[id];
+      app.state.session = { targetAsked: 0, targetIndependent: 0 };
+      stat.level = 5;
+      for (const [support, difficulty] of [[undefined, 5], [3, 3], [1, 1], [2, 5], [5, 5]]) {
+        stat.support = support && { stage: support, skill: 'somekind' };
+        assert.equal(app.sessionStage(p, id, 'target'), difficulty);
+        app.recordEvidence(p, {unitId:id, topic:unit.topicId, sessionRole:'target', difficulty}, 'independent', 1, {});
+        assert.equal(app.sessionStage(p, id, 'target'), 5);
       }
     });
 

@@ -74,7 +74,7 @@ internal static partial class LearningMarkupPatcher
     const text=value=>String(value).normalize('NFKC').replace(/\s+/g,'');
     // The same words are fine when the picture asks for something else.
     const other=this.siblingQuestion(q,item=>this.lessonKind(item)===kind&&
-      (text(item.prompt)!==text(q.prompt)||!!this.unitReviewVisual(item)),kind===this.practiceSkill(q)?this.practiceCode(q):'',160);
+      (text(item.prompt)!==text(q.prompt)||!!this.unitReviewVisual(item)),kind===this.practiceSkill(q)?this.practiceCode(q):'',1000);
     if(!other)return null;
     const choices=other.mode==='choices'?other.choices.map(String):[];
     return card(other.prompt,choices.join(choices.some(choice=>choice.length>8)?'\n':'　'),other.explanation,

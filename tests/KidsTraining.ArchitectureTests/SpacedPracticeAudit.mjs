@@ -30,7 +30,7 @@ export function auditSpacedPractice(runtime) {
           app.recordEvidence(p, { ...first, sessionRole: 'mixed' }, 'independent', 1);
           const before = structuredClone(stat);
           const s = { activeTargetTopic: id, targetTopics: [id], questions: [],
-            supportTopics: {}, questionCounts: {}, lastQuestionKey: '', reviewTopics: [id] };
+            questionCounts: {}, lastQuestionKey: '', reviewTopics: [id] };
           now += day;
           const q = app.generateSessionQuestion(p, s, 'review');
           assert.equal(q.unitId, id);
@@ -142,10 +142,9 @@ export function auditSpacedPractice(runtime) {
     stat.retentionStartedAt = now - 1;
     stat.level = app.terminalUnitStage(id);
     stat.nextReviewAt = now;
-    const s = { supportTopics: {} };
-    assert.equal(app.sessionStage(p, s, id, 'review'), stat.level);
+    assert.equal(app.sessionStage(p, id, 'review'), stat.level);
     stat.nextReviewAt = now + 21 * day;
-    assert.equal(app.sessionStage(p, s, id, 'review'), 3);
+    assert.equal(app.sessionStage(p, id, 'review'), 3);
     mark('independent');
     assert.equal(stat.retentionStep, 0);
     assert.equal(stat.nextReviewAt, now + 21 * day);

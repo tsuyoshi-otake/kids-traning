@@ -31,8 +31,8 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(markup, "revealAnswer(){",
             "revealAnswer(){if(this.state.session?.unitPractice)return this.finishUnitItem(this.cur(),3,'revealed','わからない');",
             StringComparison.Ordinal);
-        markup = ReplaceRequired(markup, "next(){if(this.answerCopyPending())return;",
-            "next(){if(this.answerCopyPending())return;if(this.state.session?.unitPractice)return this.nextUnitItem();",
+        markup = ReplaceRequired(markup, "next(){if(this.answerCopyPending()||this.foundationRequired())return;",
+            "next(){if(this.answerCopyPending()||this.foundationRequired())return;if(this.state.session?.unitPractice)return this.nextUnitItem();",
             StringComparison.Ordinal);
         markup = ReplaceRequired(markup, "quitQuiz(){this.stopEnglishSpeech();",
             "quitQuiz(){if(this.state.session?.unitPractice)return this.leaveUnitPractice();this.stopEnglishSpeech();",

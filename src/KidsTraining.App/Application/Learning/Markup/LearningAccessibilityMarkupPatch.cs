@@ -49,7 +49,7 @@ internal static partial class LearningMarkupPatcher
             "      next:()=>this.next(),",
             """
       next:event=>{
-        if(this.state.screen!=='feedback'||this.state.lastResult!==lr||this._advanceBusy||this.answerCopyPending())return;
+        if(this.state.screen!=='feedback'||this.state.lastResult!==lr||this._advanceBusy||this.answerCopyPending()||this.foundationRequired()||lr.checked&&this.justTapped())return;
         this.rememberQuizTap(event,this.state.session.idx+1);
         this.next();
       },

@@ -51,6 +51,7 @@ import { auditPrimaryPractice } from './PrimaryPracticeAudit.mjs';
 import { auditQuizNavigation } from './QuizNavigationAudit.mjs';
 import { auditAiHints } from './AiHintAudit.mjs';
 import { auditLearningEdge } from './LearningEdgeAudit.mjs';
+import { auditSkillSupport } from './SkillSupportAudit.mjs';
 import { auditTutorArithmetic } from './TutorArithmeticAudit.mjs';
 import { auditTutorPractice } from './TutorPracticeAudit.mjs';
 import { auditTutorSession } from './TutorSessionAudit.mjs';
@@ -1347,18 +1348,17 @@ const supportProfile = beginnerAtGrade(1);
 const supportUnit = UNITS[0];
 supportProfile.unitStats[supportUnit.id] = { ...app.blankUnitStat(), level: 5, confidence: 0.85 };
 supportProfile.mastery[supportUnit.id] = 0.85;
-app.state.session = { supportTopics: {} };
+app.state.session = {};
 const supportQuestion = { unitId: supportUnit.id, topic: supportUnit.topicId, difficulty: 5, sessionRole: 'target', answer: 'x' };
 const supportStages = [];
-for (const outcome of ['incorrect', 'incorrect', 'incorrect', 'incorrect', 'incorrect', 'independent', 'independent', 'independent', 'independent', 'independent']) {
-  const difficulty = app.sessionStage(supportProfile, app.state.session, supportUnit.id, 'target');
-  app.recordEvidence(supportProfile, { ...supportQuestion, difficulty }, outcome, outcome === 'independent' ? 1 : 0, { userAnswer: 'x' });
-  supportStages.push(app.sessionStage(supportProfile, app.state.session, supportUnit.id, 'target'));
+for (const outcome of ['incorrect', 'incorrect', 'incorrect', 'revealed', 'independent']) {
+  app.recordEvidence(supportProfile, supportQuestion, outcome, outcome === 'independent' ? 1 : 0, { userAnswer: 'x' });
+  supportStages.push(app.sessionStage(supportProfile, supportUnit.id, 'target'));
 }
-const SUPPORT_LADDER_CHECK = 'support goes down to the first level and climbs one level for each independent success';
-observe(SUPPORT_LADDER_CHECK, supportStages.length);
-if (supportStages.join() !== '4,3,2,1,1,2,3,4,5,5') {
-  violated(SUPPORT_LADDER_CHECK, 'five blocks and five successes led to ' + supportStages.join(), supportUnit.id);
+const SUPPORT_CHECK = 'the level stays when nothing easier is known to help';
+observe(SUPPORT_CHECK, supportStages.length);
+if (supportStages.join() !== '5,5,5,5,5') {
+  violated(SUPPORT_CHECK, 'four blocks and a success led to ' + supportStages.join(), supportUnit.id);
 }
 app.state.session = null;
 
@@ -1383,7 +1383,7 @@ if (sparseBank && fullBank) {
     profile.mastery[unit.id] = 0.85;
     return profile;
   };
-  const evidenceSession = () => ({ correct: 0, targetAsked: 0, targetIndependent: 0, supportTopics: {} });
+  const evidenceSession = () => ({ correct: 0, targetAsked: 0, targetIndependent: 0 });
   const evidenceQuestion = (unit, difficulty, sessionRole) => ({
     unitId: unit.id,
     topic: unit.topicId,
@@ -1423,11 +1423,12 @@ if (sparseBank && fullBank) {
 
   const supportGenerationProfile = freshUnitProfile(sparseBank, 3);
   const supportGenerationSession = evidenceSession();
-  supportGenerationProfile.unitStats[sparseBank.id].supportDepth = 1;
-  const supportStage = app.sessionStage(supportGenerationProfile, supportGenerationSession, sparseBank.id, 'target');
+  supportGenerationProfile.unitStats[sparseBank.id].support = { stage: 1, skill: 'somekind' };
+  const supportStage = app.sessionStage(supportGenerationProfile, sparseBank.id, 'target');
   const supportQuestionAtStage = app.genFor(sparseBank.id, supportGenerationProfile, supportStage);
+  delete supportGenerationProfile.unitStats[sparseBank.id].support;
   supportGenerationProfile.unitStats[sparseBank.id].nextReviewAt = Date.now() - 1;
-  const reviewStage = app.sessionStage(supportGenerationProfile, supportGenerationSession, sparseBank.id, 'review');
+  const reviewStage = app.sessionStage(supportGenerationProfile, sparseBank.id, 'review');
   const reviewQuestionAtStage = app.genFor(sparseBank.id, supportGenerationProfile, reviewStage);
   observe('support and review generation use canonical authored stages', 2);
   if (
@@ -1569,25 +1570,23 @@ if (sparseBank && fullBank) {
   for (const invalidRole of [undefined, 'unexpected']) {
     const profile = freshUnitProfile(sparseBank, 3);
     const stat = profile.unitStats[sparseBank.id];
-    stat.supportDepth = 1;
+    stat.support = { stage: 1, skill: 'somekind' };
     stat.consecutiveBlocks = 1;
     app.state.session = evidenceSession();
-    app.state.session.supportTopics[sparseBank.id] = 1;
     record(profile, sparseBank, 3, invalidRole, 'incorrect');
     record(profile, sparseBank, 3, invalidRole);
     observe('missing and unknown roles fail closed for evidence support and quota', 2);
     if (
       stat.stageAttempts !== 0 ||
       stat.evidenceWindow.length !== 0 ||
-      stat.supportDepth !== 1 ||
+      stat.support?.stage !== 1 ||
       stat.consecutiveBlocks !== 1 ||
       app.state.session.targetAsked !== 0 ||
-      app.state.session.targetIndependent !== 0 ||
-      app.state.session.supportTopics[sparseBank.id] !== 1
+      app.state.session.targetIndependent !== 0
     ) {
       violated(
         'missing and unknown roles fail closed for evidence support and quota',
-        String(invalidRole) + ' changed evidence=' + stat.evidenceWindow.join(',') + ' support=' + stat.supportDepth + '/' + stat.consecutiveBlocks + ' quota=' + app.state.session.targetAsked + '/' + app.state.session.targetIndependent,
+        String(invalidRole) + ' changed evidence=' + stat.evidenceWindow.join(',') + ' support=' + stat.support?.stage + '/' + stat.consecutiveBlocks + ' quota=' + app.state.session.targetAsked + '/' + app.state.session.targetIndependent,
         sparseBank.id,
       );
     }
@@ -1595,49 +1594,39 @@ if (sparseBank && fullBank) {
 
   const reviewEvidenceProfile = freshUnitProfile(sparseBank, 3);
   const reviewEvidenceStat = reviewEvidenceProfile.unitStats[sparseBank.id];
-  reviewEvidenceStat.supportDepth = 1;
+  reviewEvidenceStat.support = { stage: 1, skill: 'somekind' };
   reviewEvidenceStat.consecutiveBlocks = 1;
   app.state.session = evidenceSession();
-  app.state.session.supportTopics[sparseBank.id] = 1;
   record(reviewEvidenceProfile, sparseBank, 3, 'review');
   observe('review never mutates ordinary evidence or support', 1);
   if (
     reviewEvidenceStat.stageAttempts !== 0 ||
     reviewEvidenceStat.evidenceWindow.length !== 0 ||
-    reviewEvidenceStat.supportDepth !== 1 ||
+    reviewEvidenceStat.support?.stage !== 1 ||
     reviewEvidenceStat.consecutiveBlocks !== 1 ||
-    app.state.session.targetAsked !== 0 ||
-    app.state.session.supportTopics[sparseBank.id] !== 1
+    app.state.session.targetAsked !== 0
   ) {
     violated(
       'review never mutates ordinary evidence or support',
-      'evidence=' + reviewEvidenceStat.evidenceWindow.join(',') + ' support=' + reviewEvidenceStat.supportDepth + '/' + reviewEvidenceStat.consecutiveBlocks + ' quota=' + app.state.session.targetAsked,
+      'evidence=' + reviewEvidenceStat.evidenceWindow.join(',') + ' support=' + reviewEvidenceStat.support?.stage + '/' + reviewEvidenceStat.consecutiveBlocks + ' quota=' + app.state.session.targetAsked,
       sparseBank.id,
     );
   }
 
   const bridgeProfile = freshUnitProfile(sparseBank, 3);
   const bridgeStat = bridgeProfile.unitStats[sparseBank.id];
-  bridgeStat.supportDepth = 1;
   app.state.session = evidenceSession();
-  app.state.session.supportTopics[sparseBank.id] = 1;
-  record(bridgeProfile, sparseBank, 1, 'target');
-  const bridgeAfterIndependent = bridgeStat.supportDepth;
-  record(bridgeProfile, sparseBank, 1, 'target', 'incorrect');
-  const bridgeAfterFailure = bridgeStat.supportDepth;
-  record(bridgeProfile, sparseBank, 1, 'unexpected', 'incorrect');
+  // A success on the step back ends it, in a review too. Other roles change nothing.
+  const bridgeSteps = ['unexpected', 'review', 'target'].map((role) => {
+    bridgeStat.support = { stage: 1, skill: 'somekind' };
+    record(bridgeProfile, sparseBank, 1, role);
+    return bridgeStat.support?.stage || 0;
+  });
   observe('lower-stage bridges stay outside current-stage evidence', 3);
-  if (
-    bridgeStat.stageAttempts !== 0 ||
-    bridgeStat.evidenceWindow.length !== 0 ||
-    bridgeAfterIndependent !== 0 ||
-    bridgeAfterFailure !== 1 ||
-    bridgeStat.supportDepth !== 1 ||
-    app.state.session.supportTopics[sparseBank.id] !== 1
-  ) {
+  if (bridgeStat.stageAttempts !== 0 || bridgeStat.evidenceWindow.length !== 0 || bridgeSteps.join() !== '1,0,0') {
     violated(
       'lower-stage bridges stay outside current-stage evidence',
-      'evidence=' + bridgeStat.evidenceWindow.join(',') + ' support=' + bridgeAfterIndependent + '/' + bridgeAfterFailure + '/' + bridgeStat.supportDepth,
+      'evidence=' + bridgeStat.evidenceWindow.join(',') + ' support=' + bridgeSteps.join('/'),
       sparseBank.id,
     );
   }
@@ -1732,7 +1721,6 @@ if (sparseBank && fullBank) {
     reviewTopics: app.dueTopics(fullProgressProfile).slice(),
     targetTopics: [],
     activeTargetTopic: null,
-    supportTopics: {},
     questionCounts: {},
     lastQuestionKey: '',
   };
@@ -1762,7 +1750,7 @@ if (sparseBank && fullBank) {
   }
 
   const offeredTopic = app.sessionTopic(fullProgressProfile, retentionSession, 'review');
-  const offeredStage = app.sessionStage(fullProgressProfile, retentionSession, fullBank.id, 'review');
+  const offeredStage = app.sessionStage(fullProgressProfile, fullBank.id, 'review');
   observe(REVIEW_REACH_CHECK, 2);
   if (offeredTopic !== fullBank.id || offeredStage !== app.terminalUnitStage(fullBank.id)) {
     violated(
@@ -2032,7 +2020,6 @@ if (!prerequisitePair) {
     activeTargetTopic: dependent.id,
     targetTopics: [dependent.id],
     reviewTopics: [dependent.id],
-    supportTopics: {},
     questionCounts: {},
     lastQuestionKey: '',
   };
@@ -2093,7 +2080,6 @@ if (!bankUnit) {
     targetAsked: 0,
     targetIndependent: 0,
     reviewTopics: [],
-    supportTopics: {},
     questionCounts: {},
     lastQuestionKey: '',
     attempt: 1,
@@ -3944,7 +3930,7 @@ for (const check of [
   auditDrillReflection, auditDrillKuku, auditEnglishCoach, auditNumberCoach, auditLearningSound, auditRegularEncouragement, auditHighMathIllustration, auditHighSchool,
   auditEarlyMathRegression, auditEarlyLanguageRegression, auditUpperPrimaryRegression, auditJuniorRegression, auditSessionRecovery, auditLearningReset, auditLearningSave,
   auditEarlyMathApplications, auditEarlyReadingApplications, auditHighSchoolPresentation, auditFoundation, auditApplications,
-  auditStudyPlanning, auditPrimaryPractice, auditQuizNavigation, auditAiHints, auditLearningEdge, auditTutorArithmetic, auditTutorPractice, auditTutorSession, auditTutorGuidance,
+  auditStudyPlanning, auditPrimaryPractice, auditQuizNavigation, auditAiHints, auditLearningEdge, auditSkillSupport, auditTutorArithmetic, auditTutorPractice, auditTutorSession, auditTutorGuidance,
   auditEnglishStudio, auditWritingStudio, auditDiscoveryStudio, auditExamStudio, auditPracticalStudio, auditResponseStudio, auditAdaptiveCoach,
   auditQuestionDiagrams, auditChoiceCues, auditLeftRight, auditMemoryPacing
 ]) {

@@ -25,7 +25,7 @@ export function auditIntroLesson(runtime) {
   function show(unit, role = 'mixed', unitPractice = null, item = undefined) {
     const q = app.genFor(unit.id, profile, item?.stage ?? app.unitStages(unit)[0], item);
     const session = { attempt: 1, idx: 0, questions: [q], rolePlan: [role, 'target', 'exit'], activeTargetTopic: unit.id,
-      targetAsked: 0, targetIndependent: 0, supportTopics: {}, questionCounts: {}, unitPractice };
+      targetAsked: 0, targetIndependent: 0, questionCounts: {}, unitPractice };
     app.registerSessionQuestion(profile, session, q, app.questionIdentity(q), role);
     app.setState({ ...app.freshQ(), screen: 'quiz', session });
     return q;
@@ -239,7 +239,7 @@ export function auditIntroLesson(runtime) {
 function auditLessonTiming(app, profile) {
   const unit = app.curriculumUnit('math.g2.kazu'), stat = profile.unitStats[unit.id];
   const session = { attempt: 1, idx: 0, questions: [], rolePlan: ['target'], activeTargetTopic: unit.id, targetAsked: 0,
-    targetIndependent: 0, supportTopics: {}, questionCounts: {}, unitPractice: null };
+    targetIndependent: 0, questionCounts: {}, unitPractice: null };
   const make = kind => { for (let i = 0; i < 4000; i++) for (const stage of app.unitStages(unit)) { const q = app.genFor(unit.id, profile, stage); if (app.lessonKind(q) === kind) return q; } throw new Error('no ' + kind); };
   const ask = (kind, role = 'target') => {
     const q = make(kind);
