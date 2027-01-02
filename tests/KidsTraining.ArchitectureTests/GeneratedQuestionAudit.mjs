@@ -1349,15 +1349,16 @@ supportProfile.unitStats[supportUnit.id] = { ...app.blankUnitStat(), level: 5, c
 supportProfile.mastery[supportUnit.id] = 0.85;
 app.state.session = { supportTopics: {} };
 const supportQuestion = { unitId: supportUnit.id, topic: supportUnit.topicId, difficulty: 5, sessionRole: 'target', answer: 'x' };
-app.recordEvidence(supportProfile, supportQuestion, 'incorrect', 0, { userAnswer: 'wrong' });
-const supportStageAfterFirstBlock = app.sessionStage(supportProfile, app.state.session, supportUnit.id, 'target');
-app.recordEvidence(supportProfile, { ...supportQuestion, difficulty: 4 }, 'incorrect', 0, { userAnswer: 'wrong-again' });
-const supportStageAfterSecondBlock = app.sessionStage(supportProfile, app.state.session, supportUnit.id, 'target');
-app.recordEvidence(supportProfile, { ...supportQuestion, difficulty: 3 }, 'independent', 1, { userAnswer: 'x' });
-const supportStageAfterIndependent = app.sessionStage(supportProfile, app.state.session, supportUnit.id, 'target');
-observe('support ladder is bounded and clears after independent success', 3);
-if (supportStageAfterFirstBlock !== 4 || supportStageAfterSecondBlock !== 3 || supportStageAfterIndependent !== 5) {
-  violated('support ladder is bounded and clears after independent success', 'repeated blocks did not lower two stages or an independent success did not restore the target stage', `${supportStageAfterFirstBlock}/${supportStageAfterSecondBlock}/${supportStageAfterIndependent}`);
+const supportStages = [];
+for (const outcome of ['incorrect', 'incorrect', 'incorrect', 'incorrect', 'incorrect', 'independent', 'independent', 'independent', 'independent', 'independent']) {
+  const difficulty = app.sessionStage(supportProfile, app.state.session, supportUnit.id, 'target');
+  app.recordEvidence(supportProfile, { ...supportQuestion, difficulty }, outcome, outcome === 'independent' ? 1 : 0, { userAnswer: 'x' });
+  supportStages.push(app.sessionStage(supportProfile, app.state.session, supportUnit.id, 'target'));
+}
+const SUPPORT_LADDER_CHECK = 'support goes down to the first level and climbs one level for each independent success';
+observe(SUPPORT_LADDER_CHECK, supportStages.length);
+if (supportStages.join() !== '4,3,2,1,1,2,3,4,5,5') {
+  violated(SUPPORT_LADDER_CHECK, 'five blocks and five successes led to ' + supportStages.join(), supportUnit.id);
 }
 app.state.session = null;
 
@@ -1863,6 +1864,79 @@ observe(ENDGAME_CHECK, 1);
 if (endgameMaxRun <= 2 || new Set(endgameUnits).size < 2 || (endgameMixed.length >= 4 && endgameMixed.runs > 2)) {
   violated(ENDGAME_CHECK, 'unit order was ' + endgameUnits.map((id) => id.split('.').pop()).join(',') + ' (longest run ' + endgameMaxRun + ')', 'buildSession');
 }
+
+// The last open unit must not fill the session (#176). Finished units come back
+// once each; the target takes over only when none is left.
+const LAST_UNIT_CHECK = 'mixed practice returns to finished units when only the target is open';
+const settingsBeforeLastUnit = app.state.settings;
+const lastUnitSession = (grade, { openId, enabled = () => true, finished = () => true, finishedStat = {} } = {}) => {
+  const now = Date.now();
+  app.state.settings = {
+    ...app.defaultSettings(), count: 40, schoolGrade: grade, preferSchoolGrade: true,
+    topics: Object.fromEntries(Object.keys(app.topics).map((topic) => [topic, enabled(topic)])),
+  };
+  const profile = app.ensureLearningProfile({ name: 'last', grade, stars: 0, xp: 0, mastery: {}, skillStats: {}, cleared: {} });
+  const units = app.curriculumCatalog().filter((unit) => unit.grade === grade && enabled(unit.topicId));
+  const open = openId || units.at(-1).id;
+  for (const unit of units) {
+    if (unit.id !== open && !finished(unit)) continue;
+    profile.unitStats[unit.id] = {
+      ...app.blankUnitStat(), level: app.terminalUnitStage(unit.id), attempts: 9, independent: 7,
+      ...(unit.id === open ? { confidence: 0.4 } : { confidence: 0.9, retentionStartedAt: now, nextReviewAt: now + 86400000, ...finishedStat }),
+    };
+  }
+  const session = app.buildSession(profile, 1);
+  app.state.session = session;
+  // Nothing open is solved, so the unit stays open to the end.
+  for (let index = 0; index < session.rolePlan.length; index += 1) {
+    const question = session.questions[index];
+    app.recordEvidence(profile, question, question.unitId === open ? 'incorrect' : 'independent', 0, { userAnswer: 'audit' });
+    session.idx = index;
+    if (index + 1 < session.rolePlan.length) session.questions.push(app.generateSessionQuestion(profile, session, session.rolePlan[index + 1]));
+  }
+  app.state.session = null;
+  const groups = [];
+  for (const question of session.questions.filter((q) => q.sessionRole === 'mixed')) {
+    if (groups.at(-1)?.id === question.unitId) groups.at(-1).size += 1;
+    else groups.push({ id: question.unitId, size: 1 });
+  }
+  return { profile, session, open, groups, shown: groups.map((group) => group.id.split('.').pop() + ' ' + group.size).join(', ') };
+};
+for (let grade = 1; grade <= 12; grade += 1) {
+  const { profile, session, open, groups, shown } = lastUnitSession(grade);
+  observe(LAST_UNIT_CHECK, 1);
+  const fromOpen = session.questions.filter((question) => question.unitId === open).length;
+  if (
+    groups.some((group) => group.id === open || group.size > 5) ||
+    new Set(groups.map((group) => group.id)).size !== groups.length ||
+    fromOpen !== app.plannedTargetQuota()
+  ) violated(LAST_UNIT_CHECK, 'grade ' + grade + ' asked ' + fromOpen + ' from the open unit; mixed groups: ' + shown, open);
+  // This practice is extra. Only a due review confirms a finished unit.
+  for (const id of new Set(groups.map((group) => group.id))) {
+    const stat = profile.unitStats[id];
+    if (id !== open && (stat.retentionStep !== 0 || stat.masteredAt || stat.nextReviewAt <= Date.now() + 80000000)) {
+      violated(LAST_UNIT_CHECK, 'mixed practice changed the retention of ' + id, id);
+    }
+  }
+}
+// With little to return to, the target fills the rest and the session stays whole.
+// A finished unit that is due must not lead back to its open prerequisite either:
+// clock reading comes after subtraction.
+for (const [openId, other, finishedGroups, finishedStat] of [
+  ['math.g1.sub', 'add', ['math.g1.add 5']],
+  ['math.g1.add', 'sub', []],
+  ['math.g1.sub', 'clock', ['math.g1.clock 5'], { nextReviewAt: 1 }],
+]) {
+  const { session, open, groups, shown } = lastUnitSession(1, {
+    openId, enabled: (topic) => topic === other || 'math.g1.' + topic === openId, finished: () => finishedGroups.length > 0, finishedStat,
+  });
+  observe(LAST_UNIT_CHECK, 1);
+  const returned = groups.filter((group) => group.id !== open).map((group) => group.id + ' ' + group.size);
+  if (session.questions.length !== 40 || returned.join() !== finishedGroups.join()) {
+    violated(LAST_UNIT_CHECK, 'with ' + finishedGroups.length + ' finished units the mixed groups were ' + shown, open);
+  }
+}
+app.state.settings = settingsBeforeLastUnit;
 
 const mathLane = app.curriculumLaneIds().find((lane) => lane.some((id) => id.startsWith('math.')));
 const gradeOneBeginner = normalProfiles[0];

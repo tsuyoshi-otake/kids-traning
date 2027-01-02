@@ -11,14 +11,18 @@ internal static partial class LearningMarkupPatcher
   moveLearningStep(stat,q,solved,unit,stage,level){
     const missedBefore=Number(stat.consecutiveBlocks)>0;
     stat.consecutiveBlocks=solved?0:Math.min(3,(Number(stat.consecutiveBlocks)||0)+1);
+    const steps=this.unitStages(unit),top=steps.indexOf(level);
+    const depth=Math.min(top,Number(stat.supportDepth)||0);
     if(q.half!==0&&q.half!==1){
-      // A level without halves keeps whole-level support.
-      stat.supportDepth=solved?0:Math.min(2,(Number(stat.supportDepth)||0)+1);
+      // A level without halves moves as a whole, down to the first level. Where
+      // levels are ranges to remember, a missed item waits at its own level, so
+      // the way down is short and the way back is immediate.
+      const ranges=this.memoryTopic(q);
+      stat.supportDepth=solved?ranges?0:Math.max(0,depth-1):Math.min(top,ranges?2:top,depth+1);
       stat.half=solved?0:1;
       return;
     }
-    const steps=this.unitStages(unit),top=steps.indexOf(level),floor=Math.max(0,top-2)*2;
-    const wanted=(top-Math.min(2,Number(stat.supportDepth)||0))*2+(stat.half===1?1:0);
+    const wanted=(top-depth)*2+(stat.half===1?1:0);
     const answered=Math.min(top,steps.indexOf(stage))*2+q.half;
     // One miss moves half a level. A second in a row moves far enough to succeed.
     let step=Math.min(answered,wanted+1)-(missedBefore?3:1);
@@ -28,15 +32,16 @@ internal static partial class LearningMarkupPatcher
       if(answered===top*2&&wanted<=answered&&!this.quickAnswer(q)&&
         (stat.evidenceWindow||[]).slice(-2).join()!=='1,1')step=answered;
     }
-    step=Math.max(floor,Math.min(top*2+1,step));
+    step=Math.max(0,Math.min(top*2+1,step));
     stat.supportDepth=top-Math.floor(step/2);
     stat.half=step%2;
   }
-  // Null means that either half is suitable. A firm wish outranks a new question.
+  // Null means that either half is suitable, as in a review or a finished unit.
+  // A firm wish outranks a new question.
   wantedHalf(stat,unit,stage,role){
-    if(role==='review')return null;
+    if(role==='review'||stat.retentionStartedAt)return null;
     // The easier half alone should not complete a level.
-    const completes=!stat.retentionStartedAt&&stage===this.canonicalUnitStage(unit,this.statStage(stat))&&
+    const completes=stage===this.canonicalUnitStage(unit,this.statStage(stat))&&
       this.stageEvidenceReady({evidenceWindow:(stat.evidenceWindow||[]).concat(1).slice(-this.stageEvidenceRequired(stage).attempts)},stage);
     return {half:completes||stat.half===1?1:0,firm:completes};
   }

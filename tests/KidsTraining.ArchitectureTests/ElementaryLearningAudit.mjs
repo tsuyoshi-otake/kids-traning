@@ -115,6 +115,8 @@ export function auditElementaryLearning(Component, observe, violated) {
       answer(3, 'revealed');
       assert.equal(app.sessionStage(p, s, id, 'review'), 2);
       answer(2, 'independent');
+      assert.equal(app.sessionStage(p, s, id, 'target'), 3);
+      answer(3, 'independent');
       assert.equal(app.sessionStage(p, s, id, 'target'), 4);
       assert.equal(stat.level, 4);
       assert.deepEqual(stat.evidenceWindow, [0]);
@@ -178,7 +180,7 @@ export function auditElementaryLearning(Component, observe, violated) {
       const id = unit.id, s = { supportTopics: {}, targetAsked: 0, targetIndependent: 0 };
       app.state.session = s;
       p.unitStats[id].level = 5;
-      for (const [difficulty, outcome, next] of [[5, 'incorrect', 3], [3, 'revealed', 1], [1, 'independent', 5]]) {
+      for (const [difficulty, outcome, next] of [[5, 'incorrect', 3], [3, 'revealed', 1], [1, 'independent', 3], [3, 'independent', 5]]) {
         assert.equal(app.sessionStage(p, s, id, 'target'), difficulty);
         app.recordEvidence(p, {unitId:id, topic:unit.topicId, sessionRole:'target', difficulty}, outcome, outcome === 'independent' ? 1 : 0, {});
         assert.equal(app.sessionStage(p, s, id, 'target'), next);

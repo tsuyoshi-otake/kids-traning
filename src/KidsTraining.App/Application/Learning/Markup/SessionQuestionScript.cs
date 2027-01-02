@@ -10,10 +10,37 @@ questionIdentity(q){const omit=new Set(['choices','explanation','display','sessi
   questionCandidateScore(s,recent,key){const count=Number(s.questionCounts[key])||0,index=recent.indexOf(this.questionFingerprint(key));return count*100+(key===s.lastQuestionKey?50:0)+(index<0?0:index+1);}
   rememberQuestion(p,q,key){const id=q.unitId||this.resolveUnitId(p,q.topic),stat=this.topicStat(p,id),fingerprint=this.questionFingerprint(key),recent=(Array.isArray(stat.recentQuestionFingerprints)?stat.recentQuestionFingerprints:[]).filter(item=>item!==fingerprint);recent.push(fingerprint);stat.recentQuestionFingerprints=recent.slice(-24);}
   refreshSessionTarget(p,s){const current=s.activeTargetTopic;if(current&&!this.topicComplete(p,current))return current;const next=this.nextCurriculumTopic(p);if(next&&next!==current)s.targetTopics.push(next);s.activeTargetTopic=next||current;return s.activeTargetTopic;}
-  sessionTopic(p,s,role){const target=this.refreshSessionTarget(p,s);if(role==='review'){const due=s.reviewTopics.filter(k=>this.practiceDue(p,k));if(due.length){const topic=this.pickDuePractice(p,due),index=s.reviewTopics.indexOf(topic);if(index>=0)s.reviewTopics.splice(index,1);return topic;}}if(role==='target'||role==='exit'||role==='review')return target;const allowed=this.allowedTopics(p),again=this.takeFollowUp(s,allowed);if(again)return again;const practice=allowed.filter(k=>!this.topicComplete(p,k)),mixed=practice.filter(k=>k!==target),pool=mixed.length?mixed:(practice.length?practice:allowed),remaining=s.rolePlan.slice(s.questions.length).filter(r=>r==='mixed').length,current=s.mixedClusterTopic,canContinue=pool.includes(current)&&(Number(s.mixedClusterLeft)||0)>0;if(canContinue){s.mixedClusterLeft=(Number(s.mixedClusterLeft)||0)-1;return this.weightedPick(p,[current]);}const used=Array.isArray(s.mixedClusterUsed)?s.mixedClusterUsed:[],fresh=pool.filter(k=>used.indexOf(k)<0),pickPool=fresh.length?fresh:(current?pool.filter(k=>k!==current):pool),topic=this.weightedPick(p,pickPool.length?pickPool:pool);let size=Math.min(5,Math.max(1,remaining));if(remaining-size===1&&size>3)size--;s.mixedClusterTopic=topic;s.mixedClusterLeft=size-1;s.mixedClusterUsed=fresh.length?used.concat([topic]):used;return topic;}
+  sessionTopic(p,s,role){const target=this.refreshSessionTarget(p,s);if(role==='review'){const due=s.reviewTopics.filter(k=>this.practiceDue(p,k));if(due.length){const topic=this.pickDuePractice(p,due),index=s.reviewTopics.indexOf(topic);if(index>=0)s.reviewTopics.splice(index,1);return topic;}}if(role==='target'||role==='exit'||role==='review')return target;return this.mixedTopic(p,s,target);}
+  // Open units share the mixed part in groups of up to five. When the target is
+  // the only one left, finished units return instead, one group each.
+  mixedTopic(p,s,target){
+    const allowed=this.allowedTopics(p),again=this.takeFollowUp(s,allowed);
+    if(again)return again;
+    const current=s.mixedClusterTopic,left=Number(s.mixedClusterLeft)||0;
+    const used=Array.isArray(s.mixedClusterUsed)?s.mixedClusterUsed:[];
+    const practice=allowed.filter(k=>!this.topicComplete(p,k)),mixed=practice.filter(k=>k!==target);
+    const finished=mixed.length?[]:allowed.filter(k=>k!==target&&this.topicComplete(p,k)&&
+      (!used.includes(k)||k===current&&left>0));
+    const pool=mixed.length?mixed:finished.length?finished:practice.length?practice:allowed;
+    if(left>0&&pool.includes(current)){
+      s.mixedClusterLeft=left-1;
+      return finished.length?current:this.weightedPick(p,[current]);
+    }
+    const fresh=pool.filter(k=>!used.includes(k)),others=current?pool.filter(k=>k!==current):pool;
+    const choices=fresh.length?fresh:others.length?others:pool;
+    // A finished unit must not lead back to the prerequisite that is still open.
+    const topic=finished.length?this.weightedPickExact(p,choices):this.weightedPick(p,choices);
+    const remaining=s.rolePlan.slice(s.questions.length).filter(r=>r==='mixed').length;
+    let size=Math.min(5,Math.max(1,remaining));
+    if(remaining-size===1&&size>3)size--;
+    s.mixedClusterTopic=topic;
+    s.mixedClusterLeft=size-1;
+    s.mixedClusterUsed=fresh.length?used.concat([topic]):used;
+    return topic;
+  }
   sessionStage(p,s,topic,role){
     const id=this.resolveUnitId(p,topic),level=this.topicStage(p,id);
-    const support=Math.trunc(Math.max(0,Math.min(2,Number(s.supportTopics[id])||Number(this.topicStat(p,id).supportDepth)||0)));
+    const support=Math.trunc(Math.max(0,Number(s.supportTopics[id])||Number(this.topicStat(p,id).supportDepth)||0));
     // Both adjustments start at the earned level. A recent miss also makes review due.
     const steps=this.unitStages(id),supported=steps[Math.max(0,steps.indexOf(level)-support)];
     // A due retention review always stays at the terminal stage. Other

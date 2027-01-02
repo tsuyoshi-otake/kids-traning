@@ -786,7 +786,7 @@ internal static class Program
             html.Contains("mixedClusterTopic", StringComparison.Ordinal) &&
             html.Contains("mixedClusterLeft", StringComparison.Ordinal) &&
             html.Contains("mixedClusterUsed", StringComparison.Ordinal) &&
-            html.Contains("return this.weightedPick(p,[current])", StringComparison.Ordinal),
+            html.Contains("return finished.length?current:this.weightedPick(p,[current])", StringComparison.Ordinal),
             "mixed questions still switch units every item instead of clustering");
         Assert(
             html.Contains("questionIdentity(q)", StringComparison.Ordinal) &&
@@ -801,7 +801,7 @@ internal static class Program
             html.Contains("Number(s.supportTopics[id])", StringComparison.Ordinal) &&
             html.Contains("const supportTopics=sess.supportTopics||(sess.supportTopics={})", StringComparison.Ordinal) &&
             html.Contains("if(outcome==='independent')delete supportTopics[id]", StringComparison.Ordinal) &&
-            html.Contains("else supportTopics[id]=Math.max", StringComparison.Ordinal),
+            html.Contains("else supportTopics[id]=Number(s.supportDepth)", StringComparison.Ordinal),
             "assisted or incorrect outcomes do not adapt the next question difficulty");
         Assert(
             html.Contains("q.difficulty=stage;q.grade=unit.grade;q.unitGrade=unit.grade;q.unitId=unit.id", StringComparison.Ordinal),
@@ -866,7 +866,7 @@ internal static class Program
             "an ordinary or substituted question can still reset retention outside its scheduled review");
         Assert(
             html.Contains("practice=allowed.filter(k=>!this.topicComplete(p,k))", StringComparison.Ordinal) &&
-            html.Contains("canContinue=pool.includes(current)", StringComparison.Ordinal),
+            html.Contains("if(left>0&&pool.includes(current))", StringComparison.Ordinal),
             "a completed topic can crowd out new practice during a mixed block");
         Assert(
             html.Contains("targetTotal=this.plannedTargetQuota()", StringComparison.Ordinal) &&

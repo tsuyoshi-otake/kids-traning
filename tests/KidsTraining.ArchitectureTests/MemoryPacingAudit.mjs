@@ -47,7 +47,8 @@ export function auditMemoryPacing(runtime) {
 
       // Whatever is answered, a new one never joins three that are still open.
       const mixed = learner(unit, level), seen = new Set(), open = new Map();
-      for (let i = 0; i < (kanji(unit) ? 40 : 150); i++) {
+      // An unlucky start may keep three open for 40 questions, so wait for the fourth.
+      for (let i = 0; i < (kanji(unit) ? 40 : 150) || seen.size <= 3 && i < 150; i++) {
         mixed.stat.level = level; mixed.stat.retentionStartedAt = null; mixed.stat.masteredAt = null;
         const q = ask(mixed), item = itemOf(q), right = Math.random() < .55;
         if (item && !seen.has(item)) assert.ok(open.size < 3, label + ' adds ' + item + ' to ' + [...open.keys()].join(' '));
