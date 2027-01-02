@@ -120,7 +120,6 @@ const session = {
   targetAsked: 0,
   targetIndependent: 0,
   reviewTopics: [],
-  supportTopics: {},
   questionCounts: {},
   lastQuestionKey: '',
   attempt: 1,

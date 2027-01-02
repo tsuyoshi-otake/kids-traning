@@ -332,7 +332,7 @@ export function auditQuestionDiagrams(app) {
         // Changing the answer must not change the problem image or its accessible name.
         assert.deepEqual(app.problemDiagram({ ...restored, answer: '非公開' }, false), quiz, q.prompt);
         app.setState({ screen: 'quiz', session: { questions: [restored], idx: 0, rolePlan: ['target', 'exit'],
-          activeTargetTopic: unit.id, targetAsked: 1, targetIndependent: 1, supportTopics: {} } });
+          activeTargetTopic: unit.id, targetAsked: 1, targetIndependent: 1 } });
         const view = app.renderVals();
         assert.ok(view.isShapeViz && (view.modeChoices || view.modeNumeric), q.prompt);
         assert.deepEqual(view.shapeDiagram, quiz);

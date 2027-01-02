@@ -8,7 +8,7 @@ export function auditRegularEncouragement(runtime) {
   const question = { ...app.genFor(unit, profile, 1), sessionRole: 'target' };
   const session = {
     idx: 0, attempt: 1, rolePlan: [...Array(9).fill('mixed'), 'exit'], questions: [question],
-    activeTargetTopic: unit, supportTopics: {}, targetAsked: 1, targetIndependent: 0
+    activeTargetTopic: unit, targetAsked: 1, targetIndependent: 0
   };
   const result = { q: question, correct: true, combo: 0, points: 1, stars: 1, xp: 12 };
   app.setState({ settings: app.defaultSettings(), muted: true, profiles: [profile], profileIdx: 0,

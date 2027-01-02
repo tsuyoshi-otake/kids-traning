@@ -22,7 +22,7 @@ internal static partial class LearningMarkupPatcher
         markup = ReplaceRequired(
             markup,
             "next(){this.stopEnglishSpeech();if(this._advanceBusy)return;",
-            "next(){if(this.answerCopyPending())return;this.stopEnglishSpeech();if(this._advanceBusy)return;",
+            "next(){if(this.answerCopyPending()||this.foundationRequired())return;this.stopEnglishSpeech();if(this._advanceBusy)return;",
             StringComparison.Ordinal);
 
         markup = ReplaceRequired(
@@ -109,7 +109,7 @@ this._answerCopyKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.
     if(String(value)===String(this.state.lastResult.q.answer)){this.answerCopyDone();return;}
     const c=this.answerCopyState();this.sfx('wrong');this.setState({answerCopy:{token:c.token,input:'',miss:c.miss+1}});
   }
-  answerCopyDone(){const lr=this.state.lastResult;if(!lr||lr.copied)return;this.sfx('guided');this.setState({lastResult:Object.assign({},lr,{copied:true})},()=>this.scheduleAutoAdvance());}
+  answerCopyDone(){const lr=this.state.lastResult;if(!lr||lr.copied)return;this._feedbackTapAt=Date.now();this.sfx('guided');this.setState({lastResult:Object.assign({},lr,{copied:true})},()=>this.scheduleAutoAdvance());}
   answerCopyAdvanceMs(){return 700;}
   canAdvanceCorrectFeedback(){
     return this.state.screen==='feedback'&&this.state.lastResult?.correct&&
@@ -120,6 +120,8 @@ this._answerCopyKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.
     this.clearAutoAdvance();
     const lr=this.state.lastResult;
     if(this.state.screen!=='feedback'||!lr||(!lr.copied&&!this.canAdvanceCorrectFeedback()))return;
+    // After a learning question the learner reads the reason and goes on alone.
+    if(lr.checked||this.foundationRequired())return;
     const token=this.currentQuestionToken();
     const timer=setTimeout(()=>{
       if(this._autoAdvanceTimer!==timer||this.currentQuestionToken()!==token)return;
@@ -137,9 +139,9 @@ this._answerCopyKeyHandler=e=>{if(e.repeat||e.isComposing||e.key==='Process'||e.
         return """
     let answerCopyView={show:false,done:false,showNext:true,showBox:false,box:'',showPad:false,pad:[],showChoices:false,choices:[],missed:false,missText:'',ask:''};
     if(sc==='feedback'&&S.lastResult){
-      const acResult=S.lastResult,acQuestion=acResult.q||null,acMode=acResult.correct===false?this.answerCopyMode(acQuestion):'',acCopied=!!acResult.copied,acState=this.answerCopyState(),acAnswer=acQuestion?String(acQuestion.answer):'',acTyped=acMode==='digits'||acMode==='type';
+      const acResult=S.lastResult,acQuestion=acResult.q||null,acMode=acResult.correct===false?this.answerCopyMode(acQuestion):'',acCopied=!!acResult.copied,acState=this.answerCopyState(),acAnswer=acQuestion?String(acQuestion.answer):'',acTyped=acMode==='digits'||acMode==='type',acCheck=this.foundationRequired(acResult);
       answerCopyView={
-        show:!!acMode&&!acCopied, done:!!acMode&&acCopied, showNext:!acMode||acCopied,
+        show:!!acMode&&!acCopied, done:!!acMode&&acCopied&&!acCheck&&!acResult.checked, showNext:(!acMode||acCopied)&&!acCheck,
         ask:acMode==='choices'?'うえの こたえを えらんで すすもう':(acMode==='type'?'うえの こたえを キーボードで うって すすもう':'うえの こたえを いれて すすもう'),
         showBox:acTyped, box:acTyped?acState.input+'＿'.repeat(Math.max(0,acAnswer.length-acState.input.length)):'',
         showPad:acMode==='digits', pad:['1','2','3','4','5','6','7','8','9','0'].map(n=>({label:n,ariaLabel:n,onClick:()=>this.answerCopyInput(n)})),

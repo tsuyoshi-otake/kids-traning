@@ -42,7 +42,7 @@ export function auditReadingFit(Component,observe,violated){
     const progress=p.unitStats[unit.id]=app.blankUnitStat();
     const pick=independent=>{
       Object.assign(progress,{attempts:5,independent,level:stage,recentQuestionFingerprints:[]});
-      const s={activeTargetTopic:unit.id,targetAsked:0,targetIndependent:0,supportTopics:{},questionCounts:{},lastQuestionKey:'',questions:[],idx:0};
+      const s={activeTargetTopic:unit.id,targetAsked:0,targetIndependent:0,questionCounts:{},lastQuestionKey:'',questions:[],idx:0};
       const q=app.generateSessionQuestion(p,s,'target');
       assert.equal(q.unitId,unit.id);
       assert.equal(q.difficulty,stage);

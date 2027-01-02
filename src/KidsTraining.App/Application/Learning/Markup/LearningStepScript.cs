@@ -2,47 +2,50 @@ namespace KidsTraining.App.Application.Learning.Markup;
 
 internal static partial class LearningMarkupPatcher
 {
-    // Chooses the next question at the edge of what the learner can solve. Five
-    // earned levels, each with an easier and a harder half, give ten steps.
+    // Chooses the next question at the edge of what the learner can solve. The
+    // earned level has an easier and a harder half. Below it only a question that
+    // helps with the missed kind is a step back: see SkillBasisScript.
     // Promotion, retention and stars stay with the progression policy.
     private const string LearningStepScript = """
-  // A required review or a small bank may supply another half than the one that
-  // was wanted. Every success still climbs, and repeated misses still descend.
-  moveLearningStep(stat,q,solved,unit,stage,level){
-    const missedBefore=Number(stat.consecutiveBlocks)>0;
+  // One miss returns to the easier half. A second miss of the same kind, or one
+  // during a step back, looks for an easier question that helps with it. Without
+  // one the level stays, and after a third miss the kind rests: the result is true.
+  moveLearningStep(p,stat,q,solved,unit,stage,level){
     stat.consecutiveBlocks=solved?0:Math.min(3,(Number(stat.consecutiveBlocks)||0)+1);
-    if(q.half!==0&&q.half!==1){
-      // A level without halves keeps whole-level support.
-      stat.supportDepth=solved?0:Math.min(2,(Number(stat.supportDepth)||0)+1);
-      stat.half=solved?0:1;
-      return;
-    }
-    const steps=this.unitStages(unit),top=steps.indexOf(level),floor=Math.max(0,top-2)*2;
-    const wanted=(top-Math.min(2,Number(stat.supportDepth)||0))*2+(stat.half===1?1:0);
-    const answered=Math.min(top,steps.indexOf(stage))*2+q.half;
-    // One miss moves half a level. A second in a row moves far enough to succeed.
-    let step=Math.min(answered,wanted+1)-(missedBefore?3:1);
     if(solved){
-      step=Math.max(answered,wanted)+1;
+      delete stat.support;
       // Accurate but slow learners reach the harder half after two in a row.
-      if(answered===top*2&&wanted<=answered&&!this.quickAnswer(q)&&
-        (stat.evidenceWindow||[]).slice(-2).join()!=='1,1')step=answered;
+      stat.half=stage===level&&(q.half===1||q.half===0&&(stat.half===1||this.quickAnswer(q)||
+        (stat.evidenceWindow||[]).slice(-2).join()==='1,1'))?1:0;
+      return false;
     }
-    step=Math.max(floor,Math.min(top*2+1,step));
-    stat.supportDepth=top-Math.floor(step/2);
-    stat.half=step%2;
+    stat.half=0;
+    const code=this.practiceCode(q),misses=code&&this.practiceQueue(stat).find(r=>r.skill===code)?.misses||0;
+    if(stage<level||misses>=2){
+      const easier=this.easierKind(p,q,unit,stage);
+      if(easier)stat.support=easier;
+      else if(misses>=3&&stat.support)this.restHardKinds(stat);
+    }
+    return misses>=3&&!stat.support;
   }
-  // Null means that either half is suitable. A firm wish outranks a new question.
+  // Null means that either half is suitable, as in a review or a finished unit.
+  // A firm wish outranks a new question.
   wantedHalf(stat,unit,stage,role){
-    if(role==='review')return null;
+    if(role==='review'||stat.retentionStartedAt)return null;
     // The easier half alone should not complete a level.
-    const completes=!stat.retentionStartedAt&&stage===this.canonicalUnitStage(unit,this.statStage(stat))&&
+    const completes=stage===this.canonicalUnitStage(unit,this.statStage(stat))&&
       this.stageEvidenceReady({evidenceWindow:(stat.evidenceWindow||[]).concat(1).slice(-this.stageEvidenceRequired(stage).attempts)},stage);
     return {half:completes||stat.half===1?1:0,firm:completes};
   }
   // A miss in a review, or at the end of a mixed cluster, would otherwise be
-  // followed by another unit. Offer one similar question, then move on.
-  planFollowUp(s,q,id,solved){
+  // followed by another unit. Offer one similar question, then move on. A kind
+  // that stays too hard ends the cluster instead.
+  planFollowUp(s,q,id,solved,stuck){
+    if(stuck&&q.sessionRole==='mixed'){
+      delete s.followUpTopic;
+      s.mixedClusterLeft=0;
+      return;
+    }
     if(solved||s.unitPractice||s.followedUp===id||!['review','mixed'].includes(q.sessionRole))return;
     s.followUpTopic=id;
   }

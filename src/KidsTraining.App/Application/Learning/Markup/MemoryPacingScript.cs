@@ -6,6 +6,10 @@ internal static partial class LearningMarkupPatcher
     // The daily session therefore introduces them in small groups. Reviews of missed
     // items stay with the practice queue, and levels with the progression policy.
     private const string MemoryPacingScript = """
+  memoryTopic(q){
+    // Their levels hold other items, not harder ones.
+    return ['moji','kokugo','mul'].includes(q.topic);
+  }
   memoryItem(q){
     // Facts keep their own strength, and a picture only repeats a kanji.
     return q.topic==='moji'&&q.subtype!=='kotoba'||q.topic==='kokugo'&&q.subtype!=='kanji-picture'?this.practiceCode(q):'';
